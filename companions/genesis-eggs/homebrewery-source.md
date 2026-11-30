@@ -1136,7 +1136,7 @@ _Description._
 ### Actions
 
 **[Primary Attack Name].**      
-*Melee/Ranged Attack Roll:* +__, reach/range __ ft.  
+*Melee/Ranged Attack Roll:* +\_\_, reach/range \_\_ ft.  
 *Hit:* __ (__ damage type__) damage.
 
 **[Special Ability].** (action / reaction / remaining spell casting: __)  
@@ -5673,7 +5673,7 @@ GAME MASTER
 
 ## Runebound Sanctuary
 
-**Runebound Sanctuary (Action; 1/long rest; level-5-equivalent Ascended signature).** Create one flat, visible 10-foot-wide by 10-foot-high barrier of magical force on ground within 30 feet for up to 1 minute (concentration). It grants total cover only through its area, cannot be shaped into a sphere/cage/dome, cannot trap or transport creatures, and ends when concentration breaks or it is dispelled. For Counterspell and Dispel Magic, treat this signature as a fifth-level spell: a fifth-level or higher casting succeeds automatically; a lower-level casting requires a DC 15 spellcasting-ability check. Counterspell must interrupt its creation; Dispel Magic targets the existing barrier. It does not deal damage and cannot be used as an attack. A new player command is required; the creature uses its action and its sole Ascended signature use.
+**Runebound Sanctuary (Action; 1/long rest; level-5-equivalent Ascended signature).** Create one flat, visible 10-foot-wide by 10-foot-high barrier of magical force on ground within 30 feet for up to 1 minute (concentration). It grants total cover only through its area, cannot be shaped into a sphere/cage/dome, cannot trap or transport creatures, and ends when concentration breaks or it is dispelled. For Dispel Magic, treat this signature as a level 5 spell: a level 5 or higher casting succeeds automatically; a lower-level casting requires a DC 15 spellcasting-ability check. Counterspell must interrupt its creation (Elysian makes the Constitution save); Dispel Magic targets the existing barrier. It does not deal damage and cannot be used as an attack. A new player command is required; the creature uses its action and its sole Ascended signature use.
 }}
 
 {{footnote GENESIS EGGS | RULES REFERENCE}}

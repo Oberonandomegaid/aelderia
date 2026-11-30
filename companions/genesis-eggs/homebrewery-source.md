@@ -313,7 +313,7 @@
 .page .binder-stock td, .page .binder-stock th { padding: 3px 4px; }
 .page .footnote { font-size: 9px !important; letter-spacing: .06em; }
 .page:has(.frontCover) h1, .page:has(.frontCover) h2 { text-shadow: none !important; }
-.page#p83 .backpanel h5 { color: #6b4a2b !important; }
+.page#p84 .backpanel h5 { color: #6b4a2b !important; }
 .page#p4 .ritual { grid-template-columns: repeat(2, 1fr); gap: 10px; }
 .page#p4 .ritual .step { padding: 8px 10px; }
 .page .tdtitle .tdtext:after { top: 540px !important; right: 40px !important; }
@@ -6178,6 +6178,9 @@ Var’s six case files leave a tangle of lingering connections, not six stable b
 
 \page {production58,fp78}
 ![](https://raw.githubusercontent.com/Omegaoliverid/Public-images/main/Genesis-Eggs/final-2026-10-17/training-party.jpg){position:absolute,top:0px,left:0px,width:100%,height:100%,object-fit:cover,object-position:center}
+\page
+![](https://raw.githubusercontent.com/Omegaoliverid/Public-images/main/Genesis-Eggs/approved/frog-hatchling.png){position:absolute,top:0px,left:0px,width:100%,height:100%,object-fit:cover}
+
 
 \page {production59,fp79}
 
@@ -6263,7 +6266,7 @@ FOR FIFTH-EDITION-COMPATIBLE GAMES
 .page .backpanel h1 {color:#f7f4eb!important;}
 .page .backpanel p,.page .backpanel li {color:#f7f4eb;}
 .page .backpanel h5 {color:#d8c18e!important;}
-.page#p83 .backpanel h1 {color:#14283f!important;}
-.page#p83 .backpanel p,.page#p83 .backpanel li {color:#26384b!important;}
+.page#p84 .backpanel h1 {color:#14283f!important;}
+.page#p84 .backpanel p,.page#p84 .backpanel li {color:#26384b!important;}
 .page#p64 .evo,.page#p72 .evo {background:#14283f!important;}
 </style>

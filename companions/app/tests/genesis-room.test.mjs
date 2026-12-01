@@ -48,7 +48,7 @@ test('raise, hatch, finalise, train and reveal', { skip }, async () => {
 
   await page.getByText('3 Health / 1 Magic').first().waitFor();
   await page.getByRole('button', { name: 'Hatch the egg' }).click();
-  await page.getByRole('heading', { name: 'Bramblekin' }).waitFor();
+  await page.getByRole('heading', { level: 2, name: 'Bramblekin' }).waitFor();
   await page.getByText(/Waiting for your GM/).waitFor();
   assert.equal(await page.locator('.ge-gm-only').count(), 0, 'player sees no GM box');
 
@@ -66,12 +66,12 @@ test('raise, hatch, finalise, train and reveal', { skip }, async () => {
   await page.getByRole('button', { name: /Finalise Hatchling/ }).click();
   // Bramblegut's numbers: level 3, d10, CON 14 -> 28 HP; STR 14 + PB 2 -> +4.
   assert.equal(await page.locator('.ge-big div', { hasText: 'Hit points' }).locator('strong').innerText(), '28');
-  await page.getByText('Deep, enduring loyalty').waitFor();
+  await page.locator('.ge-care').getByText('Deep, enduring loyalty').waitFor();
   assert.ok(await noSideScroll(), 'GM creature page fits');
 
   // Back to player: results visible, hidden plans not.
   await page.getByRole('button', { name: 'Player', exact: true }).click();
-  await page.getByText('Deep, enduring loyalty').waitFor();
+  await page.locator('.ge-care').getByText('Deep, enduring loyalty').waitFor();
   assert.equal(await page.getByText('Secret path to Juvenile').count(), 0);
   assert.equal(await page.locator('.ge-ab input').count(), 0, 'player cannot edit scores');
 
@@ -90,6 +90,27 @@ test('raise, hatch, finalise, train and reveal', { skip }, async () => {
   await page.getByText(/27 \/ 20 points/).waitFor();
   await page.getByText(/this long rest’s training session/).waitFor();
   assert.ok(await noSideScroll(), 'training page fits');
+
+  // Learned commands show on the creature and in its stat block.
+  await page.getByRole('tab', { name: 'Creature' }).click();
+  await page.locator('.ge-known', { hasText: 'Guard the door' }).waitFor();
+  const sb = page.locator('#geStatBlock');
+  await sb.getByText(/Guard the door\. Simple, learned/).waitFor();
+  assert.match(await sb.innerText(), /HP\s*36/);
+  assert.doesNotMatch(await sb.innerText(), /Secret path/, 'player stat block has no GM notes');
+  assert.ok(await noSideScroll(), 'creature page with stat block fits');
+
+  // Player PDF downloads.
+  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.getByRole('button', { name: 'Download stat block PDF' }).click()]);
+  assert.match(dl.suggestedFilename(), /^Bramblekin-stat-block\.pdf$/);
+  const fs = await import('node:fs/promises');
+  const pdf = await fs.readFile(await dl.path());
+  assert.equal(pdf.subarray(0, 4).toString(), '%PDF');
+
+  // GM copy includes the hidden notes.
+  await page.getByRole('button', { name: 'GM', exact: true }).click();
+  await page.locator('#geStatBlock').getByText(/Secret path to Juvenile/).waitFor();
+  await page.getByRole('button', { name: 'Player', exact: true }).click();
 
   // GM writes and reveals a secret; the player turns it over.
   await page.getByRole('button', { name: 'GM', exact: true }).click();

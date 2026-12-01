@@ -1,0 +1,13 @@
+/* Arcane Forge: soot, iron and forge-fire. */
+body[data-scene~="arcane-forge"]{background:#1a1412}
+.room-arcane-forge{color:#efe2d0;background:radial-gradient(ellipse at 50% 0%,#5a2416 0%,#2a1a14 45%,#1a1412 100%)}
+.af-anvil{width:120px;height:70px;margin:0 auto 10px;background:linear-gradient(#5c5f66,#2e3036);clip-path:polygon(0 0,100% 0,82% 40%,70% 40%,76% 100%,24% 100%,30% 40%,18% 40%);filter:drop-shadow(0 0 18px #ff7a2c88)}
+.room-arcane-forge .room-section{background:#2a201c;border:1px solid #4a3a30}
+.af-armoury{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:12px;border-radius:10px;background:repeating-linear-gradient(90deg,#3b2a1f 0 46px,#33241a 46px 50px);border:1px solid #5a4636}
+.af-armoury b{display:block;font-size:13px;text-align:center;margin-bottom:6px;color:#e7cf98}
+.af-rack,.af-case,.af-mannequin{display:flex;flex-direction:column;gap:6px}
+.af-slot{display:grid;place-items:center;min-height:44px;border:2px dashed #8a7462;border-radius:8px;background:#0003;font-size:12px;color:#cdb9a3;text-align:center}
+.af-figure .af-slot{min-height:110px;border-radius:40% 40% 10px 10px}
+.af-pegs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.room-arcane-forge .art-ph{background:repeating-linear-gradient(45deg,#ffffff08 0 10px,#0000 10px 20px),#3b2a1f;border-color:#8a7462;color:#cdb9a3}
+@media (max-width:420px){.af-armoury{grid-template-columns:1fr 1fr}.af-case{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr)}.af-case b{grid-column:1/-1}}

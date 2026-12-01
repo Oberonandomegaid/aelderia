@@ -1,0 +1,11 @@
+/* Genesis Egg: the book's deep night blue and ivory, ember glow. */
+body[data-scene~="genesis-egg"]{background:#0d1724}
+.room-genesis-egg{color:#ece3cf;background:radial-gradient(ellipse at 50% 0%,#24406a 0%,#14283f 45%,#0d1724 100%)}
+.room-genesis-egg .room-hero h1{color:#f3ead6}
+.ge-egg{width:min(46vw,180px);aspect-ratio:3/4;display:block;margin:0 auto 6px}
+.ge-glow{animation:gePulse 4s ease-in-out infinite;transform-origin:50% 55%}
+@keyframes gePulse{50%{opacity:.55}}
+.room-genesis-egg .room-section{background:#15233a;border:1px solid #2b3d58}
+.room-genesis-egg .art-ph{background:repeating-linear-gradient(45deg,#ffffff08 0 10px,#0000 10px 20px),#1d3150;border-color:#6d84a6;color:#c9d2df}
+.room-genesis-egg .btn{background:#e0782c;border-color:#e0782c;color:#14283f}
+.room-genesis-egg .card .art-ph{border-color:#6d84a6}

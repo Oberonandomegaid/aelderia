@@ -1,0 +1,10 @@
+/* Apothecaria: green glass, amber light, dark wood. */
+body[data-scene~="apothecaria"]{background:#132019}
+.room-apothecaria{color:#e8efd9;background:radial-gradient(ellipse at 50% 0%,#2f5a3e 0%,#1c3326 45%,#132019 100%)}
+.ap-shelf{display:flex;justify-content:center;align-items:flex-end;gap:10px;height:90px;margin:0 auto 10px;padding-bottom:6px;border-bottom:8px solid #5a3a22;width:min(80vw,260px)}
+.ap-shelf span{width:28px;height:52px;border-radius:40% 40% 10px 10px;background:linear-gradient(180deg,#ffffff55,transparent 30%),var(--c);box-shadow:0 0 14px var(--c);position:relative}
+.ap-shelf span:nth-child(2n){height:70px;width:22px}
+.ap-shelf span::before{content:"";position:absolute;left:30%;right:30%;top:-10px;height:12px;background:#8a6a3a;border-radius:3px}
+.room-apothecaria .room-section{background:#1c2e23;border:1px solid #33503d}
+.room-apothecaria .art-ph{background:repeating-linear-gradient(45deg,#ffffff08 0 10px,#0000 10px 20px),#24392c;border-color:#6f9a7c;color:#c8dccb}
+.room-apothecaria .btn{background:#c9a14a;border-color:#c9a14a;color:#132019}

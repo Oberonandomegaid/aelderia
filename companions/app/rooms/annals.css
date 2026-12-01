@@ -1,0 +1,8 @@
+/* Annals of History: aged parchment, ink and candlelight. */
+body[data-scene~="annals"]{background:#2a2116}
+.room-annals{color:#2a2116;background:radial-gradient(ellipse at 50% 0%,#fbf1d8 0%,#e8d6ad 60%,#d4bd8c 100%)}
+.an-scroll{width:150px;height:60px;margin:0 auto 10px;border-radius:8px;background:linear-gradient(90deg,#b8945a,#f3e4bf 15%,#f3e4bf 85%,#b8945a);box-shadow:0 4px 10px #5a372055;position:relative}
+.an-scroll::before,.an-scroll::after{content:"";position:absolute;top:-6px;bottom:-6px;width:14px;border-radius:7px;background:#6b4429}
+.an-scroll::before{left:-6px}.an-scroll::after{right:-6px}
+.room-annals .room-section{background:#f6ead0cc;border:1px solid #c9b183}
+.room-annals .card{--panel:#fbf4e3;--ink:#2a2116;--soft:#6b5a43;--bg:#f1e6cc;--line:#d9c79f}

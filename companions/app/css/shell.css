@@ -1,0 +1,143 @@
+/* Your Story: journal shell. Room styles live in rooms/*.css and load only when a room opens. */
+:root{
+  color-scheme:light dark;
+  --navy:#14283f;--ember:#e0782c;--ivory:#f3ead6;
+  --leather:#5a3720;--leather-dark:#3a2213;--gold:#c9a14a;
+  --bg:#efe6d2;--panel:#fbf6ea;--ink:#1b2633;--soft:#5b6676;--line:#d6c9ab;
+  --radius:12px;
+  --serif:"Cormorant Garamond",Georgia,serif;--sans:"Alegreya Sans",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){--bg:#0d1724;--panel:#15233a;--ink:#ece3cf;--soft:#a9b3c2;--line:#2b3d58}
+}
+:root[data-theme="dark"]{--bg:#0d1724;--panel:#15233a;--ink:#ece3cf;--soft:#a9b3c2;--line:#2b3d58}
+
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100dvh;background:var(--bg);color:var(--ink);font:17px/1.55 var(--sans);overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:var(--serif);line-height:1.08;margin:0;text-wrap:balance}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--ember);outline-offset:3px;border-radius:4px}
+#view:focus,h1:focus,h3:focus{outline:none}
+[hidden]{display:none!important}
+.pad{padding:24px 16px;max-width:640px;margin:0 auto}
+.skip{position:absolute;left:-999px;top:8px;background:var(--navy);color:#fff;padding:8px 12px;z-index:50}
+.skip:focus{left:8px}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--navy);background:var(--navy);color:#fff;font:700 16px var(--sans);text-decoration:none;cursor:pointer}
+.btn.ghost{background:transparent;color:inherit;border-color:currentColor}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+
+/* Persistent way home */
+.home-bar{position:sticky;top:0;z-index:20;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:color-mix(in srgb,var(--navy) 92%,transparent);backdrop-filter:blur(6px)}
+.home-link{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:4px 14px 4px 8px;border-radius:999px;background:var(--ivory);color:var(--navy);font:700 16px var(--sans);text-decoration:none;box-shadow:0 1px 3px #0005}
+.home-link svg{width:22px;height:22px}
+
+.phase-note{margin:0;padding:10px 16px calc(14px + env(safe-area-inset-bottom));text-align:center;font-size:12px;color:#c9d2df;opacity:.8}
+body[data-scene="cover"] .phase-note{position:fixed;left:0;right:0;bottom:0}
+
+/* ---------- Cover ---------- */
+body[data-scene="cover"]{background:radial-gradient(ellipse at 50% 35%,#2a3b55 0%,#14283f 55%,#0a1422 100%)}
+.cover-scene{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px 16px;perspective:1400px}
+.journal{position:relative;display:block;width:min(78vw,340px);aspect-ratio:3/4.1;text-decoration:none;color:var(--gold);transform-origin:left center;transition:transform .45s ease-in,opacity .45s;filter:drop-shadow(0 18px 28px #0009)}
+.journal.opening{transform:rotateY(-80deg);opacity:.2}
+.journal-spine{position:absolute;inset:0 auto 0 0;width:9%;border-radius:10px 0 0 10px;background:linear-gradient(90deg,var(--leather-dark),#6b4429 60%,var(--leather-dark))}
+.journal-face{position:absolute;inset:0 0 0 7%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:12%;border-radius:4px 14px 14px 4px;
+  background:
+    radial-gradient(ellipse at 30% 25%,#ffffff14,transparent 55%),
+    repeating-linear-gradient(35deg,#0000 0 3px,#00000010 3px 4px),
+    linear-gradient(160deg,#7a4b2a,var(--leather) 45%,var(--leather-dark));
+  box-shadow:inset 0 0 0 6px #00000022,inset 0 0 0 8px #c9a14a55,inset 0 0 40px #0007}
+.journal-face h1{font-size:clamp(40px,12vw,58px);color:var(--gold);text-shadow:0 1px 0 #000a,0 -1px 0 #ffffff22;letter-spacing:.02em;text-align:center}
+.emboss{font:700 64px var(--serif);line-height:1;color:#00000035;text-shadow:0 1px 0 #ffffff1c}
+.rule{width:52%;height:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+.journal-by{font:600 13px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:#e7cf98;text-align:center}
+.corner{position:absolute;width:26px;height:26px;border:2px solid var(--gold);opacity:.75}
+.corner.tl{top:12px;left:12px;border-right:0;border-bottom:0}.corner.tr{top:12px;right:12px;border-left:0;border-bottom:0}
+.corner.bl{bottom:12px;left:12px;border-right:0;border-top:0}.corner.br{bottom:12px;right:12px;border-left:0;border-top:0}
+.journal-strap{position:absolute;right:-8px;top:46%;width:30px;height:46px;border-radius:6px;background:linear-gradient(#4a2c18,#2c190c);box-shadow:0 2px 4px #0008}
+.journal:hover .journal-face,.journal:focus-visible .journal-face{filter:brightness(1.08)}
+.cover-hint{margin:0;color:#c9d2df;font-size:15px}
+
+/* ---------- Contents page ---------- */
+body[data-scene="journal"]{background:#3a2213}
+.journal-page{max-width:760px;margin:0 auto;min-height:100dvh;padding:calc(18px + env(safe-area-inset-top)) 16px 56px;
+  background:
+    radial-gradient(ellipse at 50% 0%,#fffaf0,transparent 70%),
+    linear-gradient(90deg,#00000014,transparent 4%,transparent 96%,#00000014),
+    #f1e6cc;color:#2a2116;box-shadow:0 0 40px #0008}
+.page-head{text-align:center;padding:6px 0 14px;border-bottom:2px solid #c9a14a88;margin-bottom:16px}
+.page-head h1{font-size:44px}
+.page-head p{margin:4px 0 0;color:#6b5a43}
+.close-book{display:inline-block;margin-bottom:8px;font-size:15px;color:#6b5a43;min-height:44px;line-height:44px}
+.contents{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.entry{display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;align-items:center;padding:12px;border-radius:var(--radius);text-decoration:none;color:#2a2116;background:#fbf4e3;border:1px solid #d9c79f;box-shadow:0 1px 0 #fff inset,0 2px 6px #5a372022;transition:transform .15s}
+.entry:active{transform:scale(.985)}
+.entry .art-ph{aspect-ratio:1;border-radius:8px}
+.entry-text{display:flex;flex-direction:column;gap:2px}
+.entry-num{font:700 12px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:#8a6a3a}
+.entry-title{font:700 26px/1.1 var(--serif)}
+.entry-sub{color:#5f5140;font-size:15px}
+.entry-genesis-egg{border-left:6px solid var(--navy)}
+.entry-arcane-forge{border-left:6px solid #8a2f1d}
+.entry-apothecaria{border-left:6px solid #2f6b4f}
+.entry-annals{border-left:6px solid #8a6a3a}
+.books-first{text-align:center;color:#6b5a43;font-size:14px;margin:22px 0 0}
+@media (min-width:640px){.contents{grid-template-columns:1fr 1fr}.entry{grid-template-columns:1fr}.entry .art-ph{aspect-ratio:16/10}}
+
+/* ---------- Art placeholders (clearly marked: no artwork yet) ---------- */
+.art-ph{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:100%;aspect-ratio:4/3;border:2px dashed #8a7a5f;border-radius:10px;background:repeating-linear-gradient(45deg,#00000008 0 10px,#0000 10px 20px),#e9dcbc;color:#5f5140;text-align:center;padding:6px}
+.art-ph span{font:700 11px var(--sans);letter-spacing:.12em}
+.art-ph small{font-size:12px;line-height:1.2}
+
+/* ---------- Shared card ---------- */
+.card{position:relative;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:0 4px 14px #0002;max-width:420px}
+.card .art-ph{border-radius:0;border-width:0 0 2px 0}
+.card-body{padding:14px 16px 16px}
+.card-kind{margin:0;font:700 12px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--soft)}
+.card h3{font-size:30px;margin-top:2px}
+.card-sub{margin:2px 0 8px;color:var(--soft);font-size:15px}
+.card-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+.card-fields div{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.card-fields dt{font-size:12px;color:var(--soft)}
+.card-fields dd{margin:0;font-weight:700}
+.card-text{font-style:italic;margin:8px 0}
+.card-gm{margin:10px 0;padding:10px 12px;border-radius:8px;border:2px solid #a33a2a;background:#a33a2a14}
+.card-gm p{margin:4px 0 0}
+.card-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
+.soon{font-size:13px;color:var(--soft)}
+.badge{position:absolute;top:10px;right:10px;z-index:2;background:#a33a2a;color:#fff;font:700 12px var(--sans);letter-spacing:.1em;text-transform:uppercase;padding:3px 9px;border-radius:999px}
+
+/* Face-down card to turn over */
+.reveal{max-width:420px}
+.reveal-back{width:100%;aspect-ratio:3/4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;border-radius:var(--radius);border:3px solid var(--gold);cursor:pointer;color:var(--gold);
+  background:repeating-linear-gradient(45deg,#ffffff08 0 8px,#0000 8px 16px),radial-gradient(circle at 50% 45%,#2a3b55,#14283f 70%);box-shadow:0 8px 22px #0006,inset 0 0 0 8px #14283f,inset 0 0 0 10px #c9a14a66}
+.seal{display:grid;place-items:center;width:96px;height:96px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#c0392b,#7a1d14);color:#f3ead6;font:700 54px var(--serif);box-shadow:0 3px 8px #0008}
+.reveal-hint{font:700 16px var(--sans);letter-spacing:.1em;text-transform:uppercase}
+.reveal[data-flipped="true"] .reveal-front{animation:flipIn .5s ease-out}
+@keyframes flipIn{from{transform:rotateY(90deg);opacity:0}to{transform:none;opacity:1}}
+
+/* Rooms: shared frame */
+.room.enter{animation:roomIn .35s ease-out}
+@keyframes roomIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.loading{padding:40px 16px;text-align:center}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+
+/* Rooms: common layout (each room sets its own colours in rooms/<room>.css) */
+.room{min-height:calc(100dvh - 60px);padding:0 0 64px}
+.room-hero{padding:22px 16px 26px;text-align:center}
+.room-hero h1{font-size:clamp(36px,10vw,52px)}
+.room-hero p{margin:6px auto 0;max-width:34ch;opacity:.85}
+.room-body{max-width:900px;margin:0 auto;padding:0 16px;display:grid;gap:18px}
+.room-section{border-radius:var(--radius);padding:16px}
+.room-section h2{font-size:28px;margin-bottom:8px}
+.room-section > p{margin:4px 0 10px}
+.coming{margin:8px 0 0;padding-left:20px}
+.coming li{margin:4px 0}
+.tag-later{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;font:700 11px var(--sans);letter-spacing:.08em;text-transform:uppercase;background:#0002;vertical-align:middle}
+.toggle{display:inline-flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;font-weight:700}
+.toggle input{width:24px;height:24px;accent-color:var(--ember)}

@@ -65,7 +65,7 @@ function newCreature(egg) {
     asiUsed: 0,
     evoJuvenile: false,
     evoAdult: false,
-    details: { sizeType: '', ac: '', speed: '', skills: '', senses: '', languages: '', resistances: '', actions: '', traits: '', spells: '', flavour: '' },
+    details: { sizeType: '', ac: '', speed: '', skills: '', senses: '', languages: '', resistances: '', actions: '', bonusActions: '', reactionText: '', traits: '', spells: '', flavour: '' },
     reaction: { name: '', uses: 0, used: 0 },
     castingsUsed: { l1: 0, l2: 0, l3: 0, l3or4: 0, signature: 0 },
     gmHidden: { plans: '', future: '' },
@@ -488,7 +488,7 @@ function creatureTab(s, ctx) {
     <h2>Details</h2>
     ${gm ? '<p class="ge-soft">You can edit everything. The player sees the results.</p>' : ''}
     <div class="ge-reads">
-      ${detail('sizeType', 'Size and type')}
+      ${detail('sizeType', 'Size, type and alignment')}
       ${detail('ac', 'Armour Class')}
       ${detail('speed', 'Speed')}
       ${detail('skills', 'Skills')}
@@ -496,7 +496,10 @@ function creatureTab(s, ctx) {
       ${detail('languages', 'Languages')}
       ${detail('resistances', 'Resistances and immunities')}
     </div>
+    ${gm ? '<p class="ge-soft">Tip: start a line with its name and a full stop (e.g. “Chitin Bash. Melee Attack Roll: +4…”) and the stat block shows the name in bold.</p>' : ''}
     ${detail('actions', 'Actions and attacks', { long: true })}
+    ${detail('bonusActions', 'Bonus actions', { long: true })}
+    ${detail('reactionText', 'What its reaction does', { long: true })}
     ${detail('traits', 'Traits and temperament', { long: true })}
     ${detail('flavour', 'Flavour text', { long: true })}
     ${!gm && !Object.values(d).some(Boolean) ? '<p class="ge-soft">Your GM fills these in.</p>' : ''}
@@ -517,6 +520,21 @@ function creatureTab(s, ctx) {
         </section>`
       : ''
   }
+  <section class="room-section">
+    <h2>Commands it knows</h2>
+    ${commandsKnownHTML(c)}
+    <button class="linkish" data-act="tab" data-tab="training" type="button">Go to training</button>
+  </section>
+
+  <section class="room-section">
+    <h2>Stat block</h2>
+    <p class="ge-soft">${gm ? 'The GM copy includes your hidden notes.' : 'Your copy. Your GM’s hidden notes are never included.'}</p>
+    <div class="ge-sb-wrap">${statBlockHTML(egg, gm)}</div>
+    <div class="ge-row">
+      <button class="btn" data-act="pdf" type="button">Download stat block PDF${gm ? ' (GM copy)' : ''}</button>
+      <span class="ge-soft" id="gePdfMsg" aria-live="polite"></span>
+    </div>
+  </section>
   ${laterSection()}
   ${exampleSection(ctx)}`;
 }
@@ -658,6 +676,194 @@ function exampleSection(ctx) {
   </section>`;
 }
 
+// ---------- Commands it knows ----------
+const learnedCommands = (c) =>
+  c.commands
+    .filter((cmd) => cmd.points >= R.COMMAND_TYPES[cmd.type].target)
+    .map((cmd) => ({ ...cmd, mastered: cmd.mastery >= R.MASTERY_NEEDED, cost: R.COMMAND_TYPES[cmd.type].playerCost }));
+
+function commandsKnownHTML(c) {
+  const known = learnedCommands(c);
+  const learning = c.commands.length - known.length;
+  const list = known.length
+    ? `<ul class="ge-known">${known
+        .map(
+          (k) => `<li><b>${esc(k.name)}</b> <span class="ge-pill">${k.type}</span> <span class="ge-pill ${k.mastered ? 'health' : ''}">${k.mastered ? 'Mastered' : `Learned · ${k.mastery}/3 demonstrations`}</span><br><small class="ge-soft">Commanding it costs: ${k.cost}</small></li>`
+        )
+        .join('')}</ul>`
+    : '<p class="ge-soft">None learned yet. Commands appear here once their training points reach the target.</p>';
+  return list + (learning ? `<p class="ge-soft">${learning} still being learned.</p>` : '');
+}
+
+// ---------- 2024-style stat block ----------
+// Lines that start "Name. text" show the name in bold, like a printed stat block.
+function sbLines(text) {
+  return String(text || '')
+    .split(/\n+/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((l) => {
+      const m = l.match(/^([^.:]{1,48}\.)\s+(.*)$/);
+      return m ? `<p><b><i>${esc(m[1])}</i></b> ${esc(m[2])}</p>` : `<p>${esc(l)}</p>`;
+    })
+    .join('');
+}
+
+export function statBlockHTML(egg, gm) {
+  const c = egg.creature;
+  const d = c.details;
+  const lvl = egg.level;
+  const pb = R.profBonus(lvl);
+  ensureHP(c, lvl);
+  const hpCalc = c.scores ? R.hitPoints(c.hitDie, c.conByLevel) : null;
+  const hp = c.hpOverride !== '' && c.hpOverride != null ? c.hpOverride : hpCalc;
+  const m = (a) => (c.scores ? R.mod(c.scores[a]) : 0);
+  const aspect = egg.answers.aspect === 'Other' ? egg.answers.aspectOther || 'Other' : egg.answers.aspect;
+  const allowance = R.magicAllowance(c.health, c.stage);
+  const mental = c.scores ? ['INT', 'WIS', 'CHA'].reduce((best, a) => (c.scores[a] > c.scores[best] ? a : best), 'INT') : 'WIS';
+  const dash = '—';
+  const band = c.careScore ? R.careBand(c.careScore) : null;
+
+  const abil = (a) => {
+    const sc = c.scores?.[a];
+    const save = c.scores ? m(a) + (c.saveProf === a ? pb : 0) : null;
+    return `<tr><th>${a}</th><td>${sc ?? dash}</td><td>${c.scores ? R.signed(m(a)) : dash}</td><td>${save != null ? R.signed(save) : dash}</td></tr>`;
+  };
+  const table = (list) => `<table class="ge-sb-ab"><thead><tr><th></th><th></th><th>Mod</th><th>Save</th></tr></thead><tbody>${list.map(abil).join('')}</tbody></table>`;
+
+  const senses = d.senses && /passive/i.test(d.senses) ? d.senses : [d.senses, c.scores ? `Passive Perception ${10 + m('WIS')}` : ''].filter(Boolean).join('; ');
+  const line = (label, value) => (value ? `<p><b>${label}</b> ${esc(value)}</p>` : '');
+
+  const spellcasting = allowance.cantrips
+    ? `<p><b><i>Spellcasting.</i></b> ${esc(c.name)} casts using ${mental}${c.scores ? ` (spell save DC ${8 + pb + m(mental)}, ${R.signed(pb + m(mental))} to hit with spell attacks)` : ''}. Most it can know as a ${c.stage}: ${esc(R.magicText(allowance))}.${
+        d.spells ? ` Known: ${esc(d.spells.replace(/\n+/g, '; '))}.` : ''
+      } Each casting needs a command.</p>`
+    : '';
+  const reaction =
+    c.reaction.name || d.reactionText
+      ? c.reaction.name
+        ? `<p><b><i>${esc(c.reaction.name)}${c.reaction.uses ? ` (${c.reaction.uses}/Long Rest)` : ''}.</i></b> ${esc(d.reactionText || '')}</p>`
+        : sbLines(d.reactionText)
+      : '';
+  const known = learnedCommands(c);
+
+  return `
+  <article class="ge-sb" id="geStatBlock">
+    <header>
+      <h3>${esc(c.name)}</h3>
+      <p class="ge-sb-type">${esc(d.sizeType || `${c.stage} Genesis Creature (${aspect})`)}</p>
+    </header>
+    <div class="ge-sb-rule"></div>
+    <p><b>AC</b> ${esc(d.ac || dash)} <span class="ge-sb-gap"></span><b>Initiative</b> ${c.scores ? `${R.signed(m('DEX'))} (${10 + m('DEX')})` : dash}</p>
+    <p><b>HP</b> ${hp ?? dash} (level ${lvl}; d${c.hitDie} Hit Die)</p>
+    <p><b>Speed</b> ${esc(d.speed || dash)}</p>
+    <div class="ge-sb-abs">${table(['STR', 'DEX', 'CON'])}${table(['INT', 'WIS', 'CHA'])}</div>
+    ${line('Skills', d.skills)}
+    ${line('Resistances and Immunities', d.resistances)}
+    ${line('Senses', senses)}
+    ${line('Languages', d.languages || 'Understands trained commands')}
+    <p><b>Proficiency Bonus</b> ${R.signed(pb)} <span class="ge-sb-gap"></span><b>Infusions</b> ${R.mixLabel(c.health)}; d${c.hitDie}</p>
+    <p><b>Bond</b> ${esc(egg.character || 'Bonded character')} (level ${lvl}) · ${esc(c.stage)}${band ? ` · Care Score ${c.careScore} (${band.bond})` : ''}</p>
+    <div class="ge-sb-rule"></div>
+
+    <h4>Traits</h4>
+    <p><b><i>Bonded Companion.</i></b> Shares initiative with ${esc(egg.character || 'its bonded character')}. Its actions and standing orders follow the Genesis command rules; the GM decides instincts, loyalty and refusal.</p>
+    <p><b><i>Aspect Infused.</i></b> Formed by the ${esc(aspect)} influence. Aspect sets its theme, not free resistances, immunities or spells.</p>
+    <p><b><i>Movement.</i></b> ${esc(R.FLIGHT[c.stage])}</p>
+    ${sbLines(d.traits)}
+
+    <h4>Actions</h4>
+    ${sbLines(d.actions) || '<p><i>Its GM adds its natural attack.</i></p>'}
+    ${spellcasting}
+    ${d.bonusActions ? `<h4>Bonus Actions</h4>${sbLines(d.bonusActions)}` : ''}
+    ${reaction ? `<h4>Reactions</h4>${reaction}` : ''}
+
+    <h4>Commands</h4>
+    ${
+      known.length
+        ? known.map((k) => `<p><b><i>${esc(k.name)}.</i></b> ${k.type}, ${k.mastered ? 'mastered' : `learned (${k.mastery}/3 demonstrations)`}. Costs ${k.cost.toLowerCase()}; uses its action.</p>`).join('')
+        : '<p><i>No commands learned yet.</i></p>'
+    }
+    ${d.flavour ? `<p class="ge-sb-flavour">${esc(d.flavour)}</p>` : ''}
+    ${
+      gm && (c.gmHidden.plans || c.gmHidden.future)
+        ? `<div class="ge-sb-gm"><h4>GM only</h4>${c.gmHidden.plans ? `<p><b>Evolution plans.</b> ${esc(c.gmHidden.plans)}</p>` : ''}${c.gmHidden.future ? `<p><b>Future and hereditary stats.</b> ${esc(c.gmHidden.future)}</p>` : ''}</div>`
+        : ''
+    }
+    <footer>Genesis Eggs · Your Story · Oberon &amp; Omega</footer>
+  </article>`;
+}
+
+// Turns the stat block into a PDF file. The PDF tool (about 900 KB) loads only when asked.
+let pdfLib;
+function loadPdfLib() {
+  if (window.html2pdf) return Promise.resolve(window.html2pdf);
+  if (!pdfLib) {
+    pdfLib = new Promise((ok, fail) => {
+      const sc = document.createElement('script');
+      sc.src = new URL('../vendor/html2pdf.bundle.min.js', import.meta.url).href;
+      sc.onload = () => ok(window.html2pdf);
+      sc.onerror = () => {
+        pdfLib = null;
+        fail(new Error('PDF tool did not load'));
+      };
+      document.head.appendChild(sc);
+    });
+  }
+  return pdfLib;
+}
+
+async function downloadPDF(egg, gm, msg) {
+  msg.textContent = 'Making your PDF…';
+  try {
+    const html2pdf = await loadPdfLib();
+    // A detached copy at a fixed, roomy width; html2pdf places it on its own page to draw it.
+    const box = document.createElement('div');
+    box.innerHTML = statBlockHTML(egg, gm).replace('id="geStatBlock"', 'class="ge-sb ge-sb-print"').replace('<article class="ge-sb" ', '<article ');
+    if (document.fonts?.ready) await document.fonts.ready;
+    const safe = (egg.creature.name || 'creature').replace(/[^\w-]+/g, '-');
+    const worker = html2pdf()
+      .set({
+        margin: 0,
+        image: { type: 'jpeg', quality: 0.95 },
+        html2canvas: { scale: 2, backgroundColor: '#f6eedb', useCORS: true, scrollX: 0, scrollY: 0 },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+      })
+      .from(box.firstElementChild)
+      .toPdf();
+    const canvas = await worker.get('canvas');
+    // Reuse html2pdf's document, but lay the pages out ourselves.
+    const pdf = await worker.get('pdf');
+    const old = pdf.getNumberOfPages();
+    pdf.addPage();
+    for (let i = old; i >= 1; i--) pdf.deletePage(i);
+    // A4 with 10 mm margins. A stat block a little too long is shrunk to fit one page;
+    // a much longer one runs on to further pages.
+    const M = 10, W = 190, H = 277;
+    const fullH = (canvas.height / canvas.width) * W;
+    if (fullH <= H * 1.35) {
+      const k = Math.min(1, H / fullH);
+      pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', M + (W - W * k) / 2, M, W * k, fullH * k);
+    } else {
+      const slicePx = Math.floor((H / W) * canvas.width);
+      for (let y = 0, page = 0; y < canvas.height; y += slicePx, page++) {
+        const part = document.createElement('canvas');
+        part.width = canvas.width;
+        part.height = Math.min(slicePx, canvas.height - y);
+        part.getContext('2d').drawImage(canvas, 0, -y);
+        if (page) pdf.addPage();
+        pdf.setPage(page + 1);
+        pdf.addImage(part.toDataURL('image/jpeg', 0.95), 'JPEG', M, M, W, (part.height / canvas.width) * W);
+      }
+    }
+    pdf.save(`${safe}-stat-block${gm ? '-GM' : ''}.pdf`);
+    msg.textContent = 'PDF downloaded.';
+  } catch (err) {
+    console.error(err);
+    msg.textContent = 'The PDF couldn’t be made. Check your connection and try again.';
+  }
+}
+
 function laterSection() {
   return `
   <section class="room-section">
@@ -666,7 +872,6 @@ function laterSection() {
       <li>Show your GM a QR code to link this creature <span class="tag-later">Later</span></li>
       <li>Friends can look at your creature (read only) <span class="tag-later">Later</span></li>
       <li>Habitats and friendly visits <span class="tag-later">Later</span></li>
-      <li>Download the creature as a PDF <span class="tag-later">Later</span></li>
     </ul>
   </section>`;
 }
@@ -794,6 +999,9 @@ export function render(host, { card, sample }) {
       case 'finalise':
         c.finalised = true;
         break;
+      case 'pdf':
+        downloadPDF(state.egg, state.role === 'gm', host.querySelector('#gePdfMsg'));
+        return;
       case 'recalc-hp':
         c.conByLevel = [];
         break;
@@ -861,6 +1069,7 @@ export function render(host, { card, sample }) {
       } else setPath(t.dataset.bind, v);
       save();
       if (t.hasAttribute('data-rr')) draw(`#${t.id}`);
+      else if (state.egg?.hatched && host.querySelector('#geStatBlock')) host.querySelector('#geStatBlock').outerHTML = statBlockHTML(state.egg, state.role === 'gm');
     } else if (t.dataset.list) {
       const arr = t.dataset.list.split('.').reduce((o, k) => o[k], state);
       const i = arr.indexOf(t.value);

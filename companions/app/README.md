@@ -14,7 +14,8 @@ Every book still works without the app.
 - Journal cover, contents page and four themed rooms, built phone first.
 - **Genesis Egg is the first real room**, using the 2024 Genesis Eggs rules (`rooms/genesis-egg.rules.js`):
   - Egg: start an egg, the four infusions with their player prompts (Aspect, care, visualisation, name), Hit Die / spell slot / charge / scroll, helpers who pay, exhaustion with 2024 penalties, long rest, hatch.
-  - Creature: Hit Die from the mix, level and proficiency from the bonded character, HP (later CON rises only count for new levels), attack and spell numbers, magic allowance by stage, ability increases (earned, usable, banked), flight, reaction budget, Care Score bands.
+  - Creature: Hit Die from the mix, level and proficiency from the bonded character, HP (later CON rises only count for new levels), attack and spell numbers, magic allowance by stage, ability increases (earned, usable, banked), flight, reaction budget, Care Score bands, and the commands it has learned or mastered.
+  - Stat block: a 2024-style stat block on the creature page, with **Download stat block PDF**. The player's copy never includes GM hidden notes; the GM's copy does. The PDF tool (`vendor/html2pdf.bundle.min.js`, MIT) loads only when the button is pressed.
   - Training: commands, one session per long rest, natural 1 and 20, targets 20/35/50, three demonstrations to master.
   - Secrets: the GM writes secrets and reveals them; the player taps a sealed card to turn it over.
   - Player / GM switch. The GM can edit anything and has a hidden notes box. The player sees results but not the hidden notes.

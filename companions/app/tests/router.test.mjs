@@ -15,6 +15,15 @@ test('cover, contents and rooms parse', () => {
   for (const r of ROOMS) assert.deepEqual(parseRoute(roomHref(r.id)), { view: 'room', roomId: r.id });
 });
 
+test('account, QR links, friend creatures and a chosen creature parse', () => {
+  const id = '3f1c2b9a-1d2e-4f50-9a6b-7c8d9e0f1a2b';
+  assert.deepEqual(parseRoute('#/account'), { view: 'account' });
+  assert.deepEqual(parseRoute('#/link/abc234'), { view: 'link', code: 'ABC234' });
+  assert.deepEqual(parseRoute(`#/creature/${id}`), { view: 'creature', id });
+  assert.deepEqual(parseRoute(roomHref('genesis-egg', id)), { view: 'room', roomId: 'genesis-egg', param: id });
+  assert.deepEqual(parseRoute('#/link/<script>'), { view: 'missing' });
+});
+
 test('unknown pages are caught', () => {
   assert.deepEqual(parseRoute('#/room/dragon-shop'), { view: 'missing' });
   assert.deepEqual(parseRoute('#/nonsense'), { view: 'missing' });

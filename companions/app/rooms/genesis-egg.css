@@ -145,3 +145,10 @@ body[data-scene~="genesis-egg"]{background:#0d1724}
 /* Copy used to make the PDF at a fixed, roomy width. */
 .ge-sb.ge-sb-print{width:800px;box-shadow:none;font-size:16px}
 .ge-sb.ge-sb-print h3{font-size:36px}
+
+/* Accounts: GM link bar and sync status */
+.ge-linkbar{max-width:520px;margin:0 auto 12px;padding:0 16px;text-align:center}
+.ge-linked{flex-wrap:wrap;text-align:center;color:var(--ge-ink)}
+.ge-linked b{color:#f3c48f}
+#geSync.bad{color:#ffb39e;font-weight:700}
+.ge-banner .btn{margin-top:6px}

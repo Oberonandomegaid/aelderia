@@ -2,7 +2,7 @@
   "name": "your-story-companion",
   "private": true,
   "version": "0.1.0",
-  "description": "Aelderia companion journal (Phase A shell).",
+  "description": "Aelderia companion journal.",
   "type": "module",
   "scripts": {
     "start": "node tests/serve.mjs",

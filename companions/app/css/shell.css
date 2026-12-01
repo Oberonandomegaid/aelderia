@@ -70,6 +70,9 @@ body[data-scene="journal"]{background:#3a2213}
 .page-head{text-align:center;padding:6px 0 14px;border-bottom:2px solid #c9a14a88;margin-bottom:16px}
 .page-head h1{font-size:44px}
 .page-head p{margin:4px 0 0;color:#6b5a43}
+.head-links{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.head-links:has(> :only-child){justify-content:center}
+.acct-entry{font-weight:700;color:#8a3d12!important}
 .close-book{display:inline-block;margin-bottom:8px;font-size:15px;color:#6b5a43;min-height:44px;line-height:44px}
 .contents{list-style:none;margin:0;padding:0;display:grid;gap:14px}
 .entry{display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;align-items:center;padding:12px;border-radius:var(--radius);text-decoration:none;color:#2a2116;background:#fbf4e3;border:1px solid #d9c79f;box-shadow:0 1px 0 #fff inset,0 2px 6px #5a372022;transition:transform .15s}

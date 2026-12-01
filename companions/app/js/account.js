@@ -1,0 +1,437 @@
+// Account page: sign in, Player or GM role, friends, your table (for GMs), and using QR codes.
+// Loaded only when one of these pages is opened.
+import * as cloud from './cloud.js';
+import { showCode } from './qr.js';
+import * as device from './device-saves.js';
+
+export const styles = new URL('../css/account.css', import.meta.url).href;
+
+const esc = (t) =>
+  String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const PENDING = 'ys-pending-code';
+const nameOf = (p) => (p?.display_name ? p.display_name : 'Unnamed');
+const creatureLabel = (r) => r.name || device.eggName(r.data) || 'Unnamed egg';
+
+function frame(view, inner, { back = '#/journal', backLabel = 'Back to Your Story' } = {}) {
+  view.innerHTML = `
+    <section class="journal-page acct">
+      <header class="page-head">
+        <a href="${back}" class="close-book">${backLabel}</a>
+        ${inner.head}
+      </header>
+      ${inner.body}
+    </section>`;
+}
+
+function say(el, text, kind = 'info') {
+  if (!el) return;
+  el.textContent = text;
+  el.className = `acct-msg ${kind}`;
+  el.hidden = !text;
+  if (kind === 'error') el.setAttribute('role', 'alert');
+  else el.removeAttribute('role');
+}
+
+async function busy(btn, fn) {
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Please wait…';
+  try {
+    return await fn();
+  } finally {
+    btn.disabled = false;
+    btn.textContent = label;
+  }
+}
+
+// ---------- Account page ----------
+export async function renderAccount(view) {
+  document.title = 'Account · Your Story';
+  if (!cloud.configured()) {
+    frame(view, {
+      head: '<h1>Account</h1>',
+      body: `<section class="acct-card"><h2>Accounts aren’t switched on yet</h2>
+        <p>Everything you make is saved in this browser, on this device. Once accounts are switched on you’ll be able to sign in, sync across devices, add friends and link your creatures to your GM.</p></section>`,
+    });
+    return;
+  }
+  view.innerHTML = '<section class="loading"><h1>Account</h1><p>Opening…</p></section>';
+  let user = null;
+  try {
+    user = await cloud.currentUser();
+  } catch (e) {
+    console.error(e);
+  }
+  if (!user) return renderSignIn(view);
+  return renderSignedIn(view, user);
+}
+
+function renderSignIn(view, mode = 'in') {
+  const pending = sessionStorage.getItem(PENDING);
+  frame(view, {
+    head: `<h1>${mode === 'in' ? 'Sign in' : 'Make an account'}</h1><p>Save your creatures online, use them on any device, add friends and link to your GM.</p>`,
+    body: `
+      <section class="acct-card">
+        ${pending ? `<p class="acct-msg info">Sign in and code ${esc(pending)} will be used straight after.</p>` : ''}
+        <form id="acctForm" class="acct-form" novalidate>
+          ${mode === 'up' ? `<label for="acctName">Display name</label>
+          <input id="acctName" autocomplete="nickname" maxlength="40" required placeholder="What friends and your GM see">` : ''}
+          <label for="acctEmail">Email</label>
+          <input id="acctEmail" type="email" autocomplete="email" required>
+          <label for="acctPass">Password</label>
+          <input id="acctPass" type="password" autocomplete="${mode === 'in' ? 'current-password' : 'new-password'}" minlength="8" required>
+          ${mode === 'up' ? '<small>At least 8 characters. Keep it safe: password reset by email isn’t set up yet.</small>' : ''}
+          <p class="acct-msg" id="acctMsg" hidden></p>
+          <button class="btn" type="submit">${mode === 'in' ? 'Sign in' : 'Make my account'}</button>
+        </form>
+        <p class="acct-switch">${
+          mode === 'in'
+            ? 'New here? <button type="button" class="linkish" id="acctMode">Make an account</button>'
+            : 'Already have one? <button type="button" class="linkish" id="acctMode">Sign in</button>'
+        }</p>
+        <p class="acct-small">Friends and your GM see your display name, never your email.</p>
+      </section>`,
+  });
+  view.querySelector('#acctMode').onclick = () => renderSignIn(view, mode === 'in' ? 'up' : 'in');
+  const form = view.querySelector('#acctForm');
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = view.querySelector('#acctMsg');
+    const email = form.querySelector('#acctEmail').value.trim();
+    const pass = form.querySelector('#acctPass').value;
+    const name = form.querySelector('#acctName')?.value.trim();
+    if (mode === 'up' && !name) return say(msg, 'Choose a display name.', 'error');
+    if (!/^\S+@\S+\.\S+$/.test(email)) return say(msg, 'Enter your email address.', 'error');
+    if (pass.length < 8) return say(msg, 'Use a password of at least 8 characters.', 'error');
+    try {
+      await busy(form.querySelector('button[type=submit]'), () => (mode === 'in' ? cloud.signIn(email, pass) : cloud.signUp(email, pass, name)));
+    } catch (err) {
+      return say(msg, err.message, 'error');
+    }
+    const code = sessionStorage.getItem(PENDING);
+    if (code) location.hash = `#/link/${code}`;
+    else renderAccount(view);
+  });
+  view.querySelector('h1')?.focus?.({ preventScroll: true });
+}
+
+async function renderSignedIn(view, user) {
+  let profile, mine, table, friendList;
+  try {
+    profile = await cloud.myProfile();
+    [mine, friendList, table] = await Promise.all([
+      cloud.myCreatures(),
+      cloud.friends(),
+      profile.role === 'gm' ? cloud.tableCreatures() : Promise.resolve([]),
+    ]);
+  } catch (e) {
+    frame(view, { head: '<h1>Account</h1>', body: `<section class="acct-card"><p class="acct-msg error" role="alert">${esc(e.message)}</p><button class="btn" id="acctRetry">Try again</button></section>` });
+    view.querySelector('#acctRetry').onclick = () => renderAccount(view);
+    return;
+  }
+  const active = mine.filter((r) => !r.archived);
+  const people = await cloud.profilesByIds([...active.map((r) => r.gm).filter(Boolean), ...table.map((r) => r.owner)]).catch(() => ({}));
+  const gm = profile.role === 'gm';
+
+  const creatureItem = (r) => `
+    <li class="acct-item">
+      <a href="#/room/genesis-egg/${r.id}" class="acct-link"><b>${esc(creatureLabel(r))}</b>
+        <span>${r.gm ? `GM: ${esc(nameOf(people[r.gm]))}` : 'No GM linked yet'}</span></a>
+      ${r.gm ? `<button type="button" class="btn ghost small" data-unlink="${r.id}">Unlink GM</button>` : ''}
+    </li>`;
+
+  const byPlayer = {};
+  for (const r of table) (byPlayer[r.owner] ||= []).push(r);
+  const tableHTML = Object.entries(byPlayer)
+    .map(
+      ([owner, rows]) => `<li class="acct-group"><h3>${esc(nameOf(people[owner]))}</h3><ul>${rows
+        .map(
+          (r) => `<li class="acct-item"><a href="#/room/genesis-egg/${r.id}" class="acct-link"><b>${esc(creatureLabel(r))}</b><span>${esc(r.data?.creature?.stage || (r.data?.hatched ? '' : 'Egg'))}</span></a>
+          <button type="button" class="btn ghost small" data-unlink="${r.id}">Release</button></li>`
+        )
+        .join('')}</ul></li>`
+    )
+    .join('');
+
+  frame(view, {
+    head: `<h1>Account</h1><p>Signed in as ${esc(nameOf(profile))}</p>`,
+    body: `
+      <section class="acct-card">
+        <h2>You</h2>
+        <label for="acctDisplay">Display name</label>
+        <input id="acctDisplay" maxlength="40" value="${esc(profile.display_name)}">
+        <p class="acct-label" id="acctRoleLbl">I play as</p>
+        <div class="acct-seg" role="group" aria-labelledby="acctRoleLbl">
+          <button type="button" data-role="player" aria-pressed="${!gm}">Player</button>
+          <button type="button" data-role="gm" aria-pressed="${gm}">GM</button>
+        </div>
+        <p class="acct-small">${gm ? 'As a GM you can link players’ creatures by their code, then edit anything on them. Your hidden notes are never shown to players.' : 'Players raise creatures and show their GM a code to link them.'}</p>
+        <p class="acct-msg" id="acctYouMsg" hidden></p>
+        <p class="acct-small">Email: ${esc(user.email || '')} (only you see this)</p>
+        <button type="button" class="btn ghost" id="acctOut">Sign out</button>
+      </section>
+
+      ${
+        device.shouldOffer()
+          ? `<section class="acct-card acct-move"><h2>Saved on this device</h2>
+              <p>You have ${device.deviceSaves().eggs.length} egg or creature saved in this browser. Move it into your account so it syncs and can be linked to your GM. A copy stays on this device as a backup.</p>
+              <p class="acct-msg" id="acctMoveMsg" hidden></p>
+              <button type="button" class="btn" id="acctMove">Move to my account</button></section>`
+          : ''
+      }
+
+      <section class="acct-card">
+        <h2>Use a code</h2>
+        <p>Got a code from a friend, or from a player linking a creature to you? Type it here. You can also scan their QR code with your phone’s camera.</p>
+        <form id="acctCode" class="acct-inline">
+          <label for="acctCodeIn" class="sr">Code</label>
+          <input id="acctCodeIn" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="e.g. K7M2QX">
+          <button class="btn" type="submit">Use code</button>
+        </form>
+        <p class="acct-msg" id="acctCodeMsg" hidden></p>
+      </section>
+
+      ${
+        gm
+          ? `<section class="acct-card"><h2>Your table</h2>
+              ${table.length ? `<ul class="acct-list">${tableHTML}</ul>` : '<p class="acct-small">No creatures linked yet. Ask a player to open their creature and tap “Link to my GM”.</p>'}
+            </section>`
+          : ''
+      }
+
+      <section class="acct-card">
+        <h2>Your creatures</h2>
+        ${active.length ? `<ul class="acct-list">${active.map(creatureItem).join('')}</ul>` : '<p class="acct-small">None yet. Start an egg in <a href="#/room/genesis-egg">Genesis Egg</a>.</p>'}
+        <p class="acct-msg" id="acctUnlinkMsg" hidden></p>
+      </section>
+
+      <section class="acct-card">
+        <h2>Friends</h2>
+        <p>Friends can look at each other’s creatures. They can’t change anything, and never see secrets or GM notes.</p>
+        <button type="button" class="btn ghost" id="acctFriendCode">Show my friend code</button>
+        <div id="acctFriendBox"></div>
+        ${
+          friendList.length
+            ? `<ul class="acct-list">${friendList
+                .map(
+                  (f) => `<li class="acct-group" data-friend="${f.id}">
+                    <div class="acct-row"><h3>${esc(nameOf(f))}</h3>
+                      <button type="button" class="btn ghost small" data-see="${f.id}" aria-expanded="false">See creatures</button></div>
+                    <div class="acct-friend-creatures" hidden></div>
+                    <button type="button" class="linkish acct-remove" data-remove="${f.id}">Remove friend</button>
+                  </li>`
+                )
+                .join('')}</ul>`
+            : '<p class="acct-small">No friends added yet.</p>'
+        }
+      </section>`,
+  });
+
+  // You
+  const youMsg = view.querySelector('#acctYouMsg');
+  view.querySelector('#acctDisplay').addEventListener('change', async (e) => {
+    try {
+      await cloud.updateProfile({ display_name: e.target.value });
+      say(youMsg, 'Name saved.');
+    } catch (err) {
+      say(youMsg, err.message, 'error');
+    }
+  });
+  view.querySelectorAll('[data-role]').forEach((b) =>
+    b.addEventListener('click', async () => {
+      try {
+        await cloud.updateProfile({ role: b.dataset.role });
+        await renderSignedIn(view, user);
+        view.querySelector(`[data-role="${b.dataset.role}"]`)?.focus();
+      } catch (err) {
+        say(youMsg, err.message, 'error');
+      }
+    })
+  );
+  view.querySelector('#acctOut').onclick = async () => {
+    await cloud.signOut().catch(() => {});
+    renderAccount(view);
+  };
+
+  // Move device saves
+  view.querySelector('#acctMove')?.addEventListener('click', async (e) => {
+    const msg = view.querySelector('#acctMoveMsg');
+    try {
+      const n = await busy(e.currentTarget, () => device.moveToAccount());
+      say(msg, `Moved ${n} into your account.`);
+      setTimeout(() => renderSignedIn(view, user), 600);
+    } catch (err) {
+      say(msg, err.message, 'error');
+    }
+  });
+
+  // Use a code
+  view.querySelector('#acctCode').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = view.querySelector('#acctCodeMsg');
+    const code = view.querySelector('#acctCodeIn').value.trim();
+    if (!code) return say(msg, 'Type the code first.', 'error');
+    try {
+      const res = await busy(e.target.querySelector('button'), () => cloud.redeemCode(code));
+      await renderSignedIn(view, user);
+      say(view.querySelector('#acctCodeMsg'), resultText(res));
+    } catch (err) {
+      say(msg, err.message, 'error');
+    }
+  });
+
+  // Unlink / release
+  view.querySelectorAll('[data-unlink]').forEach((b) =>
+    b.addEventListener('click', async () => {
+      if (b.dataset.confirm !== 'yes') {
+        b.dataset.confirm = 'yes';
+        b.textContent = 'Tap again to confirm';
+        return;
+      }
+      try {
+        await cloud.unlinkGm(b.dataset.unlink);
+        await renderSignedIn(view, user);
+      } catch (err) {
+        say(view.querySelector('#acctUnlinkMsg'), err.message, 'error');
+      }
+    })
+  );
+
+  // Friend code
+  let stopTimer = null;
+  view.querySelector('#acctFriendCode').addEventListener('click', async (e) => {
+    const box = view.querySelector('#acctFriendBox');
+    try {
+      const c = await busy(e.currentTarget, () => cloud.makeCode('friend'));
+      stopTimer?.();
+      stopTimer = await showCode(box, {
+        code: c.code,
+        url: cloud.linkUrl(c.code),
+        expiresAt: c.expires_at,
+        heading: 'Your friend code',
+        help: 'Your friend scans this with their phone camera, or types the code in their Account page.',
+      });
+    } catch (err) {
+      box.innerHTML = `<p class="acct-msg error" role="alert">${esc(err.message)}</p>`;
+    }
+  });
+
+  // Friends' creatures (read only)
+  view.querySelectorAll('[data-see]').forEach((b) =>
+    b.addEventListener('click', async () => {
+      const wrap = b.closest('[data-friend]').querySelector('.acct-friend-creatures');
+      const open = b.getAttribute('aria-expanded') === 'true';
+      b.setAttribute('aria-expanded', String(!open));
+      wrap.hidden = open;
+      if (open || wrap.dataset.loaded) return;
+      wrap.innerHTML = '<p class="acct-small">Loading…</p>';
+      try {
+        const rows = await cloud.friendCreatures(b.dataset.see);
+        wrap.dataset.loaded = '1';
+        wrap.innerHTML = rows.length
+          ? `<ul>${rows.map((r) => `<li class="acct-item"><a class="acct-link" href="#/creature/${r.id}"><b>${esc(creatureLabel(r))}</b><span>Look (read only)</span></a></li>`).join('')}</ul>`
+          : '<p class="acct-small">No creatures yet.</p>';
+      } catch (err) {
+        wrap.innerHTML = `<p class="acct-msg error">${esc(err.message)}</p>`;
+      }
+    })
+  );
+  view.querySelectorAll('[data-remove]').forEach((b) =>
+    b.addEventListener('click', async () => {
+      if (b.dataset.confirm !== 'yes') {
+        b.dataset.confirm = 'yes';
+        b.textContent = 'Tap again to remove this friend';
+        return;
+      }
+      await cloud.removeFriend(b.dataset.remove).catch(() => {});
+      renderSignedIn(view, user);
+    })
+  );
+}
+
+function resultText(res) {
+  if (res?.kind === 'gm') return `Linked. ${res.creature_name || 'The creature'} (${res.owner_name || 'a player'}) is now at your table.`;
+  if (res?.kind === 'friend') return `You and ${res.owner_name || 'your friend'} are now friends.`;
+  return 'Done.';
+}
+
+// ---------- A code opened from a QR (#/link/CODE) ----------
+export async function renderLink(view, code) {
+  document.title = 'Use a code · Your Story';
+  if (!cloud.configured()) return renderAccount(view);
+  const user = await cloud.currentUser().catch(() => null);
+  if (!user) {
+    sessionStorage.setItem(PENDING, code);
+    return renderSignIn(view);
+  }
+  sessionStorage.removeItem(PENDING);
+  frame(view, {
+    head: '<h1>Use this code?</h1>',
+    body: `<section class="acct-card">
+      <p class="code-big">${esc(code)}</p>
+      <p>This links a creature to you as its GM, or adds a friend, depending on who made it.</p>
+      <p class="acct-msg" id="linkMsg" hidden></p>
+      <div class="acct-row"><button class="btn" id="linkGo" type="button">Use code</button><a class="btn ghost" href="#/account">Not now</a></div>
+    </section>`,
+  });
+  view.querySelector('#linkGo').addEventListener('click', async (e) => {
+    const msg = view.querySelector('#linkMsg');
+    try {
+      const res = await busy(e.currentTarget, () => cloud.redeemCode(code));
+      const next = res.kind === 'gm' ? `<a class="btn" href="#/room/genesis-egg/${esc(res.creature_id)}">Open ${esc(res.creature_name || 'the creature')}</a>` : '<a class="btn" href="#/account">See your friends</a>';
+      view.querySelector('.acct-card').innerHTML = `<h2>Done</h2><p>${esc(resultText(res))}</p><p>${next}</p>`;
+    } catch (err) {
+      say(msg, err.message, 'error');
+    }
+  });
+}
+
+// ---------- A friend's creature, read only (#/creature/ID) ----------
+export async function renderCreature(view, id) {
+  document.title = 'Creature · Your Story';
+  const user = cloud.configured() ? await cloud.currentUser().catch(() => null) : null;
+  if (!user) return renderAccount(view);
+  view.innerHTML = '<section class="loading"><h1>Creature</h1><p>Opening…</p></section>';
+  let row = null;
+  let owner = null;
+  try {
+    row = await cloud.getCreature(id);
+    if (row) owner = (await cloud.profilesByIds([row.owner]))[row.owner];
+  } catch (e) {
+    console.error(e);
+  }
+  if (!row) {
+    frame(view, { head: '<h1>Not found</h1>', body: '<section class="acct-card"><p>This creature isn’t shared with you.</p></section>' }, { back: '#/account', backLabel: 'Back to Account' });
+    return;
+  }
+  if (row.owner === user.id || row.gm === user.id) {
+    location.hash = `#/room/genesis-egg/${row.id}`;
+    return;
+  }
+  const egg = row.data || {};
+  let block = '';
+  if (egg.hatched && egg.creature) {
+    const ge = await import('../rooms/genesis-egg.js');
+    ensureCss(ge.styles);
+    block = `<div class="room-genesis-egg acct-sb">${ge.statBlockHTML(egg, false)}</div>`;
+  } else {
+    block = `<p>Still an egg: ${Math.min((egg.infusions || []).length, 4)} of 4 infusions made.</p>`;
+  }
+  frame(
+    view,
+    {
+      head: `<h1>${esc(creatureLabel(row))}</h1><p>${esc(nameOf(owner))}’s creature · read only</p>`,
+      body: `<section class="acct-card">${block}</section>`,
+    },
+    { back: '#/account', backLabel: 'Back to Account' }
+  );
+}
+
+function ensureCss(href) {
+  if (document.querySelector(`link[data-room-css="${href}"]`)) return;
+  const l = document.createElement('link');
+  l.rel = 'stylesheet';
+  l.href = href;
+  l.dataset.roomCss = href;
+  document.head.appendChild(l);
+}

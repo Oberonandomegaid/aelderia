@@ -37,20 +37,29 @@ export function findRoom(id) {
   return ROOMS.find((r) => r.id === id) || null;
 }
 
-// '#/' or '' -> cover; '#/journal' -> contents; '#/room/<id>' -> a room.
+// '#/' or '' -> cover; '#/journal' -> contents; '#/room/<id>' -> a room ('#/room/<id>/<creature>' opens one creature);
+// '#/account' -> account, friends and your table; '#/link/<code>' -> use a QR code; '#/creature/<id>' -> a friend's creature.
 export function parseRoute(hash) {
   const path = String(hash || '').replace(/^#/, '').replace(/\/+$/, '');
   if (path === '' || path === '/') return { view: 'cover' };
   if (path === '/journal') return { view: 'journal' };
-  const m = path.match(/^\/room\/([a-z0-9-]+)$/);
+  if (path === '/account') return { view: 'account' };
+  let m = path.match(/^\/room\/([a-z0-9-]+)(?:\/([0-9a-f-]{36}))?$/);
   if (m) {
-    return findRoom(m[1]) ? { view: 'room', roomId: m[1] } : { view: 'missing' };
+    if (!findRoom(m[1])) return { view: 'missing' };
+    return m[2] ? { view: 'room', roomId: m[1], param: m[2] } : { view: 'room', roomId: m[1] };
   }
+  // A code shown as a QR: links a creature to a GM, or adds a friend.
+  m = path.match(/^\/link\/([A-Za-z0-9]{4,12})$/);
+  if (m) return { view: 'link', code: m[1].toUpperCase() };
+  // A friend's creature, read only.
+  m = path.match(/^\/creature\/([0-9a-f-]{36})$/);
+  if (m) return { view: 'creature', id: m[1] };
   return { view: 'missing' };
 }
 
-export function roomHref(id) {
-  return `#/room/${id}`;
+export function roomHref(id, param) {
+  return param ? `#/room/${id}/${param}` : `#/room/${id}`;
 }
 
 // Loads a room once and reuses it afterwards.

@@ -1,6 +1,7 @@
 import { ROOMS, parseRoute, roomHref, loadRoom, findRoom } from './router.js';
 import * as card from './card.js';
 import * as sample from './mock-data.js';
+import * as cloud from './cloud.js';
 
 const view = document.getElementById('view');
 const homeBar = document.getElementById('homeBar');
@@ -66,7 +67,7 @@ function renderJournal() {
   view.innerHTML = `
     <section class="journal-page">
       <header class="page-head">
-        <a href="#/" class="close-book">Close the journal</a>
+        <div class="head-links"><a href="#/" class="close-book">Close the journal</a>${cloud.configured() ? `<a href="#/account" class="close-book acct-entry">${cloud.hasSavedSession() ? 'Account and friends' : 'Sign in'}</a>` : ''}</div>
         <h1>Your Story</h1>
         <p>Choose a chapter.</p>
       </header>
@@ -90,21 +91,23 @@ function renderJournal() {
   focusHeading();
 }
 
-async function renderRoom(id) {
+async function renderRoom(id, param) {
   const room = findRoom(id);
   setScene(`room ${id}`);
   homeBar.hidden = false;
   document.title = `${room.title} · Your Story`;
   view.innerHTML = `<section class="loading"><h1>${room.title}</h1><p>Opening the chapter…</p></section>`;
+  const startHash = location.hash;
   try {
     const mod = await loadRoom(id);
-    if (parseRoute(location.hash).roomId !== id) return; // user moved on while loading
+    if (location.hash !== startHash) return; // user moved on while loading
     if (mod.styles) useStyles(mod.styles);
     view.innerHTML = '';
     const host = document.createElement('div');
     host.className = `room room-${id}${reduceMotion() ? '' : ' enter'}`;
     view.appendChild(host);
-    mod.render(host, { card, sample, room });
+    await mod.render(host, { card, sample, room, param });
+    if (location.hash !== startHash) return;
     focusHeading();
   } catch (err) {
     console.error(err);
@@ -114,7 +117,7 @@ async function renderRoom(id) {
         <p>This chapter couldn't open. Check your connection and try again.</p>
         <p><button class="btn" id="retry">Try again</button></p>
       </section>`;
-    document.getElementById('retry').onclick = () => renderRoom(id);
+    document.getElementById('retry').onclick = () => renderRoom(id, param);
   }
 }
 
@@ -125,11 +128,31 @@ function renderMissing() {
   focusHeading();
 }
 
+// Account, QR codes and friends' creatures: their code loads only when opened.
+async function renderAccountPage(r) {
+  setScene('journal');
+  homeBar.hidden = true;
+  const startHash = location.hash;
+  try {
+    const acct = await import('./account.js');
+    if (location.hash !== startHash) return;
+    useStyles(acct.styles);
+    if (r.view === 'account') await acct.renderAccount(view);
+    else if (r.view === 'link') await acct.renderLink(view, r.code);
+    else await acct.renderCreature(view, r.id);
+    if (location.hash === startHash) focusHeading();
+  } catch (err) {
+    console.error(err);
+    view.innerHTML = `<section class="pad"><h1>Account</h1><p>This page couldn't open. Check your connection and try again.</p><p><a class="btn" href="#/journal">Back to Your Story</a></p></section>`;
+  }
+}
+
 function route() {
   const r = parseRoute(location.hash);
   if (r.view === 'cover') renderCover();
   else if (r.view === 'journal') renderJournal();
-  else if (r.view === 'room') renderRoom(r.roomId);
+  else if (r.view === 'room') renderRoom(r.roomId, r.param);
+  else if (r.view === 'account' || r.view === 'link' || r.view === 'creature') renderAccountPage(r);
   else renderMissing();
 }
 

@@ -1,11 +1,117 @@
 /* Genesis Egg: the book's deep night blue and ivory, ember glow. */
 body[data-scene~="genesis-egg"]{background:#0d1724}
-.room-genesis-egg{color:#ece3cf;background:radial-gradient(ellipse at 50% 0%,#24406a 0%,#14283f 45%,#0d1724 100%)}
+.room-genesis-egg{--ge-ink:#ece3cf;--ge-soft:#aab6c7;--ge-panel:#15233a;--ge-line:#2b3d58;--ge-field:#0f1b2d;--ge-ember:#e0782c;
+  color:var(--ge-ink);background:radial-gradient(ellipse at 50% 0%,#24406a 0%,#14283f 45%,#0d1724 100%)}
+.room-genesis-egg .room-hero{padding-bottom:12px}
 .room-genesis-egg .room-hero h1{color:#f3ead6}
-.ge-egg{width:min(46vw,180px);aspect-ratio:3/4;display:block;margin:0 auto 6px}
+.ge-egg{width:min(42vw,170px);aspect-ratio:3/4;display:block;margin:0 auto 6px}
 .ge-glow{animation:gePulse 4s ease-in-out infinite;transform-origin:50% 55%}
+.ge-egg.hatched{filter:saturate(.8)}
 @keyframes gePulse{50%{opacity:.55}}
-.room-genesis-egg .room-section{background:#15233a;border:1px solid #2b3d58}
+
+/* Player / GM switch and tabs */
+.ge-rolebar{display:flex;align-items:center;justify-content:center;gap:10px;padding:0 16px 10px;font-size:15px;color:var(--ge-soft)}
+.ge-seg{display:inline-flex;border:1px solid #6d84a6;border-radius:999px;overflow:hidden}
+.ge-seg button{min-height:40px;min-width:76px;padding:4px 14px;border:0;background:transparent;color:var(--ge-ink);font:700 15px var(--sans);cursor:pointer}
+.ge-seg button[aria-pressed="true"]{background:var(--ge-ember);color:#14283f}
+.ge-tabs{position:sticky;top:60px;z-index:10;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));max-width:900px;margin:0 auto 14px;padding:0 8px;background:#14283fee;backdrop-filter:blur(6px);border-bottom:1px solid var(--ge-line)}
+.ge-tabs button{min-height:48px;border:0;border-bottom:3px solid transparent;background:transparent;color:var(--ge-soft);font:700 16px var(--sans);cursor:pointer;padding:0 4px}
+.ge-tabs button[aria-selected="true"]{color:#fff;border-bottom-color:var(--ge-ember)}
+
+/* Sections and fields */
+.room-genesis-egg .room-section{background:var(--ge-panel);border:1px solid var(--ge-line)}
+.room-genesis-egg .room-section h3{font-size:22px;margin:12px 0 6px}
 .room-genesis-egg .art-ph{background:repeating-linear-gradient(45deg,#ffffff08 0 10px,#0000 10px 20px),#1d3150;border-color:#6d84a6;color:#c9d2df}
-.room-genesis-egg .btn{background:#e0782c;border-color:#e0782c;color:#14283f}
-.room-genesis-egg .card .art-ph{border-color:#6d84a6}
+.room-genesis-egg .btn{background:var(--ge-ember);border-color:var(--ge-ember);color:#14283f}
+.room-genesis-egg .btn.ghost{background:transparent;color:var(--ge-ink);border-color:#6d84a6}
+.room-genesis-egg .btn.small{min-height:40px;padding:4px 12px;font-size:15px}
+.room-genesis-egg .card{color:var(--ink)}
+.ge-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:4px 14px}
+@media (min-width:600px){.ge-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ge-span{grid-column:1/-1}}
+.ge-field{display:flex;flex-direction:column;gap:4px;margin:6px 0}
+.ge-field label,.ge-checks legend{font-size:14px;font-weight:700;color:var(--ge-soft)}
+.ge-field small,.ge-soft{color:var(--ge-soft);font-size:14px}
+.room-genesis-egg input:not([type=checkbox]):not([type=radio]),.room-genesis-egg select,.room-genesis-egg textarea{width:100%;min-height:44px;padding:8px 10px;border-radius:8px;border:1px solid var(--ge-line);background:var(--ge-field);color:var(--ge-ink);font:16px var(--sans)}
+.room-genesis-egg textarea{min-height:84px;resize:vertical}
+.room-genesis-egg input:disabled{opacity:.6}
+.ge-checks{border:0;padding:0;margin:8px 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:2px 10px}
+.ge-checks legend{margin-bottom:4px;padding:0}
+.ge-checks label{display:flex;align-items:center;gap:8px;min-height:40px;cursor:pointer}
+.ge-checks input{width:22px;height:22px;accent-color:var(--ge-ember);flex:none}
+.ge-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0}
+.ge-row .ge-field{flex:1 1 140px}
+.ge-warn{color:#ffb39e;font-weight:700}
+.ge-banner{background:#e0782c22;border:1px solid #e0782c88;border-radius:8px;padding:10px 12px;margin:10px 0}
+.ge-local{text-align:center;color:var(--ge-soft);font-size:13px;margin:4px 0 0}
+.linkish{background:none;border:0;padding:0;color:#f3c48f;text-decoration:underline;font:inherit;cursor:pointer}
+.ge-gm-tag{display:inline-block;padding:0 7px;border-radius:999px;background:#a33a2a;color:#fff;font:700 11px/1.6 var(--sans);letter-spacing:.08em;vertical-align:middle;margin-right:4px}
+.ge-gm-only{border:2px solid #a33a2a!important;background:#2a1a24!important}
+.ge-pill{display:inline-block;padding:0 8px;border-radius:999px;font:700 12px/1.7 var(--sans);background:#ffffff1a}
+.ge-pill.health{background:#2f6b4f;color:#e6fff2}
+.ge-pill.magic{background:#5e3d8a;color:#f3e8ff}
+
+/* Exhaustion */
+.ge-exh{margin-top:12px;padding-top:4px;border-top:1px solid var(--ge-line)}
+.ge-meter{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:6px 0}
+.ge-meter span{height:14px;border-radius:4px;background:var(--ge-line)}
+.ge-meter span.on{background:var(--ge-ember)}.ge-meter span.dead{background:#d24a36}
+
+/* Infusion steps */
+.ge-steps{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.ge-step{display:grid;grid-template-columns:36px minmax(0,1fr);gap:10px;padding:10px;border-radius:10px;border:1px solid var(--ge-line);background:#0f1b2d}
+.ge-step h3{margin:2px 0 4px!important;font-size:22px}
+.ge-step p{margin:3px 0}
+.ge-step.locked{opacity:.55}
+.ge-step.current{border-color:var(--ge-ember);box-shadow:0 0 0 1px var(--ge-ember) inset}
+.ge-num{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#24406a;font:700 18px var(--serif)}
+.ge-step.done .ge-num{background:#2f6b4f}
+.ge-step.current .ge-num{background:var(--ge-ember);color:#14283f}
+.ge-ask{font-style:italic;color:#f3d9b8}
+.ge-hatch{border-color:var(--ge-ember)!important;text-align:center}
+
+/* Creature sheet */
+.ge-sheet-head{display:grid;grid-template-columns:110px minmax(0,1fr);gap:14px;align-items:center}
+.ge-sheet-head h2{font-size:36px;margin:0}
+.ge-art .art-ph{aspect-ratio:1}
+.ge-big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.ge-big div{background:#0f1b2d;border:1px solid var(--ge-line);border-radius:8px;padding:8px 4px;text-align:center}
+.ge-big small{display:block;color:var(--ge-soft);font-size:12px}
+.ge-big strong{font:700 28px/1.1 var(--serif)}
+.ge-abs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media (min-width:600px){.ge-abs{grid-template-columns:repeat(6,minmax(0,1fr))}.ge-big{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.ge-ab{display:flex;flex-direction:column;align-items:center;gap:2px;background:#0f1b2d;border:1px solid var(--ge-line);border-radius:8px;padding:8px 4px}
+.ge-ab b{font-size:13px;color:var(--ge-soft)}
+.ge-ab strong{font:700 26px/1 var(--serif)}
+.ge-ab input{text-align:center;padding:6px 2px!important}
+.ge-ab small{font-size:13px}
+.ge-save{color:var(--ge-soft)}
+.ge-reads{display:grid;grid-template-columns:minmax(0,1fr);gap:6px 14px;margin:8px 0}
+@media (min-width:600px){.ge-reads{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ge-read{display:flex;flex-direction:column;padding:6px 0;border-bottom:1px solid var(--ge-line)}
+.ge-read span{font-size:13px;color:var(--ge-soft)}
+.ge-read b{font-weight:500;white-space:pre-wrap}
+.ge-read i{color:var(--ge-soft)}
+.ge-care{display:flex;gap:14px;align-items:center}
+.ge-care strong{display:grid;place-items:center;flex:none;width:58px;height:58px;border-radius:50%;background:var(--ge-ember);color:#14283f;font:700 30px var(--serif)}
+.ge-care p{margin:2px 0 0}
+.ge-ticks{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:6px 0}
+.ge-ticks span{min-width:84px;font-weight:700}
+.ge-tick{width:34px;height:34px;border-radius:50%;border:2px solid #6d84a6;background:transparent;cursor:pointer}
+.ge-tick.used{background:var(--ge-ember);border-color:var(--ge-ember)}
+.ge-tick:disabled{cursor:default}
+
+/* Training and secrets */
+.ge-cmds,.ge-secrets{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.ge-cmd,.ge-secret{padding:10px;border:1px solid var(--ge-line);border-radius:10px;background:#0f1b2d}
+.ge-cmd p{margin:4px 0}
+.ge-cmd-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.ge-cmd-head h3{margin:0!important}
+.ge-cmd-head select{width:auto!important}
+.ge-bar{height:12px;border-radius:6px;background:var(--ge-line);overflow:hidden;margin:6px 0}
+.ge-bar i{display:block;height:100%;background:var(--ge-ember)}
+.ge-rules{margin:0;padding-left:20px}.ge-rules li{margin:4px 0}
+.ge-secret{display:flex;flex-direction:column;gap:6px}
+.ge-secret h3{margin:0!important}.ge-secret p{margin:2px 0;white-space:pre-wrap}
+.ge-reveals{display:grid;gap:14px;justify-items:center}
+.ge-example{display:flex;justify-content:center}
+.ge-reveals > div{width:100%;max-width:320px}

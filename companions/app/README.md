@@ -12,7 +12,14 @@ Every book still works without the app.
 ## Where things stand (Phase A)
 
 - Journal cover, contents page and four themed rooms, built phone first.
-- Rooms are placeholders. No game rules are used yet, and nothing is saved.
+- **Genesis Egg is the first real room**, using the 2024 Genesis Eggs rules (`rooms/genesis-egg.rules.js`):
+  - Egg: start an egg, the four infusions with their player prompts (Aspect, care, visualisation, name), Hit Die / spell slot / charge / scroll, helpers who pay, exhaustion with 2024 penalties, long rest, hatch.
+  - Creature: Hit Die from the mix, level and proficiency from the bonded character, HP (later CON rises only count for new levels), attack and spell numbers, magic allowance by stage, ability increases (earned, usable, banked), flight, reaction budget, Care Score bands.
+  - Training: commands, one session per long rest, natural 1 and 20, targets 20/35/50, three demonstrations to master.
+  - Secrets: the GM writes secrets and reveals them; the player taps a sealed card to turn it over.
+  - Player / GM switch. The GM can edit anything and has a hidden notes box. The player sees results but not the hidden notes.
+  - Saved in the browser on that device only, until accounts arrive.
+- The other three rooms are still placeholders.
 - All data is sample data (`js/mock-data.js`) and shows a red **Sample** badge. The Genesis Egg sample is Bramblegut, taken from the book.
 - No artwork yet. Dashed boxes marked **ART PLACEHOLDER** show where art goes.
 - No gold, prices or currency, by design.
@@ -41,4 +48,4 @@ cd companions/app
 npm test
 ```
 
-Checks the page routes, that rooms load only when opened, the way back to Your Story, GM notes staying hidden from players, and that nothing scrolls sideways on a phone.
+Checks the Genesis Eggs maths against the book's examples, a full egg-to-creature run on a phone, the page routes, that rooms load only when opened, the way back to Your Story, GM notes staying hidden from players, and that nothing scrolls sideways on a phone.

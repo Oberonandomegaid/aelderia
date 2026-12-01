@@ -1,56 +1,965 @@
-// Genesis Egg room. Phase A: themed placeholder only, no rules yet.
-// Next phase turns this into the first real room (eggs, infusions, creature sheets).
+// Genesis Egg room: the first real room.
+// Raise an egg through its four infusions, hatch it, then track the creature, its training
+// and the secrets your GM reveals. Rules come from rules in ./genesis-egg.rules.js (2024 book).
+// Saved in this browser only for now; accounts, friends and GM linking come in Phase B.
+
+import * as R from './genesis-egg.rules.js';
 
 export const styles = new URL('./genesis-egg.css', import.meta.url).href;
 
-const EGG_SVG = `
-<svg class="ge-egg" viewBox="0 0 300 400" role="img" aria-label="A Genesis Egg, glowing softly">
-  <defs>
-    <radialGradient id="geShell" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#fff8e6"/><stop offset=".55" stop-color="#e0782c"/><stop offset="1" stop-color="#14283f"/></radialGradient>
-    <radialGradient id="geAura" cx="50%" cy="55%" r="55%"><stop offset="0" stop-color="#e0782c" stop-opacity=".7"/><stop offset="1" stop-color="#e0782c" stop-opacity="0"/></radialGradient>
-  </defs>
-  <ellipse class="ge-glow" cx="150" cy="220" rx="150" ry="180" fill="url(#geAura)"/>
-  <ellipse cx="150" cy="372" rx="92" ry="14" fill="#000" opacity=".3"/>
-  <path d="M150 40C215 40 255 150 255 245C255 320 210 365 150 365S45 320 45 245C45 150 85 40 150 40Z" fill="url(#geShell)" stroke="#0a1422" stroke-width="2"/>
-  <path d="M110 80C95 110 85 140 82 170" stroke="#fff" stroke-opacity=".55" stroke-width="7" fill="none" stroke-linecap="round"/>
-</svg>`;
+const KEY = 'ys-genesis-v1';
+const ROLE_KEY = 'ys-role';
+
+const esc = (t) =>
+  String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => Math.random().toString(36).slice(2, 9);
+
+function readStore(key, fallback) {
+  try {
+    const v = localStorage.getItem(key);
+    return v ? JSON.parse(v) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+function writeStore(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* private mode: keeps working for this visit */
+  }
+}
+
+const blankState = () => ({ tab: 'egg', egg: null, archive: [], secrets: [] });
+
+function newEgg(f) {
+  return {
+    id: uid(),
+    name: f.name || '',
+    character: f.character || '',
+    level: clampLevel(f.level),
+    campaign: f.campaign || '',
+    exhaustion: 0,
+    infusions: [],
+    answers: { aspect: '', aspectOther: '', care: { methods: [], detail: '', frequency: '' }, vision: { movement: [] }, name: '' },
+    hatched: false,
+    creature: null,
+  };
+}
+const clampLevel = (n) => Math.min(20, Math.max(1, parseInt(n, 10) || 1));
+
+function newCreature(egg) {
+  const health = R.countHealth(egg.infusions);
+  return {
+    name: egg.answers.name || egg.name || 'Unnamed',
+    stage: 'Hatchling',
+    health,
+    hitDie: R.hitDieFor(health),
+    scores: null, // set by the GM when finalising the Hatchling
+    finalised: false,
+    saveProf: '',
+    attackAbility: 'STR',
+    conByLevel: [],
+    hpOverride: '',
+    careScore: null,
+    asiUsed: 0,
+    evoJuvenile: false,
+    evoAdult: false,
+    details: { sizeType: '', ac: '', speed: '', skills: '', senses: '', languages: '', resistances: '', actions: '', traits: '', spells: '', flavour: '' },
+    reaction: { name: '', uses: 0, used: 0 },
+    castingsUsed: { l1: 0, l2: 0, l3: 0, l3or4: 0, signature: 0 },
+    gmHidden: { plans: '', future: '' },
+    commands: [],
+    trainedThisRest: false,
+  };
+}
+
+// ---------- Small HTML helpers ----------
+const field = (id, label, value, { type = 'text', bind, min, max, ph = '', rr = false, disabled = false, hint = '' } = {}) => `
+  <div class="ge-field">
+    <label for="${id}">${label}</label>
+    <input id="${id}" type="${type}" value="${esc(value)}" ${bind ? `data-bind="${bind}"` : ''} ${rr ? 'data-rr' : ''}
+      ${min != null ? `min="${min}"` : ''} ${max != null ? `max="${max}"` : ''} placeholder="${esc(ph)}" ${disabled ? 'disabled' : ''}>
+    ${hint ? `<small>${hint}</small>` : ''}
+  </div>`;
+const area = (id, label, value, { bind, ph = '', disabled = false } = {}) => `
+  <div class="ge-field">
+    <label for="${id}">${label}</label>
+    <textarea id="${id}" ${bind ? `data-bind="${bind}"` : ''} placeholder="${esc(ph)}" ${disabled ? 'disabled' : ''}>${esc(value)}</textarea>
+  </div>`;
+const readout = (label, value) => `<div class="ge-read"><span>${label}</span><b>${value ? esc(value) : '<i>Not set yet</i>'}</b></div>`;
+const gmTag = '<span class="ge-gm-tag">GM</span>';
+
+function eggSVG(egg) {
+  const aspect = egg?.answers.aspect === 'Other' ? '' : egg?.answers.aspect;
+  const glow = egg ? R.aspectColour(aspect) : '#e0782c';
+  const n = egg?.infusions.length || 0;
+  const hatched = egg?.hatched;
+  const cracks = [
+    'M150 40 L140 85 L158 110 L146 150',
+    'M255 230 L220 238 L205 270 L180 268',
+    'M45 250 L82 246 L96 280 L124 284',
+    'M150 365 L158 330 L142 305 L156 270',
+  ]
+    .slice(0, hatched ? 4 : n)
+    .map((d) => `<path d="${d}"/>`)
+    .join('');
+  return `
+  <svg class="ge-egg${hatched ? ' hatched' : ''}" viewBox="0 0 300 400" role="img" aria-label="${
+    egg ? `Your egg${aspect ? `, glowing ${esc(aspect)}` : ''}, ${hatched ? 'hatched' : `${n} of 4 infusions`}` : 'A Genesis Egg, glowing softly'
+  }">
+    <defs>
+      <radialGradient id="geShell" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#fff8e6"/><stop offset=".55" stop-color="${glow}"/><stop offset="1" stop-color="#14283f"/></radialGradient>
+      <radialGradient id="geAura" cx="50%" cy="55%" r="55%"><stop offset="0" stop-color="${glow}" stop-opacity="${0.35 + n * 0.12}"/><stop offset="1" stop-color="${glow}" stop-opacity="0"/></radialGradient>
+    </defs>
+    <ellipse class="ge-glow" cx="150" cy="220" rx="150" ry="180" fill="url(#geAura)"/>
+    <ellipse cx="150" cy="372" rx="92" ry="14" fill="#000" opacity=".3"/>
+    <path d="M150 40C215 40 255 150 255 245C255 320 210 365 150 365S45 320 45 245C45 150 85 40 150 40Z" fill="url(#geShell)" stroke="#0a1422" stroke-width="2"/>
+    <path d="M110 80C95 110 85 140 82 170" stroke="#fff" stroke-opacity=".55" stroke-width="7" fill="none" stroke-linecap="round"/>
+    <g class="ge-cracks" stroke="#0a1422" stroke-width="3.5" fill="none" stroke-linejoin="round" stroke-linecap="round">${cracks}</g>
+  </svg>`;
+}
+
+function exhaustionBox(egg) {
+  const lvl = egg.exhaustion;
+  const segs = Array.from({ length: R.EXHAUSTION_MAX }, (_, i) => `<span class="${i < lvl ? (i === 5 ? 'dead' : 'on') : ''}"></span>`).join('');
+  return `
+  <div class="ge-exh">
+    <h3>${esc(egg.character || 'Your character')}'s exhaustion: ${lvl}</h3>
+    <div class="ge-meter" aria-hidden="true">${segs}</div>
+    <p class="${lvl >= 4 ? 'ge-warn' : 'ge-soft'}">${R.exhaustionEffect(lvl)}</p>
+    <div class="ge-row">
+      <button class="btn ghost" data-act="exh-up" type="button">+1 level</button>
+      <button class="btn" data-act="long-rest" type="button">Long rest (removes 1)</button>
+    </div>
+  </div>`;
+}
+
+// ---------- Egg tab ----------
+function eggTab(s, ctx) {
+  const egg = s.egg;
+  if (!egg) {
+    return `
+    <section class="room-section">
+      <h2>Start a new egg</h2>
+      <p>Your egg takes four infusions. Each one costs a Hit Die or a spell slot, and gives your character one level of exhaustion.</p>
+      <form id="geStart" class="ge-grid">
+        ${field('geStName', 'Egg name (optional)', '', { ph: 'You can name it later' })}
+        ${field('geStChar', 'Bonded character', '', { ph: 'Your character’s name' })}
+        ${field('geStLevel', 'Character level', 1, { type: 'number', min: 1, max: 20 })}
+        ${field('geStCamp', 'Campaign (optional)', '')}
+        <div class="ge-span"><button class="btn" type="submit">Start the egg</button></div>
+      </form>
+      <p class="ge-soft">One stable bond per character. Raising a second egg at the same time brings hidden story consequences from your GM.</p>
+    </section>
+    ${exampleSection(ctx)}`;
+  }
+
+  const done = egg.infusions.length;
+  const steps = R.INFUSION_STEPS.map((st, i) => {
+    if (i < done) return doneStep(egg, st, i, s);
+    if (i === done && !egg.hatched) return currentStep(egg, st);
+    return `<li class="ge-step locked"><span class="ge-num">${st.n}</span><div><h3>${st.title}</h3><p class="ge-soft">${st.ask}</p></div></li>`;
+  }).join('');
+
+  const health = R.countHealth(egg.infusions);
+  const hatchPanel =
+    done === 4 && !egg.hatched
+      ? `<section class="room-section ge-hatch">
+          <h2>Ready to hatch</h2>
+          <p><b>${R.mixLabel(health)}</b> gives a <b>d${R.hitDieFor(health)}</b> Hit Die, fixed for life.</p>
+          <p>Most it can ever know: ${R.magicText(R.magicAllowance(health, 'Adult'))}.</p>
+          <p class="ge-soft">Your GM then finalises its Hatchling form, Care Score and abilities.</p>
+          <button class="btn" data-act="hatch" type="button">Hatch the egg</button>
+        </section>`
+      : '';
+
+  const hatchedNote = egg.hatched
+    ? `<section class="room-section"><h2>${esc(egg.creature.name)} has hatched</h2><p>The egg’s story is kept below. See the <button class="linkish" data-act="tab" data-tab="creature" type="button">Creature page</button>.</p></section>`
+    : '';
+
+  return `
+    ${hatchedNote}
+    <section class="room-section">
+      <h2>${esc(egg.name || 'Your egg')}</h2>
+      <div class="ge-grid">
+        ${field('geEggName', 'Egg name', egg.name, { bind: 'egg.name' })}
+        ${field('geEggChar', 'Bonded character', egg.character, { bind: 'egg.character', rr: true })}
+        ${field('geEggLevel', 'Character level', egg.level, { type: 'number', min: 1, max: 20, bind: 'egg.level', rr: true, disabled: egg.hatched, hint: egg.hatched ? 'Change level on the Creature page.' : '' })}
+        ${field('geEggCamp', 'Campaign', egg.campaign, { bind: 'egg.campaign' })}
+      </div>
+      ${exhaustionBox(egg)}
+    </section>
+    ${hatchPanel}
+    <section class="room-section">
+      <h2>The four infusions</h2>
+      <ol class="ge-steps">${steps}</ol>
+      <p class="ge-soft">Rushing is allowed but dangerous: a long rest only removes one level of exhaustion, so most eggs take at least four days to hatch safely.</p>
+    </section>
+    <section class="room-section">
+      <h2>Put this egg aside</h2>
+      <p class="ge-soft">Starts a fresh egg. This one is kept in your records, never deleted.</p>
+      ${
+        s.confirmAside
+          ? `<p class="ge-warn">Sure? You normally keep only one stable bond.</p>
+             <div class="ge-row"><button class="btn" data-act="aside-yes" type="button">Yes, start a new egg</button><button class="btn ghost" data-act="aside-no" type="button">Cancel</button></div>`
+          : `<button class="btn ghost" data-act="aside" type="button">Start a different egg</button>`
+      }
+      ${s.archive.length ? `<p class="ge-soft">${s.archive.length} earlier egg${s.archive.length > 1 ? 's' : ''} kept.</p>` : ''}
+    </section>`;
+}
+
+function answerSummary(egg, i) {
+  const a = egg.answers;
+  if (i === 0) return `Aspect: <b>${esc(a.aspect === 'Other' ? a.aspectOther || 'Other' : a.aspect)}</b>`;
+  if (i === 1) return `Care: ${esc([...a.care.methods, a.care.detail].filter(Boolean).join(', ') || '—')}${a.care.frequency ? ` (${esc(a.care.frequency)})` : ''}`;
+  if (i === 2) return `Imagined: ${esc(a.vision.shape || '—')}${a.vision.role ? ` · hoped role: ${esc(a.vision.role)}` : ''}`;
+  return `Named: <b>${esc(a.name || '—')}</b>`;
+}
+
+function doneStep(egg, st, i, s) {
+  const inf = egg.infusions[i];
+  const src = R.INFUSION_SOURCES[inf.source];
+  const isLast = i === egg.infusions.length - 1 && !egg.hatched;
+  return `
+  <li class="ge-step done">
+    <span class="ge-num" aria-label="Done">✓</span>
+    <div>
+      <h3>${st.title}</h3>
+      <p><span class="ge-pill ${src.kind}">${src.kind === 'health' ? 'Health' : 'Magic'}</span> ${esc(src.label)}${
+        inf.paidBy ? ` · paid by ${esc(inf.paidBy)}` : ''
+      } · +1 exhaustion</p>
+      <p>${answerSummary(egg, i)}</p>
+      ${inf.note ? `<p class="ge-soft">${esc(inf.note)}</p>` : ''}
+      ${isLast && s.role === 'gm' ? `<button class="btn ghost small" data-act="undo-inf" type="button">${gmTag} Undo this infusion</button>` : ''}
+    </div>
+  </li>`;
+}
+
+function currentStep(egg, st) {
+  const a = egg.answers;
+  let prompt = '';
+  if (st.n === 1) {
+    const groups = Object.entries(R.ASPECT_FAMILIES)
+      .map(([fam, list]) => `<optgroup label="${fam}">${list.map((x) => `<option ${a.aspect === x ? 'selected' : ''}>${x}</option>`).join('')}</optgroup>`)
+      .join('');
+    prompt = `
+      <div class="ge-field"><label for="geAspect">Aspect</label>
+        <select id="geAspect" data-bind="egg.answers.aspect" data-rr>
+          <option value="">Choose an Aspect…</option>${groups}
+          <option value="Other" ${a.aspect === 'Other' ? 'selected' : ''}>Suggest your own…</option>
+        </select>
+        <small>An Aspect sets the theme only. It gives no free spells, immunities or attacks.</small>
+      </div>
+      ${a.aspect === 'Other' ? field('geAspectOther', 'Your Aspect idea (your GM agrees it)', a.aspectOther, { bind: 'egg.answers.aspectOther', ph: 'e.g. Music, Void, Emotion' }) : ''}`;
+  } else if (st.n === 2) {
+    prompt = `
+      <fieldset class="ge-checks"><legend>Care method</legend>
+        ${R.CARE_METHODS.map(
+          (m, k) => `<label><input type="checkbox" data-list="egg.answers.care.methods" value="${m}" ${a.care.methods.includes(m) ? 'checked' : ''} id="geCare${k}"> ${m}</label>`
+        ).join('')}
+      </fieldset>
+      ${area('geCareDetail', 'In your own words', a.care.detail, { bind: 'egg.answers.care.detail', ph: 'How you nurture and handle the egg' })}
+      ${field('geCareFreq', 'How often', a.care.frequency, { bind: 'egg.answers.care.frequency', ph: 'e.g. Daily, during downtime' })}`;
+  } else if (st.n === 3) {
+    const v = a.vision;
+    prompt = `
+      <p class="ge-soft">A dream, not a contract. Your GM uses this to shape how it grows.</p>
+      ${field('geVisWork', 'Working name', v.working, { bind: 'egg.answers.vision.working' })}
+      ${area('geVisShape', 'What it looks like', v.shape, { bind: 'egg.answers.vision.shape', ph: 'Colour, size, posture, scales, wings, claws…' })}
+      <fieldset class="ge-checks"><legend>Movement</legend>
+        ${R.MOVEMENT_TYPES.map(
+          (m, k) => `<label><input type="checkbox" data-list="egg.answers.vision.movement" value="${m}" ${(v.movement || []).includes(m) ? 'checked' : ''} id="geMove${k}"> ${m}</label>`
+        ).join('')}
+      </fieldset>
+      ${field('geVisTemp', 'Temperament', v.temperament, { bind: 'egg.answers.vision.temperament', ph: 'Kind? Fierce? Stoic? Trickster?' })}
+      <div class="ge-field"><label for="geVisRole">Primary role you hope for</label>
+        <select id="geVisRole" data-bind="egg.answers.vision.role"><option value="">Choose one…</option>${R.ROLES.map((r) => `<option ${v.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select>
+      </div>
+      ${area('geVisFeat', 'Special features hoped for (2–3)', v.features, { bind: 'egg.answers.vision.features', ph: 'e.g. breath weapon, healing aura' })}
+      ${area('geVisDream', 'Ultimate vision (its Ascended dream)', v.dream, { bind: 'egg.answers.vision.dream' })}
+      <p class="ge-soft">Hoped-for wings don’t give a Hatchling flight.</p>`;
+  } else {
+    prompt = field('geName', 'Name your creature', a.name, { bind: 'egg.answers.name', ph: 'Its name' });
+  }
+
+  const deadly = egg.exhaustion >= R.EXHAUSTION_MAX - 1;
+  return `
+  <li class="ge-step current">
+    <span class="ge-num">${st.n}</span>
+    <form class="ge-inf" id="geInfForm">
+      <h3 tabindex="-1">${st.title}</h3>
+      <p class="ge-ask">${st.ask}</p>
+      ${prompt}
+      <fieldset class="ge-checks"><legend>What pays for this infusion?</legend>
+        ${Object.entries(R.INFUSION_SOURCES)
+          .map(([k, v], j) => `<label><input type="radio" name="geSrc" value="${k}" ${j === 0 ? 'checked' : ''}> ${v.label} <span class="ge-pill ${v.kind}">${v.kind === 'health' ? 'Health' : 'Magic'}</span></label>`)
+          .join('')}
+      </fieldset>
+      ${field('gePaidBy', 'Paid by another character? (optional)', '', { ph: 'Leave blank if you paid' })}
+      <small class="ge-soft">Someone else can pay, but ${esc(egg.character || 'your character')} still takes the exhaustion. Helpers have no influence on the egg.</small>
+      ${area('geInfNote', 'Notes (delivery, surroundings, how the egg responds)', '', {})}
+      ${deadly ? `<p class="ge-warn">This infusion takes ${esc(egg.character || 'your character')} to exhaustion level 6, which kills them.</p><label class="toggle"><input type="checkbox" id="geDeadly" required> I understand</label>` : ''}
+      <p class="ge-soft">Only spend a Hit Die or slot you actually have available.</p>
+      <button class="btn" type="submit" id="geInfuse">Make infusion ${st.n}</button>
+    </form>
+  </li>`;
+}
+
+// ---------- Creature tab ----------
+function ensureHP(c, level) {
+  // Until the GM finalises the Hatchling, every level uses its current CON.
+  // After that, each new level locks in the CON modifier it was gained with.
+  if (!c.scores) return;
+  const con = R.mod(c.scores.CON);
+  if (!c.finalised) c.conByLevel = [];
+  while (c.conByLevel.length < level) c.conByLevel.push(con);
+  if (c.conByLevel.length > level) c.conByLevel.length = level;
+}
+
+function creatureTab(s, ctx) {
+  const egg = s.egg;
+  if (!egg?.hatched) {
+    return `<section class="room-section"><h2>No creature yet</h2><p>Hatch your egg first. Its creature page appears here.</p></section>${exampleSection(ctx)}`;
+  }
+  const c = egg.creature;
+  const gm = s.role === 'gm';
+  const lvl = egg.level;
+  const pb = R.profBonus(lvl);
+  ensureHP(c, lvl);
+  const hpCalc = c.scores ? R.hitPoints(c.hitDie, c.conByLevel) : null;
+  const hp = c.hpOverride !== '' && c.hpOverride != null ? c.hpOverride : hpCalc;
+  const m = (a) => (c.scores ? R.mod(c.scores[a]) : null);
+  const mental = c.scores ? ['INT', 'WIS', 'CHA'].reduce((best, a) => (c.scores[a] > c.scores[best] ? a : best), 'INT') : null;
+  const allowance = R.magicAllowance(c.health, c.stage);
+  const asi = R.asiStatus(lvl, c.stage);
+  const band = c.careScore ? R.careBand(c.careScore) : null;
+  const d = c.details;
+  const aspect = egg.answers.aspect === 'Other' ? egg.answers.aspectOther || 'Other' : egg.answers.aspect;
+
+  const scoresRow = R.ABILITIES.map((a) => {
+    const sc = c.scores?.[a];
+    const save = c.scores ? m(a) + (c.saveProf === a ? pb : 0) : null;
+    return `<div class="ge-ab">
+      <b>${a}</b>
+      ${
+        gm
+          ? `<input aria-label="${a} score" type="number" min="1" max="${R.SCORE_CAP}" value="${sc ?? ''}" data-score="${a}" placeholder="–">`
+          : `<strong>${sc ?? '–'}</strong>`
+      }
+      <small>${c.scores ? R.signed(m(a)) : ''}</small>
+      <small class="ge-save">${save != null ? `Save ${R.signed(save)}` : ''}</small>
+    </div>`;
+  }).join('');
+
+  const tickRow = (key, max, label) =>
+    max
+      ? `<div class="ge-ticks"><span>${label}</span>${Array.from({ length: max }, (_, i) => `<button type="button" class="ge-tick ${i < c.castingsUsed[key] ? 'used' : ''}" data-act="cast" data-key="${key}" data-i="${i}" aria-label="${label} casting ${i + 1}${i < c.castingsUsed[key] ? ', used' : ''}"></button>`).join('')}</div>`
+      : '';
+
+  const detail = (key, label, opts = {}) =>
+    gm ? (opts.long ? area(`geD_${key}`, label, d[key], { bind: `egg.creature.details.${key}` }) : field(`geD_${key}`, label, d[key], { bind: `egg.creature.details.${key}` })) : d[key] ? readout(label, d[key]) : '';
+
+  return `
+  <section class="room-section ge-sheet">
+    <div class="ge-sheet-head">
+      <div class="ge-art">${ctx.card.artPlaceholder(`${c.name}: creature art`)}</div>
+      <div>
+        <p class="card-kind">${esc(c.stage)} · ${esc(aspect)} Aspect</p>
+        ${gm ? field('geCName', 'Name', c.name, { bind: 'egg.creature.name', rr: true }) : `<h2>${esc(c.name)}</h2>`}
+        <p class="ge-soft">${d.sizeType ? esc(d.sizeType) + ' · ' : ''}Bonded to ${esc(egg.character || 'your character')} · ${R.mixLabel(c.health)}</p>
+      </div>
+    </div>
+    ${
+      !c.finalised
+        ? `<p class="ge-banner">Waiting for your GM to finalise its Hatchling form: ability scores, Care Score and abilities.${
+            gm ? ' Fill in the boxes on this page, then finalise.' : ''
+          }</p>${gm ? `<button class="btn" type="button" data-act="finalise" ${c.scores ? '' : 'disabled'}>${gmTag} Finalise Hatchling</button>` : ''}`
+        : ''
+    }
+
+    <div class="ge-big">
+      <div><small>Level</small><strong>${lvl}</strong></div>
+      <div><small>Hit points</small><strong>${hp ?? '–'}</strong></div>
+      <div><small>Hit Die</small><strong>d${c.hitDie}</strong></div>
+      <div><small>Armour Class</small><strong>${d.ac || '–'}</strong></div>
+      <div><small>Proficiency</small><strong>${R.signed(pb)}</strong></div>
+      <div><small>Initiative</small><strong>${c.scores ? R.signed(m('DEX')) : '–'}</strong></div>
+    </div>
+    <div class="ge-row">
+      <button class="btn ghost" type="button" data-act="level-up" ${lvl >= 20 ? 'disabled' : ''}>${esc(egg.character || 'My character')} levelled up</button>
+      ${gm ? `<button class="btn ghost" type="button" data-act="level-down" ${lvl <= 1 ? 'disabled' : ''}>${gmTag} Level down</button>` : ''}
+    </div>
+    <p class="ge-soft">Its level and proficiency always match ${esc(egg.character || 'your character')}. HP: maximum Hit Die + CON at level 1, then ${c.hitDie / 2 + 1} + CON each level. A later CON rise only counts for new levels.</p>
+
+    <h3>Ability scores</h3>
+    <div class="ge-abs">${scoresRow}</div>
+    ${
+      gm
+        ? `<p class="ge-soft">Hatchling start: ${R.STARTING_ARRAY.join(', ')} (nothing above ${R.STARTING_CEILING}). Cap ${R.SCORE_CAP}.</p>
+           ${!c.scores ? `<button class="btn ghost small" type="button" data-act="fill-array">${gmTag} Fill in 13, 12, 12, 10, 10, 8 to rearrange</button>` : ''}
+           <div class="ge-grid">
+             <div class="ge-field"><label for="geSaveProf">Proficient saving throw</label><select id="geSaveProf" data-bind="egg.creature.saveProf" data-rr><option value="">None yet</option>${R.ABILITIES.map((a) => `<option ${c.saveProf === a ? 'selected' : ''}>${a}</option>`).join('')}</select></div>
+             <div class="ge-field"><label for="geAtkAb">Main attack uses</label><select id="geAtkAb" data-bind="egg.creature.attackAbility" data-rr>${R.ABILITIES.map((a) => `<option ${c.attackAbility === a ? 'selected' : ''}>${a}</option>`).join('')}</select></div>
+           </div>`
+        : ''
+    }
+    ${
+      c.scores
+        ? `<div class="ge-reads">
+            ${readout('Attack bonus', R.signed(pb + m(c.attackAbility)))}
+            ${allowance.cantrips ? readout(`Spell attack (${mental})`, R.signed(pb + m(mental))) : ''}
+            ${allowance.cantrips ? readout('Spell save DC', String(8 + pb + m(mental))) : ''}
+            ${readout('Speed', d.speed)}
+          </div>`
+        : ''
+    }
+  </section>
+
+  <section class="room-section">
+    <h2>Growth</h2>
+    ${
+      gm
+        ? `<div class="ge-field"><label for="geStage">${gmTag} Growth stage</label><select id="geStage" data-bind="egg.creature.stage" data-rr>${R.STAGES.map((st) => `<option ${c.stage === st ? 'selected' : ''}>${st}</option>`).join('')}</select><small>You decide when it evolves. It never happens automatically at a level. Ascended needs an exceptional story event.</small></div>`
+        : readout('Growth stage', c.stage) + '<p class="ge-soft">Your GM decides when it evolves, through the story.</p>'
+    }
+    <div class="ge-reads">
+      ${readout('Ability increases earned', `${asi.eligible} (at levels 4, 8, 12, 16, 19)`)}
+      ${readout(`Can use as a ${c.stage}`, `${asi.usable} of ${asi.cap}`)}
+      ${readout('Banked until it grows', String(asi.banked))}
+      ${gm ? field('geAsiUsed', `${gmTag} Increases applied`, c.asiUsed, { type: 'number', min: 0, max: asi.usable, bind: 'egg.creature.asiUsed', rr: true }) : readout('Increases applied', String(c.asiUsed))}
+    </div>
+    <p class="ge-soft">Each increase: +2 to one score, +1 to two, or one modest trait the GM approves. Also +1 to one score on becoming Juvenile, and +1 on becoming Adult.</p>
+    ${
+      gm && c.stage !== 'Hatchling'
+        ? `<label class="toggle"><input type="checkbox" data-bind="egg.creature.evoJuvenile" ${c.evoJuvenile ? 'checked' : ''}> Juvenile +1 applied</label>
+           ${c.stage !== 'Juvenile' ? `<label class="toggle"><input type="checkbox" data-bind="egg.creature.evoAdult" ${c.evoAdult ? 'checked' : ''}> Adult +1 applied</label>` : ''}`
+        : ''
+    }
+    ${readout('Flight', R.FLIGHT[c.stage])}
+    ${readout('In fights', R.encounterWeight(c.stage))}
+  </section>
+
+  <section class="room-section">
+    <h2>Magic</h2>
+    ${readout(`Most it can know now (${c.stage})`, R.magicText(allowance))}
+    <p class="ge-soft">L1 to L4 mean castings per long rest, not spell levels it knows. Cantrips can be repeated but still use its action. Every levelled spell needs a fresh command. It casts with its highest mental score${mental ? ` (${mental})` : ''}.</p>
+    ${detail('spells', 'Spells it has learned', { long: true })}
+    ${
+      allowance.l1 || allowance.l2 || allowance.l3 || allowance.l3or4 || allowance.signature
+        ? `<h3>Castings used today</h3>${tickRow('l1', allowance.l1, 'L1')}${tickRow('l2', allowance.l2, 'L2')}${tickRow('l3', allowance.l3, 'L3')}${tickRow('l3or4', allowance.l3or4, 'L3 or L4')}${tickRow('signature', allowance.signature, 'Signature')}`
+        : ''
+    }
+  </section>
+
+  <section class="room-section">
+    <h2>Bond</h2>
+    ${
+      band
+        ? `<div class="ge-care"><strong>${c.careScore}</strong><div><b>${band.bond}</b><p>${band.does}</p></div></div>`
+        : '<p>Care Score not set yet. Your GM sets it at hatching (1 to 10).</p>'
+    }
+    ${
+      gm
+        ? `<div class="ge-row">${[-2, -1, 1, 2].map((n) => `<button class="btn ghost small" type="button" data-act="care" data-n="${n}">${n > 0 ? '+' : '−'}${Math.abs(n)}</button>`).join('')}
+            ${field('geCare', `${gmTag} Care Score`, c.careScore ?? '', { type: 'number', min: 1, max: 10, bind: 'egg.creature.careScore', rr: true })}</div>
+           <p class="ge-soft">±1 for a significant act of care or neglect, ±2 for a defining moment.</p>`
+        : ''
+    }
+    <h3>Custom reaction</h3>
+    <p class="ge-soft">Suggested budget as a ${c.stage}: ${R.REACTIONS[c.stage]}.</p>
+    ${
+      gm
+        ? `<div class="ge-grid">${field('geRxName', `${gmTag} Reaction name`, c.reaction.name, { bind: 'egg.creature.reaction.name', rr: true })}${field('geRxUses', `${gmTag} Uses per long rest`, c.reaction.uses, { type: 'number', min: 0, max: 3, bind: 'egg.creature.reaction.uses', rr: true })}</div>`
+        : ''
+    }
+    ${
+      c.reaction.name && c.reaction.uses
+        ? `<div class="ge-ticks"><span>${esc(c.reaction.name)}</span>${Array.from({ length: c.reaction.uses }, (_, i) => `<button type="button" class="ge-tick ${i < c.reaction.used ? 'used' : ''}" data-act="rx" data-i="${i}" aria-label="${esc(c.reaction.name)} use ${i + 1}${i < c.reaction.used ? ', used' : ''}"></button>`).join('')}</div>`
+        : gm
+          ? ''
+          : '<p class="ge-soft">None yet.</p>'
+    }
+    <button class="btn" data-act="long-rest" type="button">Long rest</button>
+    <p class="ge-soft">Resets today’s castings, reaction uses and training session, and removes 1 exhaustion from ${esc(egg.character || 'your character')}.</p>
+  </section>
+
+  <section class="room-section">
+    <h2>Details</h2>
+    ${gm ? '<p class="ge-soft">You can edit everything. The player sees the results.</p>' : ''}
+    <div class="ge-reads">
+      ${detail('sizeType', 'Size and type')}
+      ${detail('ac', 'Armour Class')}
+      ${detail('speed', 'Speed')}
+      ${detail('skills', 'Skills')}
+      ${detail('senses', 'Senses')}
+      ${detail('languages', 'Languages')}
+      ${detail('resistances', 'Resistances and immunities')}
+    </div>
+    ${detail('actions', 'Actions and attacks', { long: true })}
+    ${detail('traits', 'Traits and temperament', { long: true })}
+    ${detail('flavour', 'Flavour text', { long: true })}
+    ${!gm && !Object.values(d).some(Boolean) ? '<p class="ge-soft">Your GM fills these in.</p>' : ''}
+  </section>
+
+  ${
+    gm
+      ? `<section class="room-section ge-gm-only">
+          <h2>${gmTag} Hidden from the player</h2>
+          ${area('geGmPlans', 'Evolution plans and story milestones', c.gmHidden.plans, { bind: 'egg.creature.gmHidden.plans', ph: 'e.g. Ten real interceptions might prompt Juvenile' })}
+          ${area('geGmFuture', 'Future and hereditary stats', c.gmHidden.future, { bind: 'egg.creature.gmHidden.future' })}
+          <div class="ge-grid">
+            ${field('geHitDie', 'Hit Die override', c.hitDie, { type: 'number', min: 4, max: 12, bind: 'egg.creature.hitDie', rr: true, hint: `Infusions give d${R.hitDieFor(c.health)}.` })}
+            ${field('geHpOver', 'HP override (blank uses the rules)', c.hpOverride, { type: 'number', min: 1, bind: 'egg.creature.hpOverride', rr: true, hint: hpCalc != null ? `Rules give ${hpCalc}.` : '' })}
+          </div>
+          <div class="ge-field"><label for="geAspectEdit">Aspect</label><input id="geAspectEdit" value="${esc(aspect)}" data-bind="egg.answers.aspectOther" data-aspect-edit data-rr></div>
+          <button class="btn ghost small" data-act="recalc-hp" type="button">Rework HP using current CON for every level</button>
+        </section>`
+      : ''
+  }
+  ${laterSection()}
+  ${exampleSection(ctx)}`;
+}
+
+// ---------- Training tab ----------
+function trainingTab(s) {
+  const egg = s.egg;
+  if (!egg?.hatched) return `<section class="room-section"><h2>Training</h2><p>Hatch your egg first. Then you can teach it commands here.</p></section>`;
+  const c = egg.creature;
+  const gm = s.role === 'gm';
+  const pb = R.profBonus(egg.level);
+
+  const list = c.commands.length
+    ? c.commands
+        .map((cmd) => {
+          const t = R.COMMAND_TYPES[cmd.type];
+          const learned = cmd.points >= t.target;
+          const pct = Math.min(100, Math.round((cmd.points / t.target) * 100));
+          const ticks = Array.from(
+            { length: R.MASTERY_NEEDED },
+            (_, i) =>
+              `<button type="button" class="ge-tick ${i < cmd.mastery ? 'used' : ''}" ${gm && learned ? `data-act="mastery" data-id="${cmd.id}" data-i="${i}"` : 'disabled'} aria-label="Demonstration ${i + 1}${i < cmd.mastery ? ', done' : ''}"></button>`
+          ).join('');
+          return `
+          <li class="ge-cmd">
+            <div class="ge-cmd-head"><h3>${esc(cmd.name)}</h3>
+              ${
+                gm
+                  ? `<select aria-label="Type for ${esc(cmd.name)}" data-cmdtype="${cmd.id}">${Object.keys(R.COMMAND_TYPES).map((k) => `<option ${cmd.type === k ? 'selected' : ''}>${k}</option>`).join('')}</select>`
+                  : `<span class="ge-pill">${cmd.type}</span>`
+              }
+            </div>
+            <div class="ge-bar" role="progressbar" aria-valuenow="${cmd.points}" aria-valuemin="0" aria-valuemax="${t.target}" aria-label="${esc(cmd.name)} training points"><i style="width:${pct}%"></i></div>
+            <p>${cmd.points} / ${t.target} points · ${learned ? (cmd.mastery >= R.MASTERY_NEEDED ? '<b>Mastered</b>' : '<b>Learned</b>') : 'Learning'} · Commanding it costs: ${t.playerCost}</p>
+            ${learned ? `<div class="ge-ticks"><span>Demonstrations (${cmd.mastery}/3)</span>${ticks}</div>` : ''}
+            ${gm ? `<div class="ge-row">${field(`gePts_${cmd.id}`, `${gmTag} Points`, cmd.points, { type: 'number', min: 0 }).replace('<input', `<input data-cmdpts="${cmd.id}"`)}</div>` : ''}
+          </li>`;
+        })
+        .join('')
+    : '<li class="ge-soft">No commands yet. Add one below.</li>';
+
+  const options = c.commands.map((cmd) => `<option value="${cmd.id}">${esc(cmd.name)} (${cmd.type})</option>`).join('');
+  const session = c.trainedThisRest
+    ? `<p class="ge-banner">You’ve had this long rest’s training session. Take a long rest to train again.</p>`
+    : c.commands.length
+      ? `<form id="geTrain" class="ge-grid">
+          <div class="ge-field ge-span"><label for="geTrCmd">Command</label><select id="geTrCmd">${options}</select></div>
+          ${field('geTrRoll', 'Your d20 roll (the number on the die)', '', { type: 'number', min: 1, max: 20 })}
+          ${field('geTrMod', 'Your ability modifier for how you teach', 0, { type: 'number', min: -5, max: 10 })}
+          <label class="toggle ge-span"><input type="checkbox" id="geTrProf"> Add my proficiency (${R.signed(pb)}): a skill that fits, if the GM agrees</label>
+          <p class="ge-span" id="geTrPreview" aria-live="polite"></p>
+          <div class="ge-span"><button class="btn" type="submit">Record training</button></div>
+        </form>`
+      : '';
+
+  return `
+  <section class="room-section">
+    <h2>${esc(c.name)}’s commands</h2>
+    <ul class="ge-cmds">${list}</ul>
+  </section>
+  <section class="room-section">
+    <h2>Training session</h2>
+    <p>One points-earning session per long rest, about 30 minutes. Tell your GM what you’re teaching and how.</p>
+    ${session}
+  </section>
+  <section class="room-section">
+    <h2>Teach a new command</h2>
+    <form id="geAddCmd" class="ge-grid">
+      ${field('geCmdName', 'What you want it to learn', '', { ph: 'e.g. Guard this doorway' })}
+      <div class="ge-field"><label for="geCmdType">Type</label><select id="geCmdType">${Object.entries(R.COMMAND_TYPES).map(([k, v]) => `<option value="${k}">${k} (${v.target} points)</option>`).join('')}</select><small>${gm ? 'You decide the type.' : 'Your GM decides the type. Pick your best guess.'}</small></div>
+      <div class="ge-span"><button class="btn ghost" type="submit">Add command</button></div>
+    </form>
+  </section>
+  <section class="room-section">
+    <h2>How training works</h2>
+    <ul class="ge-rules">
+      <li>Roll d20 + the ability that fits how you teach. Add a skill proficiency if it fits. Animal Handling is optional.</li>
+      <li>The total goes on that command: Simple 20, Advanced 35, Complex 50.</li>
+      <li>A natural 1 earns 0 points (you never lose points). A natural 20 adds 5.</li>
+      <li>A learned command is mastered after 3 meaningful demonstrations your GM recognises.</li>
+      <li>Advanced is further training of a mastered Simple command.</li>
+      <li>Training can’t give it a new attack, language or spell beyond its body, stage and what the GM allows. Combat commands earn no points.</li>
+      <li>Standing orders: once it’s trained in an attack, an attack or cantrip order keeps going each round until the target falls or the GM rules it breaks off. Every levelled spell needs a fresh command.</li>
+    </ul>
+  </section>`;
+}
+
+// ---------- Secrets tab ----------
+function secretsTab(s, ctx) {
+  const gm = s.role === 'gm';
+  if (gm) {
+    const list = s.secrets.length
+      ? s.secrets
+          .map(
+            (x) => `<li class="ge-secret">
+              <div><h3>${esc(x.title)}</h3><p>${esc(x.text)}</p>
+              <p class="ge-soft">${x.revealed ? (x.flipped ? 'Revealed. The player has turned it over.' : 'Revealed. Waiting for the player to turn it over.') : 'Hidden from the player.'}</p></div>
+              <button class="btn ${x.revealed ? 'ghost' : ''} small" type="button" data-act="reveal" data-id="${x.id}">${x.revealed ? 'Hide again' : 'Reveal to player'}</button>
+            </li>`
+          )
+          .join('')
+      : '<li class="ge-soft">No secrets written yet.</li>';
+    return `
+    <section class="room-section">
+      <h2>${gmTag} Secrets and hidden paths</h2>
+      <p>Write lore, secrets or paths for this creature. When you reveal one, the player gets a sealed card to tap and turn over.</p>
+      <form id="geAddSecret" class="ge-grid">
+        ${field('geSecTitle', 'Title', '', { ph: 'e.g. The voice in the shell' })}
+        ${area('geSecText', 'What the card says', '', {})}
+        <div class="ge-span"><button class="btn" type="submit">Save secret (hidden)</button></div>
+      </form>
+    </section>
+    <section class="room-section"><h2>Your secrets</h2><ul class="ge-secrets">${list}</ul></section>`;
+  }
+  const shown = s.secrets.filter((x) => x.revealed);
+  return `
+  <section class="room-section">
+    <h2>Secrets</h2>
+    <p>Things your GM has revealed about your creature. Tap a sealed card to turn it over.</p>
+    ${
+      shown.length
+        ? `<div class="ge-reveals">${shown
+            .map((x) => {
+              const rec = { id: x.id, kind: 'Revealed by your GM', title: x.title, text: x.text, artLabel: 'Secret art' };
+              return `<div data-secret="${x.id}">${x.flipped ? ctx.card.cardHTML(rec) : ctx.card.revealCardHTML(rec)}</div>`;
+            })
+            .join('')}</div>`
+        : '<p class="ge-soft">Nothing revealed yet. Your GM decides what to show and when.</p>'
+    }
+  </section>`;
+}
+
+function exampleSection(ctx) {
+  return `
+  <section class="room-section">
+    <h2>Example from the book</h2>
+    <p>Bramblegut, Thalor Greenbark’s guardian, as a finished creature card.</p>
+    <div class="ge-example">${ctx.card.cardHTML(ctx.sample.SAMPLE_CREATURE, { viewer: ctx.state.role })}</div>
+  </section>`;
+}
+
+function laterSection() {
+  return `
+  <section class="room-section">
+    <h2>Coming with accounts</h2>
+    <ul class="coming">
+      <li>Show your GM a QR code to link this creature <span class="tag-later">Later</span></li>
+      <li>Friends can look at your creature (read only) <span class="tag-later">Later</span></li>
+      <li>Habitats and friendly visits <span class="tag-later">Later</span></li>
+      <li>Download the creature as a PDF <span class="tag-later">Later</span></li>
+    </ul>
+  </section>`;
+}
+
+// ---------- Room ----------
+const TABS = [
+  ['egg', 'Egg'],
+  ['creature', 'Creature'],
+  ['training', 'Training'],
+  ['secrets', 'Secrets'],
+];
 
 export function render(host, { card, sample }) {
-  host.innerHTML = `
-    <header class="room-hero">
-      ${EGG_SVG}
-      <h1>Genesis Egg</h1>
-      <p>Your eggs, the creatures that hatch from them, and the places they live.</p>
-    </header>
-    <div class="room-body">
-      <section class="room-section">
-        <h2>Your eggs</h2>
-        <p>No eggs yet. Starting an egg and its four infusions comes in the next build.</p>
-        <button class="btn" type="button" disabled>Start a new egg <span class="tag-later">Next</span></button>
-      </section>
+  const state = Object.assign(blankState(), readStore(KEY, {}));
+  state.role = readStore(ROLE_KEY, 'player') === 'gm' ? 'gm' : 'player';
+  state.confirmAside = false;
+  const ctx = { card, sample, state };
 
-      <section class="room-section">
-        <h2>Creature card</h2>
-        <p>How a finished creature will look. This sample is Bramblegut from the book.</p>
-        <label class="toggle"><input type="checkbox" id="geGmView"> Preview what the GM sees</label>
-        <div id="geCard"></div>
-      </section>
+  const save = () => {
+    const { role, confirmAside, ...rest } = state;
+    writeStore(KEY, rest);
+    writeStore(ROLE_KEY, role);
+  };
 
-      <section class="room-section">
-        <h2>Habitat</h2>
-        <p>Pick where your creature lives. Friends' creatures can visit.</p>
-        ${card.artPlaceholder('Habitat scene (tavern, campsite…)')}
-        <ul class="coming">
-          <li>Choose a habitat <span class="tag-later">Later</span></li>
-          <li>Friendly visits: stroke, offer a cookie or meat stick <span class="tag-later">Later</span></li>
-          <li>Movement follows the creature's Care Score <span class="tag-later">Later</span></li>
-        </ul>
-      </section>
-    </div>`;
+  function draw(focusSel) {
+    const scrollY = window.scrollY;
+    const tab = state.tab;
+    const body = { egg: eggTab, creature: creatureTab, training: trainingTab, secrets: secretsTab }[tab](state, ctx);
+    host.innerHTML = `
+      <header class="room-hero">
+        ${eggSVG(state.egg)}
+        <h1>Genesis Egg</h1>
+        <p>${state.egg?.hatched ? `${esc(state.egg.creature.name)}, your ${esc(state.egg.creature.stage.toLowerCase())}.` : state.egg ? `Infusion ${Math.min(state.egg.infusions.length + 1, 4)} of 4.` : 'Raise an egg, hatch it, and watch it grow.'}</p>
+      </header>
+      <div class="ge-rolebar">
+        <span id="geRoleLbl">Viewing as</span>
+        <div class="ge-seg" role="group" aria-labelledby="geRoleLbl">
+          <button type="button" data-act="role" data-role="player" aria-pressed="${state.role === 'player'}">Player</button>
+          <button type="button" data-act="role" data-role="gm" aria-pressed="${state.role === 'gm'}">GM</button>
+        </div>
+      </div>
+      <nav class="ge-tabs" role="tablist" aria-label="Genesis Egg pages">
+        ${TABS.map(([id, label]) => `<button type="button" role="tab" id="geTab-${id}" aria-selected="${tab === id}" aria-controls="gePanel" data-act="tab" data-tab="${id}">${label}</button>`).join('')}
+      </nav>
+      <div class="room-body" id="gePanel" role="tabpanel" aria-labelledby="geTab-${tab}">
+        ${body}
+        <p class="ge-local">Saved in this browser on this device only. Accounts and syncing come later.${state.role === 'gm' ? ' GM view on a shared device is a preview, not real security.' : ''}</p>
+      </div>`;
+    card.wireReveals(host);
+    window.scrollTo(0, scrollY);
+    if (focusSel) host.querySelector(focusSel)?.focus({ preventScroll: true });
+  }
 
-  const slot = host.querySelector('#geCard');
-  const toggle = host.querySelector('#geGmView');
-  const draw = () => (slot.innerHTML = card.cardHTML(sample.SAMPLE_CREATURE, { viewer: toggle.checked ? 'gm' : 'player' }));
-  toggle.addEventListener('change', draw);
+  const setPath = (path, value) => {
+    const keys = path.split('.');
+    let o = state;
+    for (const k of keys.slice(0, -1)) o = o[k];
+    o[keys.at(-1)] = value;
+  };
+
+  function longRest() {
+    const egg = state.egg;
+    if (!egg) return;
+    egg.exhaustion = Math.max(0, egg.exhaustion - 1);
+    if (egg.creature) {
+      egg.creature.trainedThisRest = false;
+      egg.creature.castingsUsed = { l1: 0, l2: 0, l3: 0, l3or4: 0, signature: 0 };
+      egg.creature.reaction.used = 0;
+    }
+  }
+
+  host.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b || !host.contains(b)) return;
+    const act = b.dataset.act;
+    const egg = state.egg;
+    const c = egg?.creature;
+    let focus = null;
+    switch (act) {
+      case 'role':
+        state.role = b.dataset.role;
+        focus = `[data-act="role"][data-role="${state.role}"]`;
+        break;
+      case 'tab':
+        state.tab = b.dataset.tab;
+        focus = `#geTab-${state.tab}`;
+        break;
+      case 'exh-up':
+        egg.exhaustion = Math.min(R.EXHAUSTION_MAX, egg.exhaustion + 1);
+        break;
+      case 'long-rest':
+        longRest();
+        break;
+      case 'undo-inf':
+        egg.infusions.pop();
+        egg.exhaustion = Math.max(0, egg.exhaustion - 1);
+        break;
+      case 'hatch':
+        egg.hatched = true;
+        egg.creature = newCreature(egg);
+        state.tab = 'creature';
+        focus = '#geTab-creature';
+        break;
+      case 'aside':
+        state.confirmAside = true;
+        break;
+      case 'aside-no':
+        state.confirmAside = false;
+        break;
+      case 'aside-yes':
+        state.archive.push({ ...egg, setAside: new Date().toISOString() });
+        state.egg = null;
+        state.confirmAside = false;
+        break;
+      case 'level-up':
+        egg.level = clampLevel(egg.level + 1);
+        break;
+      case 'level-down':
+        egg.level = clampLevel(egg.level - 1);
+        break;
+      case 'fill-array':
+        c.scores = Object.fromEntries(R.ABILITIES.map((a, i) => [a, R.STARTING_ARRAY[i]]));
+        c.conByLevel = [];
+        break;
+      case 'finalise':
+        c.finalised = true;
+        break;
+      case 'recalc-hp':
+        c.conByLevel = [];
+        break;
+      case 'care': {
+        const n = Number(b.dataset.n);
+        c.careScore = Math.min(10, Math.max(1, (c.careScore || 5) + n));
+        break;
+      }
+      case 'cast': {
+        const i = Number(b.dataset.i);
+        const k = b.dataset.key;
+        c.castingsUsed[k] = c.castingsUsed[k] > i ? i : i + 1;
+        break;
+      }
+      case 'rx': {
+        const i = Number(b.dataset.i);
+        c.reaction.used = c.reaction.used > i ? i : i + 1;
+        break;
+      }
+      case 'mastery': {
+        const cmd = c.commands.find((x) => x.id === b.dataset.id);
+        const i = Number(b.dataset.i);
+        cmd.mastery = cmd.mastery > i ? i : i + 1;
+        break;
+      }
+      case 'reveal': {
+        const x = state.secrets.find((y) => y.id === b.dataset.id);
+        x.revealed = !x.revealed;
+        if (!x.revealed) x.flipped = false;
+        break;
+      }
+      default:
+        return;
+    }
+    save();
+    draw(focus);
+  });
+
+  // A sealed card turned over by the player stays turned over.
+  host.addEventListener('click', (e) => {
+    const back = e.target.closest('.reveal-back');
+    if (!back) return;
+    const id = back.closest('[data-secret]')?.dataset.secret;
+    const x = state.secrets.find((y) => y.id === id);
+    if (x) {
+      x.flipped = true;
+      save();
+    }
+  });
+
+  host.addEventListener('change', (e) => {
+    const t = e.target;
+    const c = state.egg?.creature;
+    if (t.dataset.bind) {
+      let v = t.type === 'checkbox' ? t.checked : t.value;
+      if (t.type === 'number') v = t.value === '' ? '' : Number(t.value);
+      if (t.dataset.bind === 'egg.level') v = clampLevel(v);
+      if (t.dataset.bind === 'egg.creature.careScore') v = v === '' ? null : Math.min(10, Math.max(1, v));
+      if (t.dataset.bind === 'egg.creature.hitDie') v = [4, 6, 8, 10, 12].includes(v) ? v : c.hitDie;
+      if (t.dataset.bind === 'egg.creature.reaction.uses') v = Math.min(3, Math.max(0, v || 0));
+      if (t.hasAttribute('data-aspect-edit')) {
+        const known = Object.values(R.ASPECT_FAMILIES).flat().find((a) => a.toLowerCase() === String(v).trim().toLowerCase());
+        state.egg.answers.aspect = known || 'Other';
+        state.egg.answers.aspectOther = known ? '' : String(v).trim();
+      } else setPath(t.dataset.bind, v);
+      save();
+      if (t.hasAttribute('data-rr')) draw(`#${t.id}`);
+    } else if (t.dataset.list) {
+      const arr = t.dataset.list.split('.').reduce((o, k) => o[k], state);
+      const i = arr.indexOf(t.value);
+      if (t.checked && i < 0) arr.push(t.value);
+      if (!t.checked && i >= 0) arr.splice(i, 1);
+      save();
+    } else if (t.dataset.score) {
+      if (!c.scores) c.scores = Object.fromEntries(R.ABILITIES.map((a) => [a, 10]));
+      const n = Math.min(R.SCORE_CAP, Math.max(1, parseInt(t.value, 10) || 10));
+      c.scores[t.dataset.score] = n;
+      save();
+      draw(`[data-score="${t.dataset.score}"]`);
+    } else if (t.dataset.cmdtype) {
+      c.commands.find((x) => x.id === t.dataset.cmdtype).type = t.value;
+      save();
+      draw();
+    } else if (t.dataset.cmdpts) {
+      c.commands.find((x) => x.id === t.dataset.cmdpts).points = Math.max(0, parseInt(t.value, 10) || 0);
+      save();
+      draw();
+    }
+  });
+
+  // Live preview of training points.
+  host.addEventListener('input', (e) => {
+    if (!e.target.closest('#geTrain')) return;
+    const f = host.querySelector('#geTrain');
+    const roll = parseInt(f.querySelector('#geTrRoll').value, 10);
+    const out = f.querySelector('#geTrPreview');
+    if (!(roll >= 1 && roll <= 20)) return (out.textContent = '');
+    const pts = R.trainingPoints(roll, f.querySelector('#geTrMod').value, f.querySelector('#geTrProf').checked ? R.profBonus(state.egg.level) : 0);
+    out.textContent = roll === 1 ? 'Natural 1: no points this time.' : `This earns ${pts} points${roll === 20 ? ' (natural 20: +5 included)' : ''}.`;
+  });
+  host.addEventListener('change', (e) => {
+    if (e.target.id === 'geTrProf') host.querySelector('#geTrRoll')?.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+
+  host.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const egg = state.egg;
+    let focus = null;
+    if (f.id === 'geStart') {
+      state.egg = newEgg({
+        name: f.querySelector('#geStName').value.trim(),
+        character: f.querySelector('#geStChar').value.trim(),
+        level: f.querySelector('#geStLevel').value,
+        campaign: f.querySelector('#geStCamp').value.trim(),
+      });
+      focus = '#geInfForm h3';
+    } else if (f.id === 'geInfForm') {
+      const n = egg.infusions.length + 1;
+      const a = egg.answers;
+      const need =
+        (n === 1 && (!a.aspect || (a.aspect === 'Other' && !a.aspectOther.trim())) && 'Choose an Aspect first.') ||
+        (n === 4 && !a.name.trim() && 'Give your creature a name first.');
+      if (need) {
+        let msg = f.querySelector('.ge-need');
+        if (!msg) {
+          msg = document.createElement('p');
+          msg.className = 'ge-warn ge-need';
+          msg.setAttribute('role', 'alert');
+          f.querySelector('#geInfuse').before(msg);
+        }
+        msg.textContent = need;
+        return;
+      }
+      egg.infusions.push({
+        source: f.querySelector('input[name="geSrc"]:checked').value,
+        paidBy: f.querySelector('#gePaidBy').value.trim(),
+        note: f.querySelector('#geInfNote').value.trim(),
+        at: new Date().toISOString(),
+      });
+      if (n === 4 && !egg.name) egg.name = a.name;
+      egg.exhaustion = Math.min(R.EXHAUSTION_MAX, egg.exhaustion + 1);
+      focus = egg.infusions.length < 4 ? '#geInfForm h3' : '[data-act="hatch"]';
+    } else if (f.id === 'geAddCmd') {
+      const name = f.querySelector('#geCmdName').value.trim();
+      if (!name) return;
+      egg.creature.commands.push({ id: uid(), name, type: f.querySelector('#geCmdType').value, points: 0, mastery: 0, log: [] });
+    } else if (f.id === 'geTrain') {
+      const roll = parseInt(f.querySelector('#geTrRoll').value, 10);
+      if (!(roll >= 1 && roll <= 20)) return f.querySelector('#geTrRoll').focus();
+      const cmd = egg.creature.commands.find((x) => x.id === f.querySelector('#geTrCmd').value);
+      const modv = Number(f.querySelector('#geTrMod').value || 0);
+      const prof = f.querySelector('#geTrProf').checked ? R.profBonus(egg.level) : 0;
+      const earned = R.trainingPoints(roll, modv, prof);
+      cmd.points += earned;
+      cmd.log.push({ roll, mod: modv, prof, earned, at: new Date().toISOString() });
+      egg.creature.trainedThisRest = true;
+    } else if (f.id === 'geAddSecret') {
+      const title = f.querySelector('#geSecTitle').value.trim();
+      const text = f.querySelector('#geSecText').value.trim();
+      if (!title) return f.querySelector('#geSecTitle').focus();
+      state.secrets.push({ id: uid(), title, text, revealed: false, flipped: false });
+    } else return;
+    save();
+    draw(focus);
+  });
+
   draw();
 }

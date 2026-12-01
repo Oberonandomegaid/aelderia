@@ -55,7 +55,7 @@ test('cover -> contents -> room -> back, loading only that room', { skip }, asyn
   await page.getByRole('heading', { level: 1, name: 'Genesis Egg' }).waitFor();
   await page.locator('.room-genesis-egg .card').waitFor();
   await page.waitForLoadState('networkidle');
-  assert.deepEqual(roomFiles(requested).sort(), ['/rooms/genesis-egg.css', '/rooms/genesis-egg.js']);
+  assert.deepEqual(roomFiles(requested).sort(), ['/rooms/genesis-egg.css', '/rooms/genesis-egg.js', '/rooms/genesis-egg.rules.js']);
   assert.ok(await noSideScroll(page));
 
   await page.getByRole('link', { name: 'Your Story' }).click();
@@ -85,7 +85,8 @@ test('GM notes stay hidden from the player view', { skip }, async () => {
   await page.goto(`${base}#/room/genesis-egg`);
   await page.locator('.room-genesis-egg .card').waitFor();
   assert.equal(await page.locator('.card-gm').count(), 0);
-  await page.getByLabel('Preview what the GM sees').check();
+  await page.getByRole('button', { name: 'GM', exact: true }).click();
+  await page.locator('.card-gm').waitFor();
   assert.equal(await page.locator('.card-gm').count(), 1);
   await ctx.close();
 });

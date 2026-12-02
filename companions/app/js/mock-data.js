@@ -47,14 +47,16 @@ export const SAMPLE_PREPARATION = {
   id: 'sample-prep-1',
   sample: true,
   kind: 'Preparation',
-  title: 'Sample brew',
-  subtitle: "Placeholder until the Apothecaria rules are wired in",
+  title: 'Serene Mind Draught',
+  subtitle: 'A worked recipe from the Apothecaria book',
   artLabel: 'Bottle art',
   fields: [
-    { label: 'Form', value: 'To be set from the book' },
-    { label: 'Save DC', value: 'To be set from the book' },
+    { label: 'Kind', value: 'Drinkable potion' },
+    { label: 'Pot', value: '1 Mindleaf (Psychic), 1 Snowmoss (Cold)' },
+    { label: 'Binder', value: 'Spring Water' },
+    { label: 'Brewing', value: 'DC 15, 24 hours, no Harmony roll' },
   ],
-  text: 'Harvesting, Harmony and brewing follow the Apothecaria book in a later phase.',
+  text: 'A soothing draught that could support resistance to fear or charm and offer modest healing, if the GM judges both effects appropriate.',
 };
 
 export const SAMPLE_DISCOVERY = {

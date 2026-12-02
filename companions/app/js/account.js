@@ -109,7 +109,9 @@ function renderSignIn(view, mode = 'in') {
       return say(msg, err.message, 'error');
     }
     const code = sessionStorage.getItem(PENDING);
+    const scan = sessionStorage.getItem('ys-pending-scan');
     if (code) location.hash = `#/link/${code}`;
+    else if (scan) location.hash = `#/scan/${scan}`;
     else renderAccount(view);
   });
   view.querySelector('h1')?.focus?.({ preventScroll: true });

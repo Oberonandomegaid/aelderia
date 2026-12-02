@@ -21,6 +21,8 @@ after(async () => { await browser?.close(); server?.close(); });
 
 async function phonePage({ reducedMotion = 'reduce' } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion });
+  // These tests run with accounts switched off, so they never reach the live account service.
+  await ctx.addInitScript(() => { window.YS_CLOUD_CONFIG = { url: '', key: '' }; });
   const page = await ctx.newPage();
   const requested = [];
   page.on('request', (r) => requested.push(new URL(r.url()).pathname));
@@ -71,7 +73,7 @@ test('every room opens straight from a link, fits a phone, and shows a way home'
     await page.goto(`${base}#/room/${id}`);
     await page.locator(`.room-${id} .room-hero h1`).waitFor();
     await page.waitForLoadState('networkidle');
-    assert.ok(roomFiles(requested).every((p) => p.includes(`/rooms/${id}.`)), `${id} loaded only itself: ${roomFiles(requested)}`);
+    assert.ok(roomFiles(requested).every((p) => p.includes(`/rooms/${id}.`) || p.includes(`/rooms/${id}-`)), `${id} loaded only itself: ${roomFiles(requested)}`);
     assert.ok(await page.locator('#homeBar').isVisible(), `${id} home link visible`);
     assert.ok(await noSideScroll(page), `${id} no sideways scroll`);
     assert.ok(await page.locator('.badge', { hasText: 'Sample' }).count() >= 1, `${id} sample badge shown`);

@@ -33,14 +33,16 @@ async function phone({ fake = true } = {}) {
 }
 const shot = async (page, name, opts = {}) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png`, ...opts }); };
 const noSideScroll = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+// Opens the Annals on the "From your GM" tab (the History tab is tested in annals-history.test.mjs).
 const openAnnals = async (page, heading) => {
   await page.goto(`${base}#/journal`);
   await page.goto(`${base}#/room/annals`);
+  await page.getByRole('tab', { name: 'From your GM' }).click();
   await page.getByRole('heading', { name: heading }).waitFor();
 };
 
 test('signed out: a marked sample card and a way to sign in', { skip }, async () => {
-  const { ctx, page, errors } = await phone({ fake: false });
+  const { ctx, page, errors } = await phone();
   await openAnnals(page, 'Sealed by your GM');
   await page.getByText('Sample', { exact: true }).waitFor({ state: 'attached' });
   assert.ok(await page.getByRole('link', { name: 'Sign in or make an account' }).isVisible());
@@ -170,6 +172,7 @@ test('a phone still holding older accounts code is asked to reload, not shown an
   await page.goto(`${base}#/journal`);
   await page.evaluate(async () => { await import('./js/cloud.js'); YSFake.signInAs(YSFake.addUser('Test GM', 'gm')); });
   await page.goto(`${base}#/room/annals`);
+  await page.getByRole('tab', { name: 'From your GM' }).click();
   await page.getByRole('heading', { name: 'The app was just updated' }).waitFor();
   assert.ok(await page.getByRole('button', { name: 'Reload now' }).isVisible());
   assert.deepEqual(errors, []);

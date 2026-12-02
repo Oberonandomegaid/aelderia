@@ -26,6 +26,8 @@ Every book still works without the app.
   - GM: reveal each entry to chosen players, or everyone at the table, and hide it again. See who has turned it over, and preview the card players get. "Put away" hides an entry from the GM's list without deleting it.
   - Player: revealed entries arrive face down under **New from your GM**; tap to turn over. Turned-over entries build a timeline, newest first, filtered by Discoveries or History.
   - No lore is built in. Everything comes from the GM.
+- **The History of Aelderia** (first tab of the Annals): a book of blurred pages, one per adventure, in date order (undated ones at the end). Each page shows only its year, a smudge of colour and gibberish script until it is filled in. Scanning the QR code at the end of that adventure (it opens `#/scan/<code>`), or typing the code, fills the page in for that signed-in player; they rub the old ink away with a finger (or press "Reveal the whole page"; with reduced motion it simply appears).
+  - The pages' words and their codes are **not in this repository**, which is public. They live in the database, loaded from a private file kept with the project. The app only ever gets a page's words after its code is scanned.
 - Arcane Forge and Apothecaria are still placeholders.
 - All data is sample data (`js/mock-data.js`) and shows a red **Sample** badge. The Genesis Egg sample is Bramblegut, taken from the book.
 - No artwork yet. Dashed boxes marked **ART PLACEHOLDER** show where art goes.
@@ -48,6 +50,7 @@ What the database enforces (`supabase/schema.sql`, row-level security), whatever
 - Unrevealed secrets are invisible to the player. The player can only turn over a revealed card.
 - Friends can read creatures but not change them, and never see notes or secrets. Strangers see nothing.
 - Only a code can link a GM. Nobody can change a creature's owner. Creatures can't be deleted from the app.
+- History pages: anyone can see the outline (years and a tiny smudge). The words and art link come back only for pages you unlocked with that page's code, while signed in. Codes are never readable, and one player's scan unlocks the page for that player only.
 - Annals lore: only GM-role accounts write it. A player can read an entry only after its GM has revealed it to them, and only players at that GM's table (joined by code, or with a linked creature) can be chosen. Only the player can turn their card over. Hiding an entry again takes it away from the player.
 
 Not enforced by the database yet: once a GM is linked, the app stops the player from making GM edits, but a determined player could still change their own creature's numbers outside the app. Locking individual fields can come later if needed.

@@ -38,7 +38,7 @@ export function findRoom(id) {
 }
 
 // '#/' or '' -> cover; '#/journal' -> contents; '#/room/<id>' -> a room ('#/room/<id>/<creature>' opens one creature);
-// '#/account' -> account, friends and your table; '#/link/<code>' -> use a QR code; '#/creature/<id>' -> a friend's creature.
+// '#/scan/<code>' -> fill in a history page; '#/account' -> account, friends and your table; '#/link/<code>' -> use a QR code; '#/creature/<id>' -> a friend's creature.
 export function parseRoute(hash) {
   const path = String(hash || '').replace(/^#/, '').replace(/\/+$/, '');
   if (path === '' || path === '/') return { view: 'cover' };
@@ -49,6 +49,9 @@ export function parseRoute(hash) {
     if (!findRoom(m[1])) return { view: 'missing' };
     return m[2] ? { view: 'room', roomId: m[1], param: m[2] } : { view: 'room', roomId: m[1] };
   }
+  // A history page code from the end of an adventure book: opens the Annals and fills in that page.
+  m = path.match(/^\/scan\/([A-Za-z0-9-]{6,14})$/);
+  if (m) return { view: 'room', roomId: 'annals', param: `scan:${m[1].toUpperCase()}` };
   // A code shown as a QR: links a creature to a GM, or adds a friend.
   m = path.match(/^\/link\/([A-Za-z0-9]{4,12})$/);
   if (m) return { view: 'link', code: m[1].toUpperCase() };

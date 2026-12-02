@@ -4,13 +4,21 @@
 // players at the GM's table). The real rules live in supabase/schema.sql and are checked
 // against Postgres in annals-rules.test.mjs. Data is kept in this browser's localStorage.
 const KEY = 'ys-fake-cloud';
-const load = () => JSON.parse(localStorage.getItem(KEY) || 'null') || { users: {}, seats: [], lore: [], reveals: [], codes: {}, me: null };
+// History pages for the test: three marked test pages, or window.YS_FAKE_HISTORY if a test supplies its own.
+const SMUDGE = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="12" height="18"><rect width="12" height="9" fill="#4a7ab0"/><rect y="9" width="12" height="9" fill="#7a5a3a"/></svg>');
+const TEST_HISTORY = [
+  { id: 'test-one', sort_key: 100, year_label: '100 THK', title: 'Test page one', place: 'Test place', body: ['Placeholder words for test page one.'], art: '', smudge: SMUDGE, code: 'TESTAAAA' },
+  { id: 'test-two', sort_key: 200, year_label: '200 THK', title: 'Test page two', place: '', body: ['Placeholder words for test page two.'], art: '', smudge: SMUDGE, code: 'TESTBBBB' },
+  { id: 'test-three', sort_key: 9999, year_label: 'Undated', title: 'Test page three', place: '', body: ['Placeholder words for test page three.'], art: '', smudge: SMUDGE, code: 'TESTCCCC' },
+];
+const HISTORY = () => globalThis.YS_FAKE_HISTORY || TEST_HISTORY;
+const load = () => JSON.parse(localStorage.getItem(KEY) || 'null') || { users: {}, seats: [], lore: [], reveals: [], codes: {}, unlocks: [], me: null };
 const save = (db) => localStorage.setItem(KEY, JSON.stringify(db));
 const uid = () => crypto.randomUUID();
 const now = () => new Date().toISOString();
 const me = () => {
   const db = load();
-  if (!db.me) throw new Error('Please sign in again.');
+  if (!db.me) throw new Error('Sign in first.');
   return [db, db.users[db.me]];
 };
 const atTable = (db, gm, player) => db.seats.some((s) => s.gm === gm && s.player === player);
@@ -133,5 +141,39 @@ export async function flipLore(entryId) {
   const [db, u] = me();
   const r = db.reveals.find((x) => x.entry_id === entryId && x.player === u.id && x.revealed);
   if (r) r.flipped = true;
+  save(db);
+}
+
+export async function historyOutline() {
+  const db = load();
+  const mine = (db.unlocks || []).filter((u) => u.player === db.me);
+  return [...HISTORY()]
+    .sort((a, b) => a.sort_key - b.sort_key)
+    .map((p) => {
+      const u = mine.find((x) => x.page_id === p.id);
+      return { id: p.id, sort_key: p.sort_key, year_label: p.year_label, smudge: p.smudge, unlocked: Boolean(u), scratched: Boolean(u?.scratched) };
+    });
+}
+export async function historyPages(ids) {
+  const db = load();
+  const mine = new Set((db.unlocks || []).filter((u) => u.player === db.me).map((u) => u.page_id));
+  return HISTORY()
+    .filter((p) => ids.includes(p.id) && mine.has(p.id))
+    .map(({ code, smudge, ...p }) => p);
+}
+export async function unlockHistory(code) {
+  const [db, u] = me();
+  const clean = String(code).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const page = HISTORY().find((p) => p.code === clean);
+  if (!page) throw new Error('That code doesn’t match a page in the Annals.');
+  db.unlocks ||= [];
+  if (!db.unlocks.some((x) => x.page_id === page.id && x.player === u.id)) db.unlocks.push({ page_id: page.id, player: u.id, scratched: false });
+  save(db);
+  return page.id;
+}
+export async function scratchHistory(id) {
+  const [db, u] = me();
+  const x = (db.unlocks || []).find((y) => y.page_id === id && y.player === u.id);
+  if (x) x.scratched = true;
   save(db);
 }

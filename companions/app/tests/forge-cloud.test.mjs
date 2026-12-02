@@ -49,10 +49,12 @@ test('player links a GM by code; GM approves and reveals from their own account'
   await page.getByLabel('Character name').fill('Brannoc Ashgrip');
   await page.getByRole('button', { name: 'Open the forge' }).click();
   await page.getByText('Saved to your account.').waitFor();
-  await page.getByRole('tab', { name: 'Workbench' }).click();
-  await page.getByRole('button', { name: 'Start a project' }).click();
-  await page.getByLabel('Name or concept').fill('Emberhook');
+  await page.getByRole('button', { name: /^The Forge/ }).click();
+  await page.getByRole('button', { name: 'Make something new' }).click();
   await page.getByLabel('Item', { exact: true }).selectOption('dagger');
+  await page.getByRole('button', { name: '3. Hope' }).click();
+  await page.getByLabel('Name (optional)').fill('Emberhook');
+  await page.getByRole('button', { name: 'Next' }).click();
   await page.getByRole('button', { name: 'Ask my GM' }).click();
   await page.getByRole('button', { name: 'Link to my GM' }).click();
   await page.getByRole('heading', { name: 'Link Brannoc Ashgrip to your GM' }).waitFor();
@@ -70,11 +72,12 @@ test('player links a GM by code; GM approves and reveals from their own account'
   await open.click();
   await page.getByText('You are the GM for Player One’s forger.').waitFor();
   assert.equal(await page.getByRole('button', { name: 'Player', exact: true }).count(), 0, 'no role switch when linked');
-  await page.getByRole('tab', { name: 'Workbench' }).click();
-  await page.getByLabel('A: Sound (hidden)').fill('Sound card text.');
-  await page.getByLabel('B: Refined (hidden)').fill('Refined card text.');
-  await page.getByLabel('C: Exceptional (hidden)').fill('Exceptional card text.');
-  await page.getByLabel('C: Exceptional (hidden)').blur();
+  await page.getByRole('button', { name: /^Open (?!the)/ }).click();
+  for (const [k, t] of [['sound', 'Sound card text.'], ['refined', 'Refined card text.'], ['exceptional', 'Exceptional card text.']]) {
+    await page.locator(`#afV${k}Same`).uncheck();
+    await page.locator(`#afV${k}E`).fill(t);
+    await page.locator(`#afV${k}E`).blur();
+  }
   await page.getByRole('button', { name: 'Approve: ready to forge' }).click();
   await page.getByText('Saved to your account.').waitFor();
   const forgerUrl = page.url();
@@ -83,7 +86,8 @@ test('player links a GM by code; GM approves and reveals from their own account'
   await as(ids.p);
   await openForge();
   await page.getByText('Linked to your GM, Test GM.').waitFor();
-  await page.getByRole('tab', { name: 'Workbench' }).click();
+  await page.getByRole('button', { name: /^The Forge/ }).click();
+  await page.getByRole('button', { name: /Emberhook/ }).click();
   await page.getByRole('heading', { name: 'Your GM approved it' }).waitFor();
   assert.equal(await page.getByText('Refined card text.').count(), 0);
   const notesSeen = await page.evaluate(async () => (await import('./js/cloud.js')).getNotes((await (await import('./js/cloud.js')).myCreatures('arcane-forge'))[0].id));
@@ -94,6 +98,7 @@ test('player links a GM by code; GM approves and reveals from their own account'
       await page.locator(`#afS${i}${k}`).fill(String(d));
       await page.locator(`#afS${i}${k}`).blur();
     }
+    await page.locator('[data-act="stage-next"]').click();
   }
   await page.getByRole('button', { name: 'Lock in the result' }).click();
   await page.getByText('An unused natural 20!').waitFor();
@@ -103,21 +108,24 @@ test('player links a GM by code; GM approves and reveals from their own account'
   await as(ids.gm);
   await page.goto(`${base}#/journal`);
   await page.goto(forgerUrl);
-  await page.getByRole('button', { name: 'Reveal all three cards to the player' }).click();
+  await page.getByRole('button', { name: /^Open (?!the)/ }).click();
+  await page.getByRole('button', { name: 'Reveal all three versions to the player' }).click();
   await page.getByText('Saved to your account.').waitFor();
 
   // Player turns them over and chooses Exceptional.
   await as(ids.p);
   await openForge();
-  await page.getByRole('tab', { name: 'Workbench' }).click();
+  await page.getByRole('button', { name: /^The Forge/ }).click();
+  await page.getByRole('button', { name: /Emberhook/ }).click();
   for (const b of ['Sound', 'Refined', 'Exceptional']) await page.getByRole('button', { name: `Turn over the ${b} card` }).click();
   await page.getByLabel('Choose Exceptional').check();
   await shot('11-choose');
-  await page.getByRole('button', { name: 'Finish: put it in my armoury' }).click();
-  await page.getByText('Emberhook is in your armoury.').waitFor();
+  await page.getByRole('button', { name: 'Finish and reveal your item' }).click();
+  await page.getByRole('dialog', { name: 'Common item forged' }).getByText('Exceptional card text.').waitFor();
   await page.getByText('Saved to your account.').waitFor();
   const stored = await page.evaluate(() => YSFake.dump().creatures[0].data.items[0]);
   assert.equal(stored.text, 'Exceptional card text.');
+  assert.equal(stored.spec.effect, 'Exceptional card text.');
   assert.equal(stored.band, 'exceptional');
   assert.deepEqual(errors, []);
   await ctx.close();

@@ -256,3 +256,5 @@ body[data-scene~="arcane-forge"]{background:#1a1412}
 .af-cats{border:0;padding:0;margin:6px 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:0 10px}
 .af-cats legend{font-size:14px;font-weight:700;color:var(--af-soft)}
 .af-bonus{border:1px dashed var(--af-line);border-radius:8px;padding:0 10px 4px;margin-bottom:8px}
+.af-aside{margin-top:18px;padding-top:10px;border-top:1px dashed var(--af-line)}
+.af-shelf{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--af-line)}

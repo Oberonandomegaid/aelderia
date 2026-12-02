@@ -58,11 +58,11 @@ export const ITEMS = [
   { key: 'dagger', label: 'Dagger', cu: 1, family: 'Short Blades', group: 'heavy', show: 'weapon', shape: 'dagger' },
   { key: 'shortsword', label: 'Shortsword', cu: 2, family: 'Short Blades', group: 'heavy', show: 'weapon', shape: 'sword' },
   { key: 'longsword', label: 'Longsword', cu: 3, family: 'Swords', group: 'heavy', show: 'weapon', shape: 'sword' },
-  { key: 'greatsword', label: 'Greatsword', cu: 5, family: 'Swords', group: 'heavy', show: 'weapon', shape: 'greatsword' },
+  { key: 'greatsword', label: 'Greatsword (two-handed)', cu: 5, family: 'Swords', group: 'heavy', show: 'weapon', shape: 'greatsword' },
   { key: 'spear', label: 'Spear', cu: 2, family: 'Polearms', group: 'heavy', show: 'weapon', shape: 'spear' },
   { key: 'handaxe', label: 'Handaxe', cu: 2, family: 'Axes', group: 'heavy', show: 'weapon', shape: 'axe' },
   { key: 'battleaxe', label: 'Battleaxe', cu: 3, family: 'Axes', group: 'heavy', show: 'weapon', shape: 'axe' },
-  { key: 'greataxe', label: 'Greataxe', cu: 5, family: 'Axes', group: 'heavy', show: 'weapon', shape: 'axe' },
+  { key: 'greataxe', label: 'Greataxe (two-handed)', cu: 5, family: 'Axes', group: 'heavy', show: 'weapon', shape: 'axe' },
   { key: 'warhammer', label: 'Warhammer', cu: 3, family: 'Blunt Weapons', group: 'heavy', show: 'weapon', shape: 'hammer' },
   { key: 'quarterstaff', label: 'Quarterstaff', cu: 2, family: 'Staves & Magical Implements', group: 'heavy', show: 'weapon', shape: 'staff' },
   { key: 'shortbow', label: 'Shortbow', cu: 2, family: 'Bows', group: 'heavy', show: 'weapon', shape: 'bow' },
@@ -74,6 +74,13 @@ export const ITEMS = [
   { key: 'shield', label: 'Shield facing', cu: 4, small: 3, family: 'Shields', group: 'heavy', show: 'armour', shape: 'shield' },
   { key: 'gilet', label: 'Torso gilet / sleeveless facing', cu: 12, small: 8, family: 'Plate & Scale Armour', group: 'heavy', show: 'armour', shape: 'armour' },
   { key: 'suit', label: 'Complete suit', cu: 30, small: 20, family: 'Plate & Scale Armour', group: 'heavy', show: 'armour', shape: 'armour' },
+  // Jewellery, clothing and trinkets: the book gives no CU table for these, so the GM sets the CU.
+  { key: 'ring', label: 'Ring', cu: null, family: 'Jewellery & Adornments', group: 'light', show: 'accessory', shape: 'ring' },
+  { key: 'amulet', label: 'Amulet or pendant', cu: null, family: 'Jewellery & Adornments', group: 'light', show: 'accessory', shape: 'amulet' },
+  { key: 'circlet', label: 'Circlet or bracelet', cu: null, family: 'Jewellery & Adornments', group: 'light', show: 'accessory', shape: 'ring' },
+  { key: 'cloak', label: 'Cloak', cu: null, family: 'Clothing & Garments', group: 'light', show: 'accessory', shape: 'cloak' },
+  { key: 'garment', label: 'Gloves, belt or other garment', cu: null, family: 'Clothing & Garments', group: 'light', show: 'accessory', shape: 'cloak' },
+  { key: 'trinket', label: 'Utility trinket', cu: null, family: 'Utility Trinkets', group: 'light', show: 'accessory', shape: 'trinket' },
   { key: 'other', label: 'Something else (GM sets the CU)', cu: null, family: '', group: 'light', show: 'accessory', shape: 'trinket' },
 ];
 export const findItem = (key) => ITEMS.find((i) => i.key === key) || ITEMS[ITEMS.length - 1];
@@ -238,13 +245,21 @@ export function band(margin, uncancelledOne, unusedTwenty) {
 }
 
 // One roll (familiar recipe, or new design two tiers below): single-stage DC; a kept 1 is catastrophe.
-export function resolveSingle({ dice, mod, rarity, advantage = true, disadvantage = false }) {
-  const kept = keptDie(dice, { advantage, disadvantage });
+// Master's Steady Hand applies here too: reroll = the new die, replacing one die showing 1 when the kept die is a 1.
+export function resolveSingle({ dice, mod, rarity, advantage = true, disadvantage = false, reroll = null }) {
+  let ds = dice.map(n);
+  let rerolled = false;
+  if (reroll != null && reroll !== '' && validDie(n(reroll)) && keptDie(ds, { advantage, disadvantage }) === 1) {
+    ds = ds.slice();
+    ds[ds.indexOf(1)] = n(reroll);
+    rerolled = true;
+  }
+  const kept = keptDie(ds, { advantage, disadvantage });
   if (!validDie(kept)) return { complete: false };
   const dc = STAGE_DC[rarityIndex(rarity)];
   const total = kept + (Number(mod) || 0);
-  if (kept === 1) return { complete: true, kept, total, dc, outcome: 'catastrophe', why: 'A kept natural 1.' };
-  return { complete: true, kept, total, dc, outcome: total >= dc ? 'success' : 'failed', why: total >= dc ? '' : `${dc - total} short of DC ${dc}.` };
+  if (kept === 1) return { complete: true, kept, total, dc, rerolled, outcome: 'catastrophe', why: 'A kept natural 1.' };
+  return { complete: true, kept, total, dc, rerolled, outcome: total >= dc ? 'success' : 'failed', why: total >= dc ? '' : `${dc - total} short of DC ${dc}.` };
 }
 
 // Master's Steady Hand: Masters and Grandmasters, once per project.
@@ -305,4 +320,31 @@ export function armouryLayout(items) {
     shelves: c.slice(0, 3),
     rest: [...w.slice(3), ...a.slice(3), ...c.slice(3)],
   };
+}
+
+// ---------- GM Quick References: enhancement envelopes ----------
+// Highest normal enhancement by rarity (Common .. Legendary). Guidance the app warns about; the GM decides.
+// Weapons: attack and damage (Weapon rarity guide). Body armour and shields: magical AC (Protection rarity guide).
+export const BONUS_CAP = {
+  weapon: [0, 1, 2, 3, 3],
+  armour: [0, 0, 1, 2, 3],
+  shield: [0, 1, 2, 3, 3],
+};
+export function bonusCap(show, itemKey, rarity) {
+  if (rarity === 'Mundane') return 0;
+  const kind = itemKey === 'shield' ? 'shield' : show === 'weapon' ? 'weapon' : show === 'armour' ? 'armour' : null;
+  return kind ? BONUS_CAP[kind][rarityIndex(rarity)] : null;
+}
+// Suggested saving throw DCs (Arbitration 2). Reference points, not a formula.
+export const SAVE_DC = { Uncommon: '13', Rare: '15', 'Very Rare': '16–17', Legendary: '17–18' };
+
+// ---------- Specialist organics (separate from standard blueprints) ----------
+// A tutor's training: the GM sets which materials, which equipment and the highest rarity taught.
+// It counts as suitable knowledge across that scope and lower rarities. Without it: the normal no-blueprint disadvantage.
+// training: { kind: 'organic', materials: [category...], itemFamily: '' (any) or a family, maxRarity }
+export function organicCovers(training, { itemFamily, categories, rarity }) {
+  if (training?.kind !== 'organic') return false;
+  if (rarityIndex(training.maxRarity) < rarityIndex(rarity)) return false;
+  if (training.itemFamily && training.itemFamily !== itemFamily) return false;
+  return (training.materials || []).some((m) => categories.includes(m));
 }

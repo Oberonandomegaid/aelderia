@@ -134,3 +134,52 @@ test('hours, binders, d6 survival and armoury layout', () => {
   assert.deepEqual(L.pegs.map((i) => i.id), ['a2', 'a3']);
   assert.deepEqual(L.rest.map((i) => i.id), ['w4', 'a4']);
 });
+
+// ---------- Rework (2 Dec 2026): dice audit, Steady Hand on one roll, organic training ----------
+test('dice audit: one d20 per stage with a blueprint, two (lower counts) without', () => {
+  assert.equal(R.procedure({ rank: 'Initiate', rarity: 'Common', hasBlueprint: true }).disadvantage, false);
+  assert.equal(R.procedure({ rank: 'Initiate', rarity: 'Common', hasBlueprint: false }).disadvantage, true);
+  // Darren's test rolls 12/15, 15/20, 18/15: without a blueprint the lower die is kept (book rule), and a 20 under disadvantage isn't kept.
+  const r = R.resolveFour({ stages: [[12, 15], [15, 20], [18, 15], [10, 11]].map((dice) => ({ dice, mod: 2 })), disadvantage: true, target: 48 });
+  assert.deepEqual(r.rows.map((x) => x.kept), [12, 15, 15, 10]);
+  assert.equal(r.unusedTwenty, false);
+  // Familiar recipe without a blueprint: advantage and disadvantage cancel to one die.
+  const fam = R.procedure({ rank: 'Apprentice', rarity: 'Uncommon', hasBlueprint: false, familiar: true });
+  assert.equal(fam.kind, 'single');
+  assert.equal(R.diceNeeded(fam), 1);
+});
+
+test('a high total alone never gives the choice; an unused natural 20 does', () => {
+  assert.equal(R.band(25, false, false), 'exceptional');
+  assert.equal(R.band(0, false, true), 'choose');
+  assert.equal(R.band(-1, false, true), null);
+});
+
+test("Master's Steady Hand on a single familiar roll", () => {
+  const base = { dice: [1, 1], mod: 5, rarity: 'Rare', advantage: true };
+  assert.equal(R.resolveSingle(base).outcome, 'catastrophe');
+  const r = R.resolveSingle({ ...base, reroll: 15 });
+  assert.equal(r.kept, 15);
+  assert.equal(r.rerolled, true);
+  assert.equal(r.outcome, 'success');
+  // The new die stands even if it's another 1.
+  assert.equal(R.resolveSingle({ ...base, reroll: 1 }).outcome, 'catastrophe');
+  // No reroll when the kept die isn't a 1.
+  assert.equal(R.resolveSingle({ dice: [1, 12], mod: 5, rarity: 'Rare', advantage: true, reroll: 20 }).kept, 12);
+});
+
+test('specialist organic training counts as suitable knowledge within its scope', () => {
+  const t = { kind: 'organic', materials: ['Ooze', 'Silk, web or sinew'], itemFamily: '', maxRarity: 'Rare' };
+  assert.equal(R.organicCovers(t, { itemFamily: 'Swords', categories: ['Metal', 'Ooze'], rarity: 'Rare' }), true);
+  assert.equal(R.organicCovers(t, { itemFamily: 'Swords', categories: ['Metal'], rarity: 'Rare' }), false);
+  assert.equal(R.organicCovers(t, { itemFamily: 'Swords', categories: ['Ooze'], rarity: 'Very Rare' }), false);
+  assert.equal(R.organicCovers({ ...t, itemFamily: 'Shields' }, { itemFamily: 'Swords', categories: ['Ooze'], rarity: 'Common' }), false);
+});
+
+test('enhancement guide by rarity', () => {
+  assert.equal(R.bonusCap('weapon', 'longsword', 'Common'), 0);
+  assert.equal(R.bonusCap('weapon', 'longsword', 'Rare'), 2);
+  assert.equal(R.bonusCap('armour', 'gilet', 'Rare'), 1);
+  assert.equal(R.bonusCap('armour', 'shield', 'Rare'), 2);
+  assert.equal(R.bonusCap('accessory', 'ring', 'Rare'), null);
+});

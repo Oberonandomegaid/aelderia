@@ -1,8 +1,8 @@
-// The Arcane Forge room end to end on a phone, on one device (Player / GM switch):
-// start a forger, harvest and bag materials, learn a blueprint, plan a project, the GM approves it
-// with three hidden cards, the four rolls are typed in, the GM reveals the earned card, the player
-// turns it over, and the item lands in the armoury, on the equipment page and as a PDF.
-// Set YS_SHOTS=<folder> to save phone screenshots.
+// The Arcane Forge room end to end, on one device (Player / GM switch), against the owner's acceptance
+// scenarios (Arcane Forge UX handover, 2 Dec 2026): inventory picking, a creative request the GM receives
+// filled in, GM overrides and three versions, step-by-step rolls with the reason for two dice, the card
+// reveal and the Armoury; plain self-service items; identical versions; failure costs; old saves.
+// Set YS_SHOTS=<folder> to save screenshots.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -22,202 +22,400 @@ before(async () => {
 });
 after(async () => { await browser?.close(); server?.close(); });
 
-// A phone-screen screenshot, scrolled so `sel` sits just under the sticky bars.
-const shot = async (page, name, sel) => {
-  if (!SHOTS) return;
-  if (sel) await page.evaluate((s) => { const el = document.querySelector(s); if (el) window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 120); }, sel);
-  else await page.evaluate(() => window.scrollTo(0, 0));
-  await page.screenshot({ path: `${SHOTS}/${name}.png` });
-};
-
-test('forge an item from harvest to armoury', { skip }, async () => {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce', deviceScaleFactor: SHOTS ? 2 : 1, acceptDownloads: true });
+const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
+async function open(opts = {}) {
+  const ctx = await browser.newContext({ ...PHONE, reducedMotion: 'reduce', deviceScaleFactor: SHOTS ? 2 : 1, acceptDownloads: true, ...opts });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  const noSideScroll = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
-  const tab = (name) => page.getByRole('tab', { name }).click();
-
+  return { ctx, page, errors };
+}
+const shot = async (page, name, sel) => {
+  if (!SHOTS) return;
+  if (sel) await page.evaluate((s) => { const el = document.querySelector(s); if (el) window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 70); }, sel);
+  else await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: `${SHOTS}/${name}.png` });
+};
+const noSideScroll = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+const asGM = (page) => page.getByRole('button', { name: 'GM', exact: true }).click();
+const asPlayer = (page) => page.getByRole('button', { name: 'Player', exact: true }).click();
+const door = (page, name) => page.getByRole('button', { name: new RegExp(`^${name}`) }).click();
+const home = (page) => page.getByRole('button', { name: '‹ Front door' }).click();
+async function start(page, name = 'Brannoc Ashgrip') {
   await page.goto(`${base}#/room/arcane-forge`);
-  await page.getByRole('heading', { name: 'Start your forge' }).waitFor();
-  await page.getByLabel('Character name').fill('Brannoc Ashgrip');
+  await page.getByLabel('Character name').fill(name);
   await page.getByRole('button', { name: 'Open the forge' }).click();
-  await page.getByText('Brannoc Ashgrip · Initiate · 0 XP').waitFor();
-
-  // GM sets the forger up as an Apprentice with 120 XP (Darren: the GM can edit anything).
-  await page.getByRole('button', { name: 'GM', exact: true }).click();
-  await page.getByLabel(/^Rank/).selectOption('Apprentice');
-  await page.getByLabel(/^Crafting XP/).fill('120');
-  await page.getByLabel(/^Crafting XP/).blur();
-  await page.getByText('Journeyman trial at 300 XP (180 to go).').waitFor();
-  await page.getByRole('button', { name: 'Player', exact: true }).click();
-
-  // Blueprint: Swords in Metal, up to Uncommon.
-  await page.getByText('Add a blueprint').click();
-  await page.getByLabel('Item family').selectOption('Swords');
-  await page.getByLabel('Material family').selectOption('Metal & Alloys');
-  await page.getByLabel('Highest rarity taught').selectOption('Uncommon');
-  await page.getByRole('button', { name: 'Add blueprint' }).click();
-  await page.getByText('up to Uncommon').waitFor();
-  await shot(page, '01-forger', '.room-hero');
-
-  // Harvest helper and the bag.
-  await tab('Materials');
-  await page.getByLabel('Creature CR').fill('9');
-  await page.getByLabel('Natural d20').fill('14');
-  await page.getByLabel('Total', { exact: true }).fill('31');
-  await page.getByText('Rare material, harvest DC 20. Success, and Pristine: counts as Very Rare.').waitFor();
-  await page.getByLabel('Part', { exact: true }).fill('Storm wyvern fang');
-  await page.getByLabel('From (creature or source)').fill('Storm wyvern');
-  await page.getByLabel('Kind').selectOption('special');
-  await page.getByRole('button', { name: 'Add to the bag' }).click();
-  await page.getByLabel('Part', { exact: true }).fill('Steel billets');
-  await page.getByLabel('Unit').selectOption('billet');
-  await page.getByLabel('How many').fill('4');
-  await page.getByLabel('Material tier').selectOption('Common');
-  await page.getByText('= 4 CU', { exact: true }).waitFor();
-  await page.getByRole('button', { name: 'Add to the bag' }).click();
-  await page.getByText('4 CU of structural material').waitFor();
-  await page.getByText('Very Rare (Pristine Rare)').waitFor();
-  await shot(page, '02-materials');
-
-  // Plan a project: an Uncommon longsword, 3 CU.
-  await tab('Workbench');
-  await page.getByRole('button', { name: 'Start a project' }).click();
-  await page.getByLabel('Name or concept').fill('Stormfang');
-  await page.getByLabel('Your ambition').fill('A longsword that crackles with the wyvern’s storm.');
-  await page.getByLabel('Rarity you’re hoping for').selectOption('Uncommon');
-  await page.getByText('Blueprint: Swords in Metal & Alloys, up to Uncommon.').waitFor();
-  await page.getByText('DC 14 per stage,').waitFor();
-  await page.getByLabel('Use').first().fill('1'); // the fang
-  await page.getByLabel('Use').first().blur();
-  await page.getByLabel('Use').nth(1).fill('3');
-  await page.getByLabel('Use').nth(1).blur();
-  await page.getByText('3 of 3 CU committed.').waitFor();
-  await page.getByLabel('Ability modifier').fill('3');
+  await page.locator('.af-doors').waitFor();
+}
+async function addMat(page, cat, rar, origin, qty, unit) {
+  await page.locator('#afICat').selectOption(cat);
+  await page.locator('#afIRar').selectOption(rar);
+  await page.locator('#afIOrigin').fill(origin);
+  await page.locator('#afIQty').fill(String(qty));
+  if (unit) await page.locator('#afIUnit').selectOption(unit);
+  await page.getByRole('button', { name: 'Add to inventory' }).click();
+}
+async function pick(page, cat, rar, variant, qty) {
+  await page.getByLabel('Category').selectOption(cat);
+  await page.getByLabel('Rarity').selectOption(rar);
+  if (variant) await page.getByLabel('Which one?').selectOption({ label: variant });
+  if (qty) await page.locator('#afPkQty').selectOption(String(qty));
+  await page.getByRole('button', { name: 'Add to this project' }).click();
+}
+async function typeStage(page, i, dice) {
+  await page.locator(`#afS${i}a`).fill(String(dice[0]));
+  await page.locator(`#afS${i}a`).blur();
+  if (dice[1] != null) {
+    await page.locator(`#afS${i}b`).fill(String(dice[1]));
+    await page.locator(`#afS${i}b`).blur();
+  }
+}
+async function bonus(page, ability, prof) {
+  await page.getByLabel('Ability modifier').fill(String(ability));
   await page.getByLabel('Ability modifier').blur();
-  await page.getByLabel('One proficiency bonus').fill('2');
+  await page.getByLabel('One proficiency bonus').fill(String(prof));
   await page.getByLabel('One proficiency bonus').blur();
-  await page.getByText('Each roll: d20 +5.').waitFor();
+}
+
+test('creative request: inventory → GM pre-filled → approval → step rolls → reveal → Armoury', { skip }, async () => {
+  const { ctx, page, errors } = await open();
+  await start(page);
+  await shot(page, '01-front-door');
+
+  // Scenario 2: inventory, category → rarity → variant, only real stock.
+  await door(page, 'Inventory');
+  await addMat(page, 'Claw', 'Uncommon', 'Bear', 4);
+  await addMat(page, 'Claw', 'Rare', 'Fire dragon', 2);
+  await addMat(page, 'Claw', 'Rare', '', 3);
+  await addMat(page, 'Metal', 'Common', 'Steel billets', 6, 'CU');
+  await page.getByText('Unspecified claw').waitFor();
+  await shot(page, '02-inventory');
+
+  // Step A: what.
+  await home(page);
+  await door(page, 'The Forge');
+  await page.getByRole('button', { name: 'Make something new' }).click();
+  await page.getByLabel('Item', { exact: true }).selectOption('greataxe');
+  await page.getByText('Needs 5 CU of structural material.').waitFor();
+  await shot(page, '03-step-what');
+  await page.getByRole('button', { name: 'Next' }).click();
+
+  // Step B: materials from inventory.
+  await page.getByLabel('Category').selectOption('Claw');
+  assert.deepEqual(await page.locator('#afPkRar option').allInnerTexts(), ['Choose…', 'Uncommon', 'Rare']);
+  await page.getByLabel('Rarity').selectOption('Rare');
+  assert.deepEqual(await page.locator('#afPkVar option').allInnerTexts(), ['Choose…', 'Fire dragon claw (2 pieces left)', 'Unspecified claw (3 pieces left)']);
+  await page.getByLabel('Which one?').selectOption({ label: 'Fire dragon claw (2 pieces left)' });
+  await page.locator('#afPkQty').selectOption('1');
+  await page.getByRole('button', { name: 'Add to this project' }).click();
+  await page.getByLabel('Category').selectOption('Metal');
+  await page.getByLabel('Rarity').selectOption('Common');
+  // One variant: chosen for you.
+  await page.getByText('Steel billets (6 CU left)').waitFor();
+  await page.locator('#afPkQty').selectOption('5');
+  await page.getByRole('button', { name: 'Add to this project' }).click();
+  await page.getByText('5 of 5 CU picked.').waitFor();
+  await shot(page, '04-step-materials');
+  await page.getByRole('button', { name: 'Next' }).click();
+
+  // Step C: hopes.
+  await page.getByLabel('What do you hope to create?').fill('A two-handed axe that burns enemies, using my fire dragon’s claw.');
+  await page.getByLabel('How strong are you hoping for?').selectOption('Uncommon');
+  await page.getByRole('button', { name: 'Next' }).click();
+
+  // Step D: check and send. An Initiate making Uncommon is one rarity above rank; no blueprint.
+  await page.getByText('One rarity above your rank: +5 to every stage DC (+20 to the total).').waitFor();
+  await page.getByText(/roll two d20s at disadvantage\. The lower die counts\./).first().waitFor();
+  await shot(page, '05-step-send', '.af-steps');
   await page.getByRole('button', { name: 'Ask my GM' }).click();
   await page.getByRole('heading', { name: 'Waiting for your GM' }).waitFor();
-  assert.ok(await noSideScroll(), 'project page fits');
-  await shot(page, '03-waiting', '.af-checks');
+  assert.ok(await noSideScroll(page));
 
-  // GM: three hidden cards, then approve.
-  await page.getByRole('button', { name: 'GM', exact: true }).click();
-  await page.getByLabel('Needs attunement').check();
-  await page.getByLabel('A: Sound (hidden)').fill('+1 to attack and damage rolls.');
-  await page.getByLabel('B: Refined (hidden)').fill('Sound, plus 1d6 lightning damage on a hit.');
-  await page.getByLabel('C: Exceptional (hidden)').fill('Refined, plus once per long rest the target can’t take reactions until its next turn.');
-  await page.getByLabel('Limits (shown with the card)').fill('Lightning only on a hit; reaction lock 1/long rest.');
-  await shot(page, '04-gm-cards', '.af-cards-edit');
+  // The front door shows the state, never a dead button.
+  await page.getByRole('button', { name: '‹ All projects' }).click();
+  await page.getByText('Awaiting GM approval').waitFor();
+  await home(page);
+  await page.getByText(/Greataxe \(two-handed\): Awaiting GM approval/).waitFor();
+
+  // Scenario 3/4: the GM's screen arrives filled in.
+  await asGM(page);
+  await page.getByText('A project is waiting for you.').waitFor();
+  await page.getByRole('button', { name: /^Open (?!the)/ }).click();
+  await page.getByText('“A two-handed axe that burns enemies, using my fire dragon’s claw.”').waitFor();
+  await page.getByText('Fire dragon claw (Rare) × 1 piece').waitFor();
+  assert.equal(await page.getByLabel('Item type').inputValue(), 'greataxe');
+  assert.equal(await page.getByLabel('Final rarity').inputValue(), 'Uncommon');
+  await page.getByText('Elemental fire').waitFor();
+  await shot(page, '06-gm-request');
+  // Ideas never add numbers.
+  await page.getByRole('button', { name: 'Use as a starting point' }).first().click();
+  assert.equal(await page.getByLabel('Extra damage dice').inputValue(), '0');
+  assert.match(await page.getByLabel('Mechanical effect').inputValue(), /^Elemental fire:/);
+  assert.equal(await page.getByLabel('Look (flavour only)').inputValue(), 'Fire');
+  // Overrides: change the item, keep +0, the look apart from the effect, add 1d4 fire.
+  await page.getByLabel('Item type').selectOption('battleaxe');
+  await page.getByLabel('Mechanical effect').fill('Sheds dim light like embers.');
+  await page.getByLabel('Mechanical effect').blur();
+  await page.getByLabel('Extra damage dice').selectOption('1');
+  await page.getByLabel('Die', { exact: true }).selectOption('d4');
+  await page.getByLabel('Damage type').selectOption('fire');
+  // Bonus above the book's guide gets a warning (Uncommon weapon: up to +1).
+  await page.getByLabel('Attack and damage bonus').selectOption('2');
+  await page.getByText('The book’s guide is up to +1 for an Uncommon weapon.').waitFor();
+  await page.getByLabel('Attack and damage bonus').selectOption('0');
+  // Exceptional: +1. Sound and Refined stay as the base item.
+  await page.locator('#afVexceptionalSame').uncheck();
+  await page.locator('#afVexceptionalB').selectOption('1');
+  await page.locator('.af-version', { hasText: 'Exceptional' }).getByText('+1 · 1d4 fire · Sheds dim light like embers.').waitFor();
+  await shot(page, '07-gm-versions', '.af-version');
   await page.getByRole('button', { name: 'Approve: ready to forge' }).click();
 
-  // Back to the player: the hidden cards are not on the page.
-  await page.getByRole('button', { name: 'Player', exact: true }).click();
-  await page.getByRole('heading', { name: 'Your GM approved it' }).waitFor();
-  assert.equal(await page.getByText('1d6 lightning').count(), 0, 'hidden card text not shown to the player');
+  // Player: hidden versions never leak before the reveal.
+  await asPlayer(page);
+  await page.getByText('Your GM changed the item to Battleaxe.').waitFor();
+  assert.equal(await page.getByText('1d4 fire').count(), 0);
+  assert.equal(await page.getByText('Sheds dim light').count(), 0);
 
-  // Four stages: 13 + 15 + 9 + 17 (+5 each) = 74 against 56: +18, Refined.
-  for (const [i, d] of [13, 15, 9, 17].entries()) {
-    await page.locator(`#afS${i}a`).fill(String(d));
-    await page.locator(`#afS${i}a`).blur();
-  }
-  await page.getByText('Total 74 of 56 (+18)').waitFor();
-  await shot(page, '05-rolls', '.af-stages li:nth-child(3)');
+  // Scenario 6: one stage at a time, with the reason for two dice. +5 bonus. DC 19 per stage, 76 total.
+  await bonus(page, 3, 2);
+  await page.getByRole('heading', { name: 'Stage 1 of 4: Prepare and heat' }).waitFor();
+  await page.getByText('No suitable blueprint or specialist training for Axes in Metal & Alloys up to Uncommon: roll two d20s at disadvantage. The lower die counts.').first().waitFor();
+  assert.equal(await page.locator('#afS1a').count(), 0, 'only the current stage is on screen');
+  await typeStage(page, 0, [12, 15]);
+  await page.getByText('Kept 12 (the lower die) +5 = 17').waitFor();
+  await page.getByRole('button', { name: 'Next: stage 2' }).click();
+  await typeStage(page, 1, [15, 20]);
+  await shot(page, '08-stage-2', '.af-stage-now');
+  await page.getByRole('button', { name: 'Next: stage 3' }).click();
+  await typeStage(page, 2, [18, 15]);
+  await page.getByRole('button', { name: 'Next: stage 4' }).click();
+  await typeStage(page, 3, [19, 17]);
+  await page.getByRole('button', { name: 'See the total' }).click();
+  // 12 + 15 + 15 + 17 = 59, +20 = 79 of 76: Sound. The 20 wasn't kept, so no choice.
+  await page.getByText('Total 79 of 76 (+3)').waitFor();
   await page.getByRole('button', { name: 'Lock in the result' }).click();
-  await page.getByRole('heading', { name: 'Successful creation' }).waitFor();
+  await page.getByText('Your total earned the Sound version.').waitFor();
   await page.getByText('Waiting for your GM to reveal it.').waitFor();
 
-  // GM reveals the Refined card.
-  await page.getByRole('button', { name: 'GM', exact: true }).click();
-  await page.getByRole('button', { name: 'Reveal the Refined card to the player' }).click();
-  await page.getByRole('button', { name: 'Player', exact: true }).click();
-  assert.equal(await page.getByText('+1 to attack and damage rolls.').count(), 0, 'Sound card never shown');
-  await shot(page, '06-sealed', '.af-outcome');
-  await page.getByRole('button', { name: 'Turn over the Refined card' }).click();
-  await page.getByText('Sound, plus 1d6 lightning damage on a hit.').waitFor();
-  await page.getByText('Crafting XP: roll 2d20').waitFor();
+  // GM reveals; player turns it over.
+  await asGM(page);
+  await page.getByRole('button', { name: 'Reveal the Sound version to the player' }).click();
+  await asPlayer(page);
+  await page.getByRole('button', { name: 'Turn over the Sound card' }).click();
+  await page.getByText('Extra 1d4 fire damage, on every hit.').first().waitFor();
+  assert.equal(await page.getByText('+1 to attack').count(), 0, 'the Exceptional +1 stays hidden');
+  await page.getByLabel('Item name').fill('Emberbite');
   await page.getByLabel('XP rolled').fill('23');
-  await shot(page, '07-revealed', '.af-outcome');
-  await page.getByRole('button', { name: 'Finish: put it in my armoury' }).click();
+  await page.getByRole('button', { name: 'Finish and reveal your item' }).click();
 
-  // Armoury: on the rack. 120 + 23 = 143 XP. Materials used.
-  await page.getByText('Stormfang is in your armoury.').waitFor();
-  await page.getByText('Brannoc Ashgrip · Apprentice · 143 XP').waitFor();
-  await page.getByRole('button', { name: 'Stormfang: open its card' }).click();
-  await page.getByRole('heading', { name: 'Stormfang' }).waitFor();
-  await page.getByText('Limits: Lightning only on a hit; reaction lock 1/long rest.').waitFor();
-  await page.getByLabel('Attuned (0 of 3)').click();
-  await page.getByText('Attuned (1 of 3)').waitFor();
-  assert.ok(await noSideScroll(), 'armoury fits');
-  await shot(page, '08-armoury', '.af-armoury');
+  // Scenario 8: the reveal, from the approved record.
+  const reveal = page.getByRole('dialog', { name: 'Uncommon item forged' });
+  await reveal.waitFor();
+  await reveal.getByText('Extra 1d4 fire damage, on every hit.').waitFor();
+  await reveal.getByText('Fire (flavour)').waitFor();
+  await shot(page, '09a-reveal');
+  await reveal.getByRole('button', { name: 'Skip animation' }).click();
+  await reveal.getByRole('button', { name: 'View in Armoury' }).click();
+
+  // Scenario 9/10: one item, in the Armoury, materials used, XP added, PDF, equipment, reload.
+  await page.getByRole('heading', { name: 'Emberbite' }).waitFor();
+  await page.getByText('Brannoc Ashgrip · Initiate · 23 XP').waitFor();
+  assert.equal(await page.locator('.af-slot.filled', { hasText: 'Emberbite' }).count(), 1);
+  await shot(page, '09-armoury', '.af-armoury');
   const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download PDF' }).click()]);
-  assert.match(dl.suggestedFilename(), /^Stormfang-item-card\.pdf$/);
-
-  // Equipment: wear it.
-  await tab('Equipment');
-  await page.getByLabel('Main hand').selectOption({ label: 'Stormfang' });
-  await page.getByText('Attuned: 1 of 3').waitFor();
-  await shot(page, '09-equipment', '.af-equip');
-
-  // A known recipe now, and the bag is down to 1 CU.
-  await tab('Forger');
-  await page.getByText('Uncommon', { exact: false }).first().waitFor();
-  assert.equal(await page.locator('.af-list li', { hasText: 'Stormfang' }).count(), 2, 'recipe and past project');
-  await tab('Materials');
-  await page.getByText('1 CU of structural material').waitFor();
-
-  // Everything survives a reload.
+  assert.match(dl.suggestedFilename(), /^Emberbite-item-card\.pdf$/);
+  await page.getByRole('button', { name: 'Equipment' }).click();
+  await page.getByLabel('Main hand').selectOption({ label: 'Emberbite' });
+  await home(page);
+  await door(page, 'Inventory');
+  await page.locator('.af-inv-row', { hasText: 'Steel billets' }).getByText('1 CU').waitFor();
+  await page.locator('.af-inv-row', { hasText: 'Fire dragon claw' }).getByText('1 piece').waitFor();
+  await page.locator('.af-inv-row', { hasText: 'Unspecified claw' }).getByText('3 pieces').waitFor();
   await page.reload();
-  await page.getByText('Brannoc Ashgrip · Apprentice · 143 XP').waitFor();
+  await page.getByText('Brannoc Ashgrip · Initiate · 23 XP').waitFor();
   assert.deepEqual(errors, []);
   await ctx.close();
 });
 
-test('catastrophe: an uncancelled natural 1; the GM ticks what is lost', { skip }, async () => {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
-  const page = await ctx.newPage();
-  const errors = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(`${base}#/room/arcane-forge`);
-  await page.getByLabel('Character name').fill('Test forger');
-  await page.getByRole('button', { name: 'Open the forge' }).click();
-  await page.getByRole('tab', { name: 'Materials' }).click();
-  await page.getByLabel('Part', { exact: true }).fill('Iron');
-  await page.getByLabel('Unit').selectOption('billet');
-  await page.getByLabel('How many').fill('2');
-  await page.getByRole('button', { name: 'Add to the bag' }).click();
-  await page.getByRole('tab', { name: 'Workbench' }).click();
-  await page.getByRole('button', { name: 'Start a project' }).click();
-  await page.getByLabel('Name or concept').fill('Plain dagger');
-  await page.getByLabel('Item', { exact: true }).selectOption('dagger');
-  await page.getByText('No matching blueprint: disadvantage on every roll.').waitFor();
-  await page.getByLabel('Use').first().fill('1');
-  await page.getByLabel('Use').first().blur();
+test('plain sword: GM allows self-service, blueprint means one die, ordinary card', { skip }, async () => {
+  const { ctx, page, errors } = await open();
+  await start(page, 'Test forger');
+  await door(page, 'Your forger');
+  await asGM(page);
+  await page.getByLabel('Players may make plain items (no magic) without asking me').check();
+  await asPlayer(page);
+  await page.getByText('Add a blueprint').click();
+  await page.getByLabel('Item family').selectOption('Swords');
+  await page.getByLabel('Material family').selectOption('Metal & Alloys');
+  await page.getByRole('button', { name: 'Add blueprint' }).click();
+  await home(page);
+  await door(page, 'Inventory');
+  await addMat(page, 'Metal', 'Common', 'Iron billets', 3, 'CU');
+  await home(page);
+  await door(page, 'The Forge');
+  await page.getByRole('button', { name: 'Make something new' }).click();
+  await page.getByRole('button', { name: 'Next' }).click();
+  await pick(page, 'Metal', 'Common', null, 3);
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByLabel('How strong are you hoping for?').selectOption('Mundane');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByText('Blueprint: Swords in Metal & Alloys, up to Common.').first().waitFor();
+  await page.getByRole('button', { name: 'Start forging (plain item)' }).click();
+  await page.getByRole('heading', { name: 'Ready to forge' }).waitFor();
+  await page.getByText('A well-made ordinary item. No magic.').waitFor();
+  await bonus(page, 2, 2);
+  assert.equal(await page.locator('#afS0b').count(), 0, 'one die per stage with a blueprint');
+  await page.getByText('Roll one d20 for each stage.').waitFor();
+  for (const i of [0, 1, 2, 3]) {
+    await typeStage(page, i, [11]);
+    await page.locator('[data-act="stage-next"]').click();
+  }
+  await page.getByText('Total 60 of 48 (+12)').waitFor();
+  await page.getByRole('button', { name: 'Lock in the result' }).click();
+  // No three hidden magic cards for a plain item.
+  assert.equal(await page.getByText('Waiting for your GM to reveal it.').count(), 0);
+  await page.getByRole('button', { name: 'Finish and reveal your item' }).click();
+  const reveal = page.getByRole('dialog', { name: 'Finished' });
+  await reveal.getByText('Plain (no magic)').waitFor();
+  await reveal.getByText('A well-made ordinary item. No magic.').waitFor();
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('identical versions and an unused natural 20: no choosing between duplicate cards', { skip }, async () => {
+  const { ctx, page, errors } = await open();
+  await start(page, 'Twin');
+  await door(page, 'The Forge');
+  await page.getByRole('button', { name: 'Make something new' }).click();
+  await page.getByRole('button', { name: '4. Send' }).click();
   await page.getByRole('button', { name: 'Ask my GM' }).click();
-  await page.getByRole('button', { name: 'GM', exact: true }).click();
-  await page.getByLabel('Results').selectOption('one');
-  await page.getByLabel('The agreed result (the player sees this)').fill('A sturdy dagger that never rusts.');
+  await asGM(page);
+  await page.getByText('All three are the same item. The player gets it without choosing between identical cards.').waitFor();
   await page.getByRole('button', { name: 'Approve: ready to forge' }).click();
-  // Disadvantage: two dice per stage, the lower counts. Stage 1 keeps a 1.
-  const dice = [[1, 18], [19, 20], [18, 19], [20, 15]]; // no kept 20 to cancel it
-  for (const [i, [a, b]] of dice.entries()) {
-    await page.locator(`#afS${i}a`).fill(String(a));
-    await page.locator(`#afS${i}a`).blur();
-    await page.locator(`#afS${i}b`).fill(String(b));
-    await page.locator(`#afS${i}b`).blur();
+  // Initiate, Common longsword, no blueprint: two dice. A kept 20 in stage 1.
+  for (const [i, d] of [[20, 20], [10, 10], [10, 10], [10, 10]].entries()) {
+    await typeStage(page, i, d);
+    await page.locator('[data-act="stage-next"]').click();
+  }
+  await page.getByRole('button', { name: 'Lock in the result' }).click();
+  await page.getByText('An unused natural 20!').waitFor();
+  await page.getByRole('button', { name: 'Reveal all three versions to the player' }).click();
+  await asPlayer(page);
+  await page.getByText('All three versions are the same item, so there’s nothing to choose between.').waitFor();
+  assert.equal(await page.locator('.af-cardback').count(), 1);
+  await page.getByRole('button', { name: 'Turn over the item card' }).click();
+  assert.equal(await page.getByLabel(/^Choose/).count(), 0);
+  await page.getByRole('button', { name: 'Finish and reveal your item' }).click();
+  await page.getByRole('dialog', { name: 'Common item forged' }).waitFor();
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('catastrophe: only what the GM ticks is lost; the rest goes back', { skip }, async () => {
+  const { ctx, page, errors } = await open();
+  await start(page, 'Unlucky');
+  await door(page, 'Inventory');
+  await addMat(page, 'Metal', 'Common', 'Iron', 2, 'CU');
+  await addMat(page, 'Ooze', 'Uncommon', 'Black', 1);
+  await home(page);
+  await door(page, 'The Forge');
+  await page.getByRole('button', { name: 'Make something new' }).click();
+  await page.getByLabel('Item', { exact: true }).selectOption('dagger');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await pick(page, 'Metal', 'Common', null, 1);
+  await pick(page, 'Ooze', 'Uncommon', null, 1);
+  await page.getByRole('button', { name: '4. Send' }).click();
+  await page.getByRole('button', { name: 'Ask my GM' }).click();
+  await asGM(page);
+  await page.getByRole('button', { name: 'One agreed result' }).click();
+  await page.getByRole('button', { name: 'Approve: ready to forge' }).click();
+  for (const [i, d] of [[1, 18], [19, 19], [18, 19], [19, 15]].entries()) {
+    await typeStage(page, i, d);
+    await page.locator('[data-act="stage-next"]').click();
   }
   await page.getByRole('button', { name: 'Lock in the result' }).click();
   await page.getByRole('heading', { name: 'Catastrophe' }).waitFor();
   await page.getByText('An uncancelled natural 1.').waitFor();
   await page.getByLabel('Iron: 1 CU').check();
-  await page.getByText('Crafting XP: roll 1d10').waitFor();
   await page.getByRole('button', { name: 'Close the project' }).click();
-  await page.getByText('Project closed.').waitFor();
-  await page.getByRole('tab', { name: 'Materials' }).click();
-  await page.getByText('1 CU of structural material').waitFor();
+  await page.getByText('Project closed. Anything not lost is back in your inventory.').waitFor();
+  await home(page);
+  await door(page, 'Inventory');
+  await page.locator('.af-inv-row', { hasText: 'Iron' }).getByText('1 CU').waitFor();
+  await page.locator('.af-inv-row', { hasText: 'Black ooze' }).getByText('1 piece').waitFor();
   assert.deepEqual(errors, []);
   await ctx.close();
+});
+
+test('a forger saved by the first version still opens, with its project and bag', { skip }, async () => {
+  const { ctx, page, errors } = await open();
+  await page.goto(`${base}#/journal`);
+  await page.evaluate(() => {
+    const p = { id: 'old1', status: 'withGM', name: 'Old blade', ambition: 'Sharp', item: 'longsword', small: false, mode: 'new', baseId: '', customCU: '', rarity: 'Common', family: 'Swords', material: 'Metal & Alloys', recipeId: '', exam: false, use: { m1: 2 }, binderId: '', ability: '', prof: '', tradeApplies: false, gm: { rarity: 'Common', attune: false, binder: '', extra: 0, hours: '', resultType: 'cards', oneResult: '', masterpiece: false, note: '' }, stages: [0, 1, 2, 3].map(() => ({ d1: '', d2: '', mod: '', help: false })), single: { d1: '', d2: '', mod: '' }, reroll: { stage: '', die: '' }, result: null, revealed: {}, flipped: {}, chosen: '', lost: {}, baseLost: false, d6: '', gmMake: false, gmText: '', finish: { name: '', metal: '#9aa3ad', accent: '#c9a24a', xp: '' } };
+    const f = { v: 1, name: 'Old Hand', mark: '', rank: 'Apprentice', xp: 120, trade1: '', trade2: '', tools: '', blueprints: [], materials: [{ id: 'm1', part: 'Steel billets', creature: '', kind: 'structural', tier: 'Common', pristine: false, qty: 4, family: 'Metal & Alloys', notes: '' }], recipes: [], items: [], equip: {}, project: p, log: [] };
+    localStorage.setItem('ys-forge-v1', JSON.stringify({ f, hidden: { cards: { old1: { sound: 'Old sound text.', refined: 'Old refined text.', exceptional: 'Old exceptional text.', limits: '' } }, notes: '' }, tab: 'forge' }));
+  });
+  await page.goto(`${base}#/room/arcane-forge`);
+  await page.getByText(/Old blade: Awaiting GM approval/).waitFor();
+  await door(page, 'Inventory');
+  await page.locator('.af-inv-row', { hasText: 'Steel billets' }).getByText('2 set aside for Old blade', { exact: false }).waitFor();
+  await home(page);
+  await asGM(page);
+  await page.getByRole('button', { name: /^Open (?!the)/ }).click();
+  assert.equal(await page.locator('#afVsoundE').inputValue(), 'Old sound text.');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('desktop: front door and GM screen fit a wide window', { skip }, async () => {
+  const { ctx, page, errors } = await open({ viewport: { width: 1280, height: 860 }, isMobile: false, hasTouch: false });
+  await start(page, 'Desk');
+  assert.ok(await noSideScroll(page));
+  await shot(page, '10-desktop-front-door');
+  await door(page, 'The Forge');
+  await page.getByRole('button', { name: 'Make something new' }).click();
+  await page.getByRole('button', { name: '4. Send' }).click();
+  await page.getByRole('button', { name: 'Ask my GM' }).click();
+  await asGM(page);
+  await page.getByRole('heading', { name: /The base item/ }).waitFor();
+  assert.ok(await noSideScroll(page));
+  await shot(page, '11-desktop-gm');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('reveal: a Legendary item gets the big animation; Skip and reduced motion stop it', { skip }, async () => {
+  const run = async (reducedMotion) => {
+    const { ctx, page, errors } = await open({ reducedMotion });
+    await start(page, 'Grand');
+    await door(page, 'Your forger');
+    await asGM(page);
+    await page.getByLabel(/^Rank/).selectOption('Master');
+    await home(page);
+    await door(page, 'The Forge');
+    await page.getByRole('button', { name: 'Make something new' }).click();
+    await page.getByRole('button', { name: '4. Send' }).click();
+    await page.getByRole('button', { name: 'Ask my GM' }).click();
+    await page.getByLabel('Final rarity').selectOption('Legendary');
+    await page.getByRole('button', { name: 'Approve: ready to forge' }).click();
+    for (const i of [0, 1, 2, 3]) {
+      await typeStage(page, i, [20, 20]);
+      await page.locator('[data-act="stage-next"]').click();
+    }
+    await page.getByRole('button', { name: 'Lock in the result' }).click();
+    await page.getByRole('button', { name: 'Reveal all three versions to the player' }).click();
+    await page.getByRole('button', { name: 'Finish and reveal your item' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Legendary item forged' });
+    await dialog.waitFor();
+    const anim = () => page.locator('.af-rv-card').evaluate((el) => getComputedStyle(el).animationName);
+    const first = await anim();
+    if (reducedMotion === 'no-preference') await shot(page, '12-legendary-reveal');
+    await dialog.getByRole('button', { name: 'Skip animation' }).click();
+    const after = await anim();
+    assert.deepEqual(errors, []);
+    await ctx.close();
+    return [first, after];
+  };
+  assert.deepEqual(await run('no-preference'), ['afBurst', 'none']);
+  assert.deepEqual(await run('reduce'), ['none', 'none']);
 });

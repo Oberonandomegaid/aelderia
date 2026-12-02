@@ -237,6 +237,87 @@ export async function removeFriend(friendId) {
   return run(sb.from('friendships').delete().eq('user_a', a).eq('user_b', b));
 }
 
+// ---------- Annals of History: the GM's table and lore ----------
+// Players a GM can reveal lore to: those who joined with a table code, plus owners of linked creatures.
+export async function tablePlayers() {
+  const sb = await client();
+  const u = await currentUser();
+  const [seats, linked] = await Promise.all([
+    run(sb.from('table_members').select('player, created_at').eq('gm', u.id)),
+    run(sb.from('creatures').select('owner').eq('gm', u.id).eq('archived', false)),
+  ]);
+  const ids = [...new Set([...seats.map((r) => r.player), ...linked.map((r) => r.owner)])].filter((id) => id !== u.id);
+  const people = await profilesByIds(ids);
+  const seated = new Set(seats.map((r) => r.player));
+  return ids.map((id) => ({ ...(people[id] || { id, display_name: '' }), seated: seated.has(id) }));
+}
+
+// GMs whose table this player has joined with a code.
+export async function myTables() {
+  const sb = await client();
+  const u = await currentUser();
+  const rows = await run(sb.from('table_members').select('gm, created_at').eq('player', u.id));
+  const people = await profilesByIds(rows.map((r) => r.gm));
+  return rows.map((r) => people[r.gm] || { id: r.gm, display_name: '' });
+}
+
+export async function leaveTable(gmId, playerId) {
+  const sb = await client();
+  const u = await currentUser();
+  return run(sb.from('table_members').delete().eq('gm', gmId || u.id).eq('player', playerId || u.id));
+}
+
+const LORE_COLS = 'id, author, kind, title, era, body, archived, created_at, updated_at';
+
+// The GM's own entries, each with who it has been revealed to.
+export async function myLore() {
+  const sb = await client();
+  const u = await currentUser();
+  const entries = await run(sb.from('lore_entries').select(LORE_COLS).eq('author', u.id).eq('archived', false).order('created_at', { ascending: false }));
+  if (!entries.length) return [];
+  const reveals = await run(sb.from('lore_reveals').select('entry_id, player, revealed, flipped, revealed_at').in('entry_id', entries.map((e) => e.id)));
+  return entries.map((e) => ({ ...e, reveals: reveals.filter((r) => r.entry_id === e.id) }));
+}
+
+// Lore revealed to me (the database returns nothing else).
+export async function revealedLore() {
+  const sb = await client();
+  const u = await currentUser();
+  const reveals = await run(sb.from('lore_reveals').select('entry_id, flipped, revealed_at').eq('player', u.id).eq('revealed', true).order('revealed_at', { ascending: false }));
+  if (!reveals.length) return [];
+  const entries = await run(sb.from('lore_entries').select(LORE_COLS).in('id', reveals.map((r) => r.entry_id)));
+  const byId = Object.fromEntries(entries.map((e) => [e.id, e]));
+  const people = await profilesByIds(entries.map((e) => e.author)).catch(() => ({}));
+  return reveals
+    .filter((r) => byId[r.entry_id])
+    .map((r) => ({ ...byId[r.entry_id], flipped: r.flipped, revealed_at: r.revealed_at, gm: people[byId[r.entry_id].author] || null }));
+}
+
+export async function saveLore({ id, kind, title, era, body }) {
+  const sb = await client();
+  const row = { kind: kind === 'history' ? 'history' : 'discovery', title: String(title).trim().slice(0, 120), era: String(era || '').trim().slice(0, 80), body: String(body || '').slice(0, 4000) };
+  if (id) return run(sb.from('lore_entries').update(row).eq('id', id).select(LORE_COLS).single());
+  const u = await currentUser();
+  return run(sb.from('lore_entries').insert({ ...row, author: u.id }).select(LORE_COLS).single());
+}
+
+// Put an entry away. It stays in the database (nothing is deleted) and players who had it keep it.
+export async function archiveLore(id, archived = true) {
+  const sb = await client();
+  return run(sb.from('lore_entries').update({ archived }).eq('id', id));
+}
+
+export async function setLoreRevealed(entryId, playerId, revealed) {
+  const sb = await client();
+  if (!revealed) return run(sb.from('lore_reveals').update({ revealed: false }).eq('entry_id', entryId).eq('player', playerId));
+  return run(sb.from('lore_reveals').upsert({ entry_id: entryId, player: playerId, revealed: true }, { onConflict: 'entry_id,player' }));
+}
+
+export async function flipLore(entryId) {
+  const sb = await client();
+  return run(sb.rpc('flip_lore', { p_entry: entryId }));
+}
+
 // For tests.
 export function _reset() {
   clientP = null;

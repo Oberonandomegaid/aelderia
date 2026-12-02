@@ -40,3 +40,8 @@ Both values above are meant to be public: the database rules from step 3 decide 
 ## Good to know
 - A free project goes to sleep after about a week with nobody using it. Open the Supabase dashboard and press **Restore** to wake it.
 - Lost passwords can't be reset by email yet. That needs a free email sender, which we can add later.
+
+## Updating the rules later
+When a new room needs new database rules (for example the **Annals of History**), the app's `schema.sql` changes.
+1. Open **SQL Editor** in Supabase and press **New query**.
+2. Paste the whole, newest `schema.sql` and press **Run**. It's safe to run again: nothing already saved is lost.

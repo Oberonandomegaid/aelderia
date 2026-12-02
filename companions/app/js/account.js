@@ -182,7 +182,7 @@ async function renderSignedIn(view, user) {
 
       <section class="acct-card">
         <h2>Use a code</h2>
-        <p>Got a code from a friend, or from a player linking a creature to you? Type it here. You can also scan their QR code with your phone’s camera.</p>
+        <p>Got a code from a friend, a GM’s table, or a player linking a creature to you? Type it here. You can also scan their QR code with your phone’s camera.</p>
         <form id="acctCode" class="acct-inline">
           <label for="acctCodeIn" class="sr">Code</label>
           <input id="acctCodeIn" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="e.g. K7M2QX">
@@ -352,6 +352,7 @@ async function renderSignedIn(view, user) {
 function resultText(res) {
   if (res?.kind === 'gm') return `Linked. ${res.creature_name || 'The creature'} (${res.owner_name || 'a player'}) is now at your table.`;
   if (res?.kind === 'friend') return `You and ${res.owner_name || 'your friend'} are now friends.`;
+  if (res?.kind === 'table') return `You joined ${res.owner_name || 'your GM'}’s table. Lore they reveal to you appears in the Annals of History.`;
   return 'Done.';
 }
 
@@ -369,7 +370,7 @@ export async function renderLink(view, code) {
     head: '<h1>Use this code?</h1>',
     body: `<section class="acct-card">
       <p class="code-big">${esc(code)}</p>
-      <p>This links a creature to you as its GM, or adds a friend, depending on who made it.</p>
+      <p>This links a creature to you as its GM, adds a friend, or seats you at a GM’s table, depending on who made it.</p>
       <p class="acct-msg" id="linkMsg" hidden></p>
       <div class="acct-row"><button class="btn" id="linkGo" type="button">Use code</button><a class="btn ghost" href="#/account">Not now</a></div>
     </section>`,
@@ -378,7 +379,12 @@ export async function renderLink(view, code) {
     const msg = view.querySelector('#linkMsg');
     try {
       const res = await busy(e.currentTarget, () => cloud.redeemCode(code));
-      const next = res.kind === 'gm' ? `<a class="btn" href="#/room/genesis-egg/${esc(res.creature_id)}">Open ${esc(res.creature_name || 'the creature')}</a>` : '<a class="btn" href="#/account">See your friends</a>';
+      const next =
+        res.kind === 'gm'
+          ? `<a class="btn" href="#/room/genesis-egg/${esc(res.creature_id)}">Open ${esc(res.creature_name || 'the creature')}</a>`
+          : res.kind === 'table'
+            ? '<a class="btn" href="#/room/annals">Open the Annals of History</a>'
+            : '<a class="btn" href="#/account">See your friends</a>';
       view.querySelector('.acct-card').innerHTML = `<h2>Done</h2><p>${esc(resultText(res))}</p><p>${next}</p>`;
     } catch (err) {
       say(msg, err.message, 'error');

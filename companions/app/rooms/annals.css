@@ -6,3 +6,62 @@ body[data-scene~="annals"]{background:#2a2116}
 .an-scroll::before{left:-6px}.an-scroll::after{right:-6px}
 .room-annals .room-section{background:#f6ead0cc;border:1px solid #c9b183}
 .room-annals .card{--panel:#fbf4e3;--ink:#2a2116;--soft:#6b5a43;--bg:#f1e6cc;--line:#d9c79f}
+.room-annals .room-body{padding-bottom:40px}
+.room-annals .room-section h2{color:#4a2c18}
+.room-annals a{color:#8a3d12}
+.an-soft{color:#6b5a43;font-size:15px}
+.an-msg{padding:8px 12px;border-radius:8px;background:#2f6b4f1f;border:1px solid #2f6b4f66;color:#1f4a36;font-weight:700;margin:0}
+.an-msg.error{background:#a33a2a1a;border-color:#a33a2a88;color:#8a2a1c}
+.room-annals .btn{background:#4a2c18;border-color:#4a2c18}
+.room-annals .btn.ghost{background:transparent;color:#4a2c18;border-color:#4a2c18}
+.room-annals .btn.small{min-height:40px;padding:4px 12px;font-size:15px}
+
+/* Sealed cards: a wax-sealed letter look */
+.an-new{border-color:#8a3d12!important;box-shadow:0 0 0 3px #c9a14a55,0 6px 18px #5a372033}
+.an-sealed{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr))}
+.room-annals .reveal-back{background:
+  repeating-linear-gradient(0deg,#0000 0 22px,#5a37200d 22px 23px),
+  radial-gradient(ellipse at 50% 40%,#f6e8c4,#d9c08a 75%,#b8945a);color:#6b4429;border-color:#8a6a3a}
+.room-annals .reveal-back:hover,.room-annals .reveal-back:focus-visible{filter:brightness(1.05)}
+@media (prefers-reduced-motion:no-preference){
+  .an-new .reveal-back .seal{animation:anPulse 2.4s ease-in-out infinite}
+  @keyframes anPulse{50%{transform:scale(1.06);box-shadow:0 0 0 8px #c0392b22,0 3px 8px #0008}}
+}
+
+/* Timeline of read entries */
+.an-filter{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.an-filter button{min-height:44px;padding:4px 14px;border-radius:999px;border:1px solid #8a6a3a;background:#fbf4e3;color:#4a2c18;font:700 15px var(--sans);cursor:pointer}
+.an-filter button span{opacity:.7;font-weight:600}
+.an-filter button[aria-pressed="true"]{background:#4a2c18;color:#f3ead6;border-color:#4a2c18}
+.an-timeline{list-style:none;margin:0;padding:0 0 0 22px;border-left:3px solid #c9a14a;display:grid;gap:18px}
+.an-timeline li{position:relative}
+.an-timeline li::before{content:"";position:absolute;left:-32px;top:22px;width:14px;height:14px;border-radius:50%;background:#8a3d12;border:3px solid #f6ead0}
+.an-timeline .card{max-width:520px}
+
+/* People lists, forms */
+.an-people{list-style:none;margin:6px 0 12px;padding:0;display:grid;gap:8px}
+.an-people li{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 10px;border-radius:8px;background:#fffdf7;border:1px solid #d9c79f}
+.an-people li span{display:flex;flex-direction:column}
+.an-people small{color:#6b5a43;font-size:14px}
+.an-inline{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
+.an-inline input{flex:1 1 160px;text-transform:uppercase;letter-spacing:.12em;font-weight:700}
+.room-annals input,.room-annals textarea{width:100%;min-height:46px;padding:8px 12px;border-radius:8px;border:1px solid #c7b48a;background:#fffdf7;color:#2a2116;font:17px var(--sans)}
+.room-annals textarea{min-height:140px;resize:vertical;line-height:1.5}
+.an-form label,.an-label{display:block;font-weight:700;font-size:14px;color:#6b5a43;margin:12px 0 4px}
+.an-form label small{font-weight:400}
+.an-seg{display:inline-flex;flex-wrap:wrap;border:1px solid #4a2c18;border-radius:999px;overflow:hidden}
+.an-seg button{min-height:44px;padding:0 14px;border:0;background:transparent;color:#4a2c18;font:700 15px var(--sans);cursor:pointer}
+.an-seg button[aria-pressed="true"]{background:#4a2c18;color:#f3ead6}
+.an-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+
+/* GM entry list */
+.an-entries{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.an-entry{padding:12px;border-radius:10px;background:#fffdf7;border:1px solid #d9c79f;border-left:5px solid #8a6a3a}
+.an-entry h3{font-size:24px;margin:4px 0 0}
+.an-era{margin:2px 0 0;font-style:italic;color:#6b5a43}
+.an-entry-head .an-soft{margin:4px 0 0}
+.an-tag{display:inline-block;font:700 11px var(--sans);letter-spacing:.12em;text-transform:uppercase;padding:2px 8px;border-radius:999px;background:#c9a14a33;color:#6b4429}
+.an-tag.an-history{background:#4a2c1822}
+.an-reveal-panel,.an-preview{margin-top:12px;padding-top:12px;border-top:1px dashed #c9b183}
+.an-reveal-panel .an-people li{background:#f6ead0}
+.room-annals .code-panel{max-width:360px}

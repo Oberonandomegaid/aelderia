@@ -148,7 +148,7 @@ async function renderSignedIn(view, user) {
     .map(
       ([owner, rows]) => `<li class="acct-group"><h3>${esc(nameOf(people[owner]))}</h3><ul>${rows
         .map(
-          (r) => `<li class="acct-item"><a href="#/room/genesis-egg/${r.id}" class="acct-link"><b>${esc(creatureLabel(r))}</b><span>${esc(r.data?.creature?.stage || (r.data?.hatched ? '' : 'Egg'))}</span></a>
+          (r) => `<li class="acct-item"><a href="#/room/${roomOf(r)}/${r.id}" class="acct-link"><b>${esc(creatureLabel(r))}</b><span>${esc(r.room === 'arcane-forge' ? `Forger · ${r.data?.rank || 'Initiate'}` : r.data?.creature?.stage || (r.data?.hatched ? '' : 'Egg'))}</span></a>
           <button type="button" class="btn ghost small" data-unlink="${r.id}">Release</button></li>`
         )
         .join('')}</ul></li>`
@@ -331,7 +331,7 @@ async function renderSignedIn(view, user) {
         const rows = await cloud.friendCreatures(b.dataset.see);
         wrap.dataset.loaded = '1';
         wrap.innerHTML = rows.length
-          ? `<ul>${rows.map((r) => `<li class="acct-item"><a class="acct-link" href="#/creature/${r.id}"><b>${esc(creatureLabel(r))}</b><span>Look (read only)</span></a></li>`).join('')}</ul>`
+          ? `<ul>${rows.map((r) => `<li class="acct-item"><a class="acct-link" href="#/creature/${r.id}"><b>${esc(creatureLabel(r))}</b><span>${r.room === 'arcane-forge' ? 'Armoury (read only)' : 'Look (read only)'}</span></a></li>`).join('')}</ul>`
           : '<p class="acct-small">No creatures yet.</p>';
       } catch (err) {
         wrap.innerHTML = `<p class="acct-msg error">${esc(err.message)}</p>`;
@@ -383,7 +383,7 @@ export async function renderLink(view, code) {
       const res = await busy(e.currentTarget, () => cloud.redeemCode(code));
       const next =
         res.kind === 'gm'
-          ? `<a class="btn" href="#/room/genesis-egg/${esc(res.creature_id)}">Open ${esc(res.creature_name || 'the creature')}</a>`
+          ? `<a class="btn" href="#/room/${esc(await linkedRoom(res.creature_id))}/${esc(res.creature_id)}">Open ${esc(res.creature_name || 'the creature')}</a>`
           : res.kind === 'table'
             ? '<a class="btn" href="#/room/annals">Open the Annals of History</a>'
             : '<a class="btn" href="#/account">See your friends</a>';
@@ -392,6 +392,13 @@ export async function renderLink(view, code) {
       say(msg, err.message, 'error');
     }
   });
+}
+
+// Which room a linked record belongs to (a Genesis creature, or an Arcane Forge forger).
+const roomOf = (r) => (r?.room === 'arcane-forge' ? 'arcane-forge' : 'genesis-egg');
+async function linkedRoom(id) {
+  const row = await cloud.getCreature(id).catch(() => null);
+  return roomOf(row);
 }
 
 // ---------- A friend's creature, read only (#/creature/ID) ----------
@@ -412,8 +419,8 @@ export async function renderCreature(view, id) {
     frame(view, { head: '<h1>Not found</h1>', body: '<section class="acct-card"><p>This creature isn’t shared with you.</p></section>' }, { back: '#/account', backLabel: 'Back to Account' });
     return;
   }
-  if (row.owner === user.id || row.gm === user.id) {
-    location.hash = `#/room/genesis-egg/${row.id}`;
+  if (row.owner === user.id || row.gm === user.id || row.room === 'arcane-forge') {
+    location.hash = `#/room/${roomOf(row)}/${row.id}`;
     return;
   }
   const egg = row.data || {};

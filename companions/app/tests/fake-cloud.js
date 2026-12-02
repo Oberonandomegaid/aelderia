@@ -54,12 +54,13 @@ export async function profilesByIds(ids) {
   return Object.fromEntries(ids.filter((i) => db.users[i]).map((i) => [i, { ...db.users[i] }]));
 }
 
-export async function makeCode(kind) {
+export async function makeCode(kind, creatureId = null) {
   const [db, u] = me();
   if (kind === 'table' && u.role !== 'gm') throw new Error('Set your role to GM in Account first.');
+  if (kind === 'gm' && !(db.creatures || []).some((c) => c.id === creatureId && c.owner === u.id)) throw new Error('Only the creature\'s owner can make its GM code.');
   const code = Array.from({ length: 6 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 31)]).join('');
   const expires_at = new Date(Date.now() + 864e5).toISOString();
-  db.codes[code] = { kind, owner: u.id, expires_at };
+  db.codes[code] = { kind, owner: u.id, expires_at, creature_id: kind === 'gm' ? creatureId : null };
   save(db);
   return { code, expires_at };
 }
@@ -69,10 +70,18 @@ export async function redeemCode(code) {
   const c = db.codes[String(code).trim().toUpperCase()];
   if (!c || c.used) throw new Error('That code has expired or was already used. Ask for a new one.');
   if (c.owner === u.id) throw new Error('That is your own code.');
+  if (c.kind === 'gm' && u.role !== 'gm') throw new Error('Set your role to GM in Account first.');
   c.used = true;
   if (c.kind === 'table' && !atTable(db, c.owner, u.id)) db.seats.push({ gm: c.owner, player: u.id });
+  let cname;
+  if (c.kind === 'gm') {
+    const cr = db.creatures.find((x) => x.id === c.creature_id);
+    cr.gm = u.id;
+    cr.rev += 1;
+    cname = cr.name;
+  }
   save(db);
-  return { kind: c.kind, owner_name: db.users[c.owner].display_name };
+  return { kind: c.kind, owner_name: db.users[c.owner].display_name, creature_id: c.creature_id, creature_name: cname };
 }
 
 export async function tablePlayers() {
@@ -177,3 +186,73 @@ export async function scratchHistory(id) {
   if (x) x.scratched = true;
   save(db);
 }
+
+// ---------- Creatures (also Arcane Forge forgers) and GM notes ----------
+// Rules copied from schema.sql: owner, GM and friends see a record; owner and GM edit it (rev check);
+// GM notes are readable only by their author.
+const canSee = (db, c, id) => c.owner === id || c.gm === id || (db.friends || []).some((f) => (f[0] === id && f[1] === c.owner) || (f[1] === id && f[0] === c.owner));
+const pub = (c) => structuredClone(c);
+export class StaleError extends Error {}
+export async function myCreatures(room = 'genesis-egg') {
+  const [db, u] = me();
+  return (db.creatures || []).filter((c) => c.owner === u.id && c.room === room).map(pub);
+}
+export async function tableCreatures() {
+  const [db, u] = me();
+  return (db.creatures || []).filter((c) => c.gm === u.id && !c.archived).map(pub);
+}
+export async function friendCreatures(friendId) {
+  const [db, u] = me();
+  return (db.creatures || []).filter((c) => c.owner === friendId && !c.archived && canSee(db, c, u.id)).map(pub);
+}
+export async function getCreature(id) {
+  const [db, u] = me();
+  const c = (db.creatures || []).find((x) => x.id === id);
+  return c && canSee(db, c, u.id) ? pub(c) : null;
+}
+export async function createCreature({ room = 'genesis-egg', name = '', data, archived = false }) {
+  const [db, u] = me();
+  db.creatures ||= [];
+  const c = { id: uid(), owner: u.id, gm: null, room, name, data, archived, rev: 1, updated_at: now() };
+  db.creatures.push(c);
+  save(db);
+  return pub(c);
+}
+export async function saveCreature(id, rev, fields) {
+  const [db, u] = me();
+  const c = (db.creatures || []).find((x) => x.id === id);
+  if (!c || ![c.owner, c.gm].includes(u.id)) throw new Error('new row violates row-level security policy');
+  if (c.rev !== rev) throw new StaleError('Changed somewhere else.');
+  Object.assign(c, fields, { rev: c.rev + 1, updated_at: now() });
+  save(db);
+  return { rev: c.rev, updated_at: c.updated_at };
+}
+export async function unlinkGm(id) {
+  const [db, u] = me();
+  const c = db.creatures.find((x) => x.id === id && [x.owner, x.gm].includes(u.id));
+  if (c) { c.gm = null; c.rev += 1; }
+  save(db);
+}
+export async function getNotes(creatureId) {
+  const [db, u] = me();
+  return (db.notes || []).find((n) => n.creature_id === creatureId && n.author === u.id)?.hidden || null;
+}
+export async function saveNotes(creatureId, hidden) {
+  const [db, u] = me();
+  const c = (db.creatures || []).find((x) => x.id === creatureId);
+  if (!c || ![c.owner, c.gm].includes(u.id)) throw new Error('new row violates row-level security policy');
+  db.notes ||= [];
+  const n = db.notes.find((x) => x.creature_id === creatureId && x.author === u.id);
+  if (n) n.hidden = hidden;
+  else db.notes.push({ creature_id: creatureId, author: u.id, hidden });
+  save(db);
+}
+export async function friends() { return []; }
+export async function updateProfile(fields) {
+  const [db, u] = me();
+  Object.assign(db.users[u.id], fields);
+  save(db);
+  return { ...db.users[u.id] };
+}
+// Test helper: everything stored, to prove what a player's browser never received.
+globalThis.YSFake.dump = () => load();

@@ -159,3 +159,19 @@ test('GM writes and reveals; the player only ever sees what was revealed to them
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('a phone still holding older accounts code is asked to reload, not shown an error', { skip }, async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, reducedMotion: 'reduce' });
+  const OLD = FAKE.replace(/export async function (saveLore|revealedLore)\b/g, 'async function _old_$1');
+  await ctx.route('**/js/cloud.js', (r) => r.fulfill({ contentType: 'text/javascript', body: OLD }));
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${base}#/journal`);
+  await page.evaluate(async () => { await import('./js/cloud.js'); YSFake.signInAs(YSFake.addUser('Test GM', 'gm')); });
+  await page.goto(`${base}#/room/annals`);
+  await page.getByRole('heading', { name: 'The app was just updated' }).waitFor();
+  assert.ok(await page.getByRole('button', { name: 'Reload now' }).isVisible());
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

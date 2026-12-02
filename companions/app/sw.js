@@ -1,6 +1,6 @@
 // Offline support. Network first, so updates show straight away;
 // falls back to the saved copy when there is no signal.
-const CACHE = 'your-story-v5';
+const CACHE = 'your-story-v6';
 const SHELL = ['./', './index.html', './css/shell.css', './js/app.js', './js/router.js', './js/card.js', './js/mock-data.js', './js/cloud.js', './js/config.js', './manifest.webmanifest', './icons/icon.svg'];
 
 self.addEventListener('install', (e) => {
@@ -13,7 +13,8 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   e.respondWith(
-    fetch(req)
+    // no-cache: always ask the server if a file changed, so an update never mixes old and new files.
+    fetch(req, { cache: 'no-cache' })
       .then((res) => {
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(req, copy));

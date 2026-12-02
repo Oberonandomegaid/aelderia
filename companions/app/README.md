@@ -28,7 +28,18 @@ Every book still works without the app.
   - No lore is built in. Everything comes from the GM.
 - **The History of Aelderia** (first tab of the Annals): a book of blurred pages, one per adventure, in date order (undated ones at the end). Each page shows only its year, a smudge of colour and gibberish script until it is filled in. Scanning the QR code at the end of that adventure (it opens `#/scan/<code>`), or typing the code, fills the page in for that signed-in player; they rub the old ink away with a finger (or press "Reveal the whole page"; with reduced motion it simply appears).
   - The pages' words and their codes are **not in this repository**, which is public. They live in the database, loaded from a private file kept with the project. The app only ever gets a page's words after its code is scanned.
-- Arcane Forge and Apothecaria are still placeholders.
+- **Arcane Forge is the third real room**, using the 2024 Arcane Forge rules (`rooms/arcane-forge.rules.js`, from `companions/arcane-forge/homebrewery-source.md`):
+  - Forger: rank (Initiate to Grandmaster), crafting XP, trade bonus (+2/+3/+5), maker's mark, blueprints (item family + material family + highest rarity), known recipes, past projects. XP only makes you eligible; the GM confirms a passed trial to promote.
+  - Materials bag: structural parts in Crafting Units, special ingredients, binders, tier and Pristine. Harvest helper: DC from the creature's CR, Pristine on a natural 20 or 10 over. Players add their own harvests; the GM can edit them.
+  - Workbench (one project at a time): item and CU from the book's tables (reinforce = half, rounded up), blueprint check (disadvantage without one), one rarity above rank (+5 per stage, with the book's warning), binder guide, roll bonus.
+  - GM's moment: final rarity, attunement, binder, extra properties and time dice, then one agreed result or three hidden cards (Sound, Refined, Exceptional). Signed in, the cards are kept in the GM's own notes, which players never receive.
+  - Rolls are typed in from the real dice: four stages added together (48/56/68/72/80, 100 for a masterpiece), natural 1s cancelled by 20s, Master's Steady Hand, the failure table; or one roll / automatic success for familiar and low-tier work. The GM reveals the earned card; an unused natural 20 reveals all three and the player chooses.
+  - After a failure the GM ticks what was lost (optional d6 "what survives" when a binder was used), and can still let a partial, reworked or flawed item be made with a described shortfall.
+  - Finish: name, colours, XP suggestion (2d20 / 1d20 / 1d10 / none). The item goes to the armoury; a reinforced or infused base keeps its identity.
+  - Armoury: top three weapons on the rack, top armour on the mannequin and next two on pegs, top three accessories in the case; Up/Down changes only what's shown. Item card with **Download PDF** (A5). Equipment page with placeholder slots and the 2024 limit of 3 attuned items.
+  - Item pictures are placeholder shapes in the colours you pick. No gold, prices, fees or markets.
+  - Signed in, a forger is stored in the creatures table (room `arcane-forge`), so GM linking by QR, friends (read-only armoury) and safe saves work as in the Genesis Egg. No database change needed.
+- Apothecaria is still a placeholder.
 - All data is sample data (`js/mock-data.js`) and shows a red **Sample** badge. The Genesis Egg sample is Bramblegut, taken from the book.
 - No artwork yet. Dashed boxes marked **ART PLACEHOLDER** show where art goes.
 - No gold, prices or currency, by design.

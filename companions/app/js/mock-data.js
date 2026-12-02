@@ -31,15 +31,16 @@ export const SAMPLE_CREATURE = {
 export const SAMPLE_ITEM = {
   id: 'sample-item-1',
   sample: true,
-  kind: 'Item',
-  title: 'Sample item',
-  subtitle: 'Placeholder until the Arcane Forge rules are wired in',
+  kind: 'Item · Rare axe',
+  title: 'The Giantbreaker’s Wrath',
+  subtitle: 'Example from the Arcane Forge book',
   artLabel: 'Item art',
   fields: [
-    { label: 'Type', value: 'To be set from the book' },
-    { label: 'Rarity', value: 'To be set from the book' },
+    { label: 'Rarity', value: 'Rare' },
+    { label: 'Materials', value: 'A well-made axe, Giant bone, a thunder-bearing creature part, a Rare binder' },
+    { label: 'Four-stage target', value: '68' },
   ],
-  text: 'Crafting steps and GM choices come straight from the Arcane Forge book in a later phase.',
+  text: 'Sound: +1 to attack and damage against all creatures, another +1 against Giants. Refined: Sound, plus 2d6 thunder damage on every hit against a Giant. Exceptional: Refined, plus once per long rest after hitting a Giant, a Strength (Athletics) contest with advantage to knock it prone.',
 };
 
 export const SAMPLE_PREPARATION = {

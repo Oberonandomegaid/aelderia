@@ -59,6 +59,15 @@ export async function render(host, ctx) {
   if (cloud.configured()) user = await cloud.currentUser().catch(() => null);
   if (!user) return renderSignedOut(host, card, sample);
 
+  // A phone that had the app open before an update can still hold the older accounts code.
+  if (typeof cloud.saveLore !== 'function' || typeof cloud.revealedLore !== 'function') {
+    host.innerHTML = `${hero('The lore and history your adventures uncover.')}
+      <div class="room-body"><section class="room-section"><h2>The app was just updated</h2>
+      <p>Reload once to finish the update. Nothing you’ve saved is lost.</p>
+      <button class="btn" type="button" id="anReload">Reload now</button></section></div>`;
+    host.querySelector('#anReload').onclick = () => location.reload();
+    return;
+  }
   host.innerHTML = `${hero('Opening the Annals…')}`;
   let profile;
   try {

@@ -419,3 +419,48 @@ test('reveal: a Legendary item gets the big animation; Skip and reduced motion s
   assert.deepEqual(await run('no-preference'), ['afBurst', 'none']);
   assert.deepEqual(await run('reduce'), ['none', 'none']);
 });
+
+test('one person testing both roles: GM sets up a draft; a set-aside project comes back', { skip }, async () => {
+  const { ctx, page, errors } = await open();
+  await start(page, 'Solo');
+  await door(page, 'Inventory');
+  await addMat(page, 'Metal', 'Common', 'Iron', 3, 'CU');
+  await home(page);
+  await door(page, 'The Forge');
+  await page.getByRole('button', { name: 'Make something new' }).click();
+  await page.getByRole('button', { name: 'Next' }).click();
+  await pick(page, 'Metal', 'Common', null, 3);
+
+  // Switch to GM on the player's unsent draft: a clear way into the GM screen.
+  await asGM(page);
+  await page.getByRole('heading', { name: /Still the player’s draft/ }).waitFor();
+  await shot(page, '13-gm-on-draft');
+  await page.getByRole('button', { name: 'Set it up as GM now' }).click();
+  await page.getByRole('heading', { name: /The base item/ }).waitFor();
+  await page.getByText('Iron (Common) × 3 CU').waitFor();
+  await page.getByRole('button', { name: 'Approve: ready to forge' }).click();
+  await asPlayer(page);
+  await page.getByRole('heading', { name: 'Your GM approved it' }).waitFor();
+  await asGM(page);
+  await asPlayer(page);
+  await page.getByRole('heading', { name: 'Stage 1 of 4: Prepare and heat' }).waitFor();
+
+  // A second project, set aside (two taps), then brought back with its materials.
+  await page.getByRole('button', { name: '‹ All projects' }).click();
+  await page.getByRole('button', { name: 'Make something new' }).click();
+  await page.getByRole('button', { name: '4. Send' }).click();
+  await page.getByRole('button', { name: 'Set this project aside' }).click();
+  await page.getByRole('button', { name: 'Tap again to set it aside' }).click();
+  await page.getByText('Bring it back any time from the Forge.').waitFor();
+  await page.getByRole('heading', { name: 'Set aside' }).waitFor();
+  await shot(page, '14-set-aside', '.af-shelf');
+  await page.getByRole('button', { name: 'Bring back' }).click();
+  await page.getByText('Project brought back as a draft.').waitFor();
+  await page.getByRole('button', { name: '‹ All projects' }).click();
+  assert.equal(await page.locator('.af-projects li').count(), 2);
+  await page.reload();
+  await door(page, 'The Forge');
+  assert.equal(await page.locator('.af-projects li').count(), 2, 'both projects survive a reload');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

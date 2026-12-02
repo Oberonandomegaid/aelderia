@@ -57,6 +57,7 @@ export const blankForger = (name = '') => ({
   items: [],
   equip: {},
   projects: [],
+  shelf: [], // projects set aside: kept whole so they can be brought back
   settings: { plainSelfService: false, plainRoll: 'common', ideas: [] },
   log: [],
 });
@@ -125,6 +126,7 @@ export function upgrade(raw) {
     if (!p.group) q.group = R.findItem(q.item).show;
     return q;
   });
+  f.shelf = Array.isArray(raw.shelf) ? raw.shelf : [];
   f.v = 2;
   return f;
 }
@@ -487,6 +489,7 @@ export async function render(host, { card, sample, param }) {
     const forgeSub = ps.length ? ps.map((p) => `${esc(p.name || calc(f, p).label)}: ${esc(statusOf(p))}`).slice(0, 2).join('<br>') : 'Make a new item';
     const door = (view, title, sub, icon, extra = '') => `<button type="button" class="af-door af-door-${view}" data-act="go" data-view="${view}"><span class="af-door-icon" aria-hidden="true">${icon}</span><span class="af-door-title">${title}</span><span class="af-door-sub">${sub}</span>${extra}</button>`;
     return `
+      ${gm && !waiting.length && ps.some((p) => p.status === 'draft') ? `<p class="af-banner af-gm-banner" role="status">${gmTag} A draft hasn’t been sent yet. <button type="button" class="linkish" data-act="open-proj" data-id="${esc(ps.find((p) => p.status === 'draft').id)}">Open ${esc(ps.find((p) => p.status === 'draft').name || calc(f, ps.find((p) => p.status === 'draft')).label)}</button></p>` : ''}
       ${gm && waiting.length ? `<p class="af-banner af-gm-banner" role="status">${gmTag} ${waiting.length === 1 ? 'A project is' : `${waiting.length} projects are`} waiting for you${waiting[0].status === 'rolled' ? ' to reveal a result' : ''}. <button type="button" class="linkish" data-act="open-proj" data-id="${esc(waiting[0].id)}">Open ${esc(waiting[0].name || calc(f, waiting[0]).label)}</button></p>` : ''}
       <section class="af-forger-strip">
         <div><b>${esc(f.name || 'Your forger')}</b><span>${esc(f.rank)} · ${f.xp} XP · ${f.blueprints.length} blueprint${f.blueprints.length === 1 ? '' : 's'}</span></div>
@@ -676,6 +679,13 @@ export async function render(host, { card, sample, param }) {
               .join('')}</ul><p class="af-soft">The book allows one project underway at a time. Drafts can wait.</p>`
           : ''
       }
+      ${
+        (f.shelf || []).length
+          ? `<h3>Set aside</h3><ul class="af-projects">${f.shelf
+              .map((p) => `<li class="af-shelf"><span><b>${esc(p.name || calc(f, p).label)}</b> <span class="af-soft">set aside ${esc(new Date(p.shelvedAt || Date.now()).toLocaleDateString())}</span></span><button type="button" class="btn ghost small" data-act="proj-back-in" data-id="${esc(p.id)}">Bring back</button></li>`)
+              .join('')}</ul>`
+          : ''
+      }
     </section>
     ${exampleHTML()}`;
   }
@@ -690,13 +700,25 @@ export async function render(host, { card, sample, param }) {
     const c = calc(f, p);
     const gm = isGM();
     let body = '';
-    if (p.status === 'draft') body = wizard(f, p, c);
+    if (p.status === 'draft') body = (gm ? gmDraftBox(f, p) : '') + wizard(f, p, c);
     else if (p.status === 'withGM') body = gm ? gmScreen(f, p, c) : waitingHTML(f, p, c);
     else if (p.status === 'approved') body = (gm ? gmScreen(f, p, c) : approvedHTML(f, p, c)) + rollPanel(f, p, c);
     else if (p.status === 'rolled') body = rollPanel(f, p, c) + resultPanel(f, p, c);
     return `${crumb('All projects', 'forge')}
       <div class="af-status"><span class="af-chip af-chip-${esc(p.status)}">${esc(statusOf(p))}</span><b>${esc(p.name || c.label)}</b></div>
       ${body}`;
+  }
+
+  // A GM looking at a draft (often the same person testing on one device) can take it straight to the GM screen.
+  function gmDraftBox(f, p) {
+    const other = activeProject(f, p.id);
+    return `<section class="room-section af-gm">
+      <h2>${gmTag} Still the player’s draft</h2>
+      <p>The player hasn’t sent this yet. You can set it up now: it moves to your GM screen, filled in from what’s here.</p>
+      ${other ? `<p class="af-warn">One project at a time: ${esc(other.name || calc(f, other).label)} is underway. Finish or set it aside first.</p>` : ''}
+      <p class="af-warn" id="afTakeMsg" role="alert" hidden></p>
+      <button type="button" class="btn" data-act="gm-take" ${other ? 'disabled' : ''}>Set it up as GM now</button>
+    </section>`;
   }
 
   // ----- Player: one step at a time -----
@@ -809,8 +831,8 @@ export async function render(host, { card, sample, param }) {
       <div class="af-actions">
         ${selfOK ? '<button type="button" class="btn" data-act="proj-self">Start forging (plain item)</button>' : ''}
         <button type="button" class="btn ${selfOK ? 'ghost' : ''}" data-act="proj-send" ${c.proc.kind === 'not-allowed' && !isGM() ? 'disabled' : ''}>Ask my GM</button>
-        <button type="button" class="btn ghost small" data-act="proj-drop">Set this project aside</button>
-      </div>`;
+      </div>
+      <p class="af-aside"><button type="button" class="btn ghost small" data-act="proj-drop">${state.confirmDrop === p.id ? 'Tap again to set it aside' : 'Set this project aside'}</button> <span class="af-soft">You can bring it back from the Forge.</span></p>`;
   }
 
   function waitingHTML(f, p, c) {
@@ -1508,6 +1530,7 @@ export async function render(host, { card, sample, param }) {
     const b = e.target.closest('[data-act]');
     if (!b || b.disabled) return;
     const act = b.dataset.act;
+    if (act !== 'proj-drop') state.confirmDrop = '';
     const f = state.f;
     const p = f ? curProject() : null;
     const q = (id) => host.querySelector(`#${id}`);
@@ -1604,11 +1627,16 @@ export async function render(host, { card, sample, param }) {
       state.pick = { cat: '', rar: '', id: '' };
     } else if (act === 'use-del') {
       delete p.use[b.dataset.id];
+    } else if (act === 'proj-drop' && state.confirmDrop !== p.id) {
+      state.confirmDrop = p.id;
     } else if (act === 'proj-drop') {
+      state.confirmDrop = '';
+      f.shelf = f.shelf || [];
+      f.shelf.push({ ...structuredClone(p), shelvedAt: new Date().toISOString(), use: {}, keptUse: p.use });
       f.log.push({ id: p.id, name: p.name || calc(f, p).label, rarity: p.rarity, outcome: 'Set aside', xp: 0, at: new Date().toISOString() });
       f.projects = f.projects.filter((x) => x.id !== p.id);
       state.projId = '';
-      notice = 'Project set aside. Its materials are free again.';
+      notice = 'Project set aside. Its materials are free again. Bring it back any time from the Forge.';
     } else if (act === 'proj-send' || act === 'proj-self') {
       const c = calc(f, p);
       const other = activeProject(f, p.id);
@@ -1622,6 +1650,29 @@ export async function render(host, { card, sample, param }) {
         p.gm = { ...p.gm, rarity: 'Mundane', resultType: 'one', agreed: plainSpec(p, c), self: true };
         p.status = 'approved';
       } else p.status = 'withGM';
+      goTop();
+    } else if (act === 'proj-back-in') {
+      const s = (f.shelf || []).find((x) => x.id === b.dataset.id);
+      if (!s) return;
+      f.shelf = f.shelf.filter((x) => x.id !== s.id);
+      const { keptUse = {}, shelvedAt, ...back } = s;
+      back.status = 'draft';
+      back.step = 'check';
+      back.use = {};
+      f.projects.push(back);
+      // Take back only what is still in the inventory.
+      for (const [id, qty] of Object.entries(keptUse)) {
+        const m = f.materials.find((x) => x.id === id && !x.gone);
+        const free = m ? D.available(f, m) : 0;
+        if (free > 0) back.use[id] = Math.min(num(qty), free);
+      }
+      state.projId = back.id;
+      notice = 'Project brought back as a draft.';
+    } else if (act === 'gm-take') {
+      const other = activeProject(f, p.id);
+      if (other) return msg('afTakeMsg', `One project at a time: finish or set aside ${other.name || calc(f, other).label} first.`);
+      p.gm = { ...GM_DEFAULTS, ...p.gm, rarity: p.rarity, itemKey: p.item, later: false };
+      p.status = 'withGM';
       goTop();
     } else if (act === 'proj-edit') {
       p.status = 'draft';

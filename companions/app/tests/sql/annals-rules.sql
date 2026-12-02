@@ -71,4 +71,31 @@ select pg_temp.as_('00000000-0000-0000-0000-00000000000b');
 delete from table_members where player='00000000-0000-0000-0000-00000000000b';
 select pg_temp.as_('00000000-0000-0000-0000-00000000000a');
 do $$ begin update lore_reveals set revealed=true where player='00000000-0000-0000-0000-00000000000b'; raise exception 'FAIL re-revealed after leaving'; exception when insufficient_privilege then raise notice 'ok: cannot re-reveal after the player leaves'; end $$;
+
+-- ---------- History pages (scannable codes) ----------
+reset role;
+insert into history_pages (id, sort_key, year_label, title, body, smudge) values
+  ('page-one', 100, '100 THK', 'Secret title one', '["Secret words one."]', 'data:smudge1'),
+  ('page-two', 200, 'Undated', 'Secret title two', '["Secret words two."]', 'data:smudge2');
+insert into history_codes (page_id, code) values ('page-one', 'AAAA2222'), ('page-two', 'BBBB3333');
+-- signed out: outline only, no words
+set role anon;
+select set_config('request.jwt.claims', '{}', false);
+do $$ begin if (select count(*) from history_outline()) <> 2 then raise exception 'FAIL anon outline'; end if; raise notice 'ok: anyone sees the blurred outline'; end $$;
+do $$ begin perform 1 from history_pages; raise exception 'FAIL anon read pages'; exception when insufficient_privilege then raise notice 'ok: signed out cannot read pages'; end $$;
+do $$ begin perform unlock_history('AAAA2222'); raise exception 'FAIL anon unlock'; exception when insufficient_privilege then raise notice 'ok: signed out cannot unlock'; end $$;
+set role authenticated;
+select pg_temp.as_('00000000-0000-0000-0000-00000000000b');
+do $$ begin if (select count(*) from history_pages) <> 0 then raise exception 'FAIL reads locked page'; end if; raise notice 'ok: locked pages unreadable'; end $$;
+do $$ begin perform 1 from history_codes; raise exception 'FAIL codes readable'; exception when insufficient_privilege then raise notice 'ok: codes never readable'; end $$;
+do $$ begin perform unlock_history('WRONG999'); raise exception 'FAIL'; exception when raise_exception then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: wrong code refused'; end $$;
+do $$ begin if unlock_history(' aaaa-2222 ') <> 'page-one' then raise exception 'FAIL unlock'; end if; raise notice 'ok: code unlocks its page (spaces, dashes, lower case fine)'; end $$;
+do $$ begin if (select array_agg(title)::text from history_pages) <> '{"Secret title one"}' then raise exception 'FAIL wrong pages'; end if; raise notice 'ok: only the unlocked page is readable'; end $$;
+do $$ begin if (select count(*) from history_outline() where unlocked) <> 1 or (select count(*) from history_outline() where scratched) <> 0 then raise exception 'FAIL outline flags'; end if; raise notice 'ok: outline marks my unlocked page'; end $$;
+select scratch_history('page-one');
+do $$ begin if not (select scratched from history_outline() where id = 'page-one') then raise exception 'FAIL scratch'; end if; raise notice 'ok: scratched once'; end $$;
+do $$ begin insert into history_unlocks (page_id, player) values ('page-two', auth.uid()); raise exception 'FAIL self unlock'; exception when insufficient_privilege then raise notice 'ok: cannot unlock without the code'; end $$;
+select pg_temp.as_('00000000-0000-0000-0000-00000000000c');
+do $$ begin if (select count(*) from history_pages) <> 0 then raise exception 'FAIL other player sees'; end if; raise notice 'ok: one player''s unlock does not unlock for others'; end $$;
+
 select 'ALL ANNALS RULES OK' as done;

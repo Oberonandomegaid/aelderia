@@ -22,6 +22,8 @@ test('account, QR links, friend creatures and a chosen creature parse', () => {
   assert.deepEqual(parseRoute(`#/creature/${id}`), { view: 'creature', id });
   assert.deepEqual(parseRoute(roomHref('genesis-egg', id)), { view: 'room', roomId: 'genesis-egg', param: id });
   assert.deepEqual(parseRoute('#/link/<script>'), { view: 'missing' });
+  assert.deepEqual(parseRoute('#/scan/k7m2qxpa'), { view: 'room', roomId: 'annals', param: 'scan:K7M2QXPA' });
+  assert.deepEqual(parseRoute('#/scan/<b>'), { view: 'missing' });
 });
 
 test('unknown pages are caught', () => {

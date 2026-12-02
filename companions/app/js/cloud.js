@@ -318,6 +318,29 @@ export async function flipLore(entryId) {
   return run(sb.rpc('flip_lore', { p_entry: entryId }));
 }
 
+// ---------- History of Aelderia (pages filled in by scanning a code) ----------
+// The outline (order, year, a tiny smudge of colour) is open to everyone; words only once unlocked.
+export async function historyOutline() {
+  const sb = await client();
+  return run(sb.rpc('history_outline'));
+}
+
+export async function historyPages(ids) {
+  if (!ids.length) return [];
+  const sb = await client();
+  return run(sb.from('history_pages').select('id, sort_key, year_label, title, place, body, art').in('id', ids));
+}
+
+export async function unlockHistory(code) {
+  const sb = await client();
+  return run(sb.rpc('unlock_history', { p_code: String(code) }));
+}
+
+export async function scratchHistory(id) {
+  const sb = await client();
+  return run(sb.rpc('scratch_history', { p_page: id }));
+}
+
 // For tests.
 export function _reset() {
   clientP = null;

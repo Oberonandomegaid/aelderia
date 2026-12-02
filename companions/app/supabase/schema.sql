@@ -7,6 +7,8 @@
 --   * Secrets: the GM who wrote them; the creature's owner only once revealed.
 --   * Link codes: never readable; used only through the two functions below.
 --   * Annals lore: the GM who wrote it; a player only once that GM has revealed it to them.
+--   * History pages: the words and art only after you scan that page's code while signed in.
+--     Everyone can see the blurred outline (years and a tiny smudge of colour). Codes are never readable.
 
 -- ---------- Tables ----------
 create table if not exists public.profiles (
@@ -104,6 +106,35 @@ create table if not exists public.lore_reveals (
   primary key (entry_id, player)
 );
 create index if not exists lore_reveals_player_idx on public.lore_reveals (player);
+
+-- History of Aelderia: one page per adventure, filled in by scanning that page's code.
+-- The pages' words and codes are NOT in this file (the repository is public). They are loaded
+-- separately from a private file kept with the project, never committed.
+create table if not exists public.history_pages (
+  id text primary key check (id ~ '^[a-z0-9-]{1,60}$'),
+  sort_key integer not null,
+  year_label text not null default '',
+  title text not null default '',
+  place text not null default '',
+  body jsonb not null default '[]'::jsonb,
+  art text not null default '',
+  smudge text not null default '',
+  updated_at timestamptz not null default now()
+);
+
+-- One secret code per page. No policies: only the functions below read it.
+create table if not exists public.history_codes (
+  page_id text primary key references public.history_pages (id) on delete cascade,
+  code text not null unique check (code ~ '^[A-Z2-9]{8,12}$')
+);
+
+create table if not exists public.history_unlocks (
+  page_id text not null references public.history_pages (id) on delete cascade,
+  player uuid not null references public.profiles (id) on delete cascade,
+  unlocked_at timestamptz not null default now(),
+  scratched boolean not null default false,
+  primary key (page_id, player)
+);
 
 -- Older copies of this file only allowed 'gm' and 'friend' codes.
 alter table public.link_codes drop constraint if exists link_codes_kind_check;
@@ -261,6 +292,9 @@ alter table public.link_codes enable row level security;
 alter table public.table_members enable row level security;
 alter table public.lore_entries enable row level security;
 alter table public.lore_reveals enable row level security;
+alter table public.history_pages enable row level security;
+alter table public.history_codes enable row level security;
+alter table public.history_unlocks enable row level security;
 
 drop policy if exists "profiles: see self, friends and table" on public.profiles;
 create policy "profiles: see self, friends and table" on public.profiles for select to authenticated
@@ -318,6 +352,15 @@ drop policy if exists "table: GM or player leaves" on public.table_members;
 create policy "table: GM or player leaves" on public.table_members for delete to authenticated
   using (auth.uid() in (gm, player));
 
+-- History pages: readable only once you have unlocked them. Unlocks: only your own.
+drop policy if exists "history: unlocked by me" on public.history_pages;
+create policy "history: unlocked by me" on public.history_pages for select to authenticated
+  using (exists (select 1 from public.history_unlocks u where u.page_id = id and u.player = auth.uid()));
+drop policy if exists "history unlocks: mine" on public.history_unlocks;
+create policy "history unlocks: mine" on public.history_unlocks for select to authenticated
+  using (player = auth.uid());
+-- history_codes: no policies on purpose.
+
 -- Lore: the author always; a player only once it has been revealed to them.
 drop policy if exists "lore: author, or revealed to me" on public.lore_entries;
 create policy "lore: author, or revealed to me" on public.lore_entries for select to authenticated
@@ -343,12 +386,14 @@ create policy "reveals: author shows or hides" on public.lore_reveals for update
 
 revoke all on public.profiles, public.creatures, public.creature_notes, public.secrets, public.friendships, public.link_codes from anon;
 revoke all on public.table_members, public.lore_entries, public.lore_reveals from anon;
+revoke all on public.history_pages, public.history_codes, public.history_unlocks from anon, authenticated;
 revoke all on public.link_codes from authenticated;
 grant select, update on public.profiles to authenticated;
 grant select, insert, update on public.creatures, public.creature_notes, public.secrets to authenticated;
 grant select, delete on public.friendships to authenticated;
 grant select, delete on public.table_members to authenticated;
 grant select, insert, update on public.lore_entries, public.lore_reveals to authenticated;
+grant select on public.history_pages, public.history_unlocks to authenticated;
 
 -- ---------- Functions the app calls ----------
 -- Make a short code (shown as a QR) to link a creature to a GM (10 minutes) or to add a friend (24 hours).
@@ -462,6 +507,41 @@ begin
   perform set_config('ys.flipping', 'off', true);
 end;
 $$;
+
+-- The book's outline for anyone: order, year and a tiny smudge of colour. Never words or codes.
+create or replace function public.history_outline()
+returns table (id text, sort_key integer, year_label text, smudge text, unlocked boolean, scratched boolean)
+language sql stable security definer set search_path = '' as $$
+  select p.id, p.sort_key, p.year_label, p.smudge,
+         u.page_id is not null, coalesce(u.scratched, false)
+  from public.history_pages p
+  left join public.history_unlocks u on u.page_id = p.id and u.player = auth.uid()
+  order by p.sort_key, p.id;
+$$;
+
+-- Scan a page's code: fills in that page for you. Returns the page id.
+create or replace function public.unlock_history(p_code text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare
+  pid text;
+begin
+  if auth.uid() is null then raise exception 'Sign in first.'; end if;
+  select c.page_id into pid from public.history_codes c where c.code = upper(regexp_replace(coalesce(p_code, ''), '[^A-Za-z0-9]', '', 'g'));
+  if pid is null then raise exception 'That code doesn''t match a page in the Annals.'; end if;
+  insert into public.history_unlocks (page_id, player) values (pid, auth.uid()) on conflict do nothing;
+  return pid;
+end;
+$$;
+
+-- The page has been scratched clear (so the scratching only happens once).
+create or replace function public.scratch_history(p_page text) returns void
+language sql security definer set search_path = '' as $$
+  update public.history_unlocks set scratched = true where page_id = p_page and player = auth.uid();
+$$;
+
+revoke all on function public.history_outline(), public.unlock_history(text), public.scratch_history(text) from public;
+grant execute on function public.history_outline() to anon, authenticated;
+grant execute on function public.unlock_history(text), public.scratch_history(text) to authenticated;
 
 revoke all on function public.flip_lore(uuid), public.at_table(uuid, uuid), public.wrote_lore(uuid), public.lore_revealed_to_me(uuid) from public, anon;
 grant execute on function public.flip_lore(uuid), public.at_table(uuid, uuid), public.wrote_lore(uuid), public.lore_revealed_to_me(uuid) to authenticated;

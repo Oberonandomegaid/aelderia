@@ -65,3 +65,33 @@ body[data-scene~="annals"]{background:#2a2116}
 .an-reveal-panel,.an-preview{margin-top:12px;padding-top:12px;border-top:1px dashed #c9b183}
 .an-reveal-panel .an-people li{background:#f6ead0}
 .room-annals .code-panel{max-width:360px}
+
+/* Tabs: History of Aelderia / From your GM */
+.an-tabs{display:flex;gap:6px;border-bottom:2px solid #c9a14a88;overflow-x:auto}
+.an-tabs button{flex:1 1 0;min-height:48px;padding:6px 10px;border:0;border-radius:10px 10px 0 0;background:transparent;color:#6b5a43;font:700 16px var(--sans);cursor:pointer}
+.an-tabs button[aria-selected="true"]{background:#f6ead0;color:#4a2c18;box-shadow:inset 0 -3px 0 #8a3d12}
+.an-panel,.an-sub{display:grid;gap:18px}
+
+/* The history book */
+.hp-book{background:#f6ead0!important}
+.hp-contents{display:flex;gap:6px;overflow-x:auto;padding:4px 2px 10px;margin:4px 0 6px;scrollbar-width:thin}
+.hp-contents button{flex:0 0 auto;min-height:40px;padding:2px 12px;border-radius:999px;border:1px dashed #a8916a;background:transparent;color:#8a7a5f;font:700 13px var(--sans);cursor:pointer}
+.hp-contents button.on{border-style:solid;border-color:#8a6a3a;background:#fbf4e3;color:#4a2c18}
+.hp-contents button[aria-current="page"]{background:#4a2c18;color:#f3ead6;border-color:#4a2c18}
+.hp-page{margin:6px 0 0}
+.hp-sheet{position:relative;padding:18px 16px 8px;border-radius:6px;background:linear-gradient(90deg,#00000010,transparent 6%,transparent 94%,#00000010),#fbf3dd;box-shadow:0 3px 12px #5a372044;overflow:hidden}
+.hp-year{margin:0;text-align:center;font:700 13px var(--sans);letter-spacing:.16em;text-transform:uppercase;color:#8a6a3a}
+.hp-title{text-align:center;font-size:32px;margin:4px 0 2px}
+.hp-place{text-align:center;font-style:italic;color:#6b5a43;margin:0 0 12px}
+.hp-art{aspect-ratio:2/3;max-height:70vh;margin:0 auto;border:6px solid #f6ead0;border-radius:4px;overflow:hidden;background:#c9b183;box-shadow:0 3px 10px #5a372040}
+.hp-art img{width:100%;height:100%;object-fit:cover;display:block}
+.hp-smudge{filter:blur(16px) saturate(.85);transform:scale(1.2)}
+.hp-text p{font:18px/1.6 Georgia,serif;margin:12px 0}
+.hp-gib{filter:blur(1.8px);opacity:.7;user-select:none;font-style:italic}
+.hp-title.hp-gib,.hp-place.hp-gib{filter:blur(3px)}
+.hp-scratch{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;transition:opacity .5s}
+.hp-scratch.gone{opacity:0;pointer-events:none}
+.hp-row{margin:10px 0 0}
+.hp-scan{margin-top:14px;padding:12px;border-radius:10px;border:2px dashed #8a6a3a;background:#fbf4e3}
+.hp-scan p{margin:4px 0 8px}
+.hp-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px}

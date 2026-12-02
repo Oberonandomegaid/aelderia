@@ -1,8 +1,11 @@
-// Annals of History room: lore and history the GM reveals to players at their table.
+// Annals of History room. Two parts:
+//  * The History of Aelderia (rooms/annals-history.js): a book of blurred pages, one per adventure,
+//    each filled in by scanning the code at the end of that adventure.
+//  * From your GM: lore and history the GM reveals to players at their table.
 // The GM writes entries; each stays sealed until the GM reveals it to chosen players.
 // A revealed entry arrives face down and the player taps it to turn it over.
 // Who can read what is enforced by the database (supabase/schema.sql), not just this file.
-// No lore is written here: every entry comes from the GM. The only built-in card is a marked sample.
+// No lore is written in this file. History pages come from the database; GM entries from the GM.
 
 import * as cloud from '../js/cloud.js';
 
@@ -53,30 +56,82 @@ const hero = (line) => `
     <p>${line}</p>
   </header>`;
 
+const TAB = 'ys-annals-tab';
+
 export async function render(host, ctx) {
   const { card, sample } = ctx;
   let user = null;
   if (cloud.configured()) user = await cloud.currentUser().catch(() => null);
+  const scanCode = typeof ctx.param === 'string' && ctx.param.startsWith('scan:') ? ctx.param.slice(5) : null;
+  let tab = 'history';
+  try {
+    if (!scanCode) tab = sessionStorage.getItem(TAB) || 'history';
+  } catch {}
+  host.innerHTML = `${hero('The lore and history your adventures uncover.')}
+    <div class="room-body">
+      <nav class="an-tabs" role="tablist" aria-label="Annals">
+        <button type="button" role="tab" id="anTab-history" aria-controls="anPanel" data-tab="history">History of Aelderia</button>
+        <button type="button" role="tab" id="anTab-gm" aria-controls="anPanel" data-tab="gm">From your GM</button>
+      </nav>
+      <div id="anPanel" class="an-panel" role="tabpanel"></div>
+    </div>`;
+  const show = async (t, focus) => {
+    tab = t;
+    try { sessionStorage.setItem(TAB, t); } catch {}
+    host.querySelectorAll('[data-tab]').forEach((b) => {
+      b.setAttribute('aria-selected', String(b.dataset.tab === t));
+      b.tabIndex = b.dataset.tab === t ? 0 : -1;
+    });
+    const panel = host.querySelector('#anPanel');
+    const fresh = panel.cloneNode(false); // a clean panel, without the last tab's listeners
+    fresh.setAttribute('aria-labelledby', `anTab-${t}`);
+    panel.replaceWith(fresh);
+    if (t === 'history') {
+      if (!cloud.configured()) renderSignedOut(fresh, card, sample);
+      else if (typeof cloud.historyOutline !== 'function') fresh.innerHTML = updatedHTML();
+      else {
+        const { renderHistory } = await import('./annals-history.js');
+        await renderHistory(fresh, { user, scanCode: focus === 'scan' ? scanCode : null });
+      }
+    } else {
+      await gmPart(fresh, ctx, user);
+    }
+    if (focus === true) host.querySelector(`[data-tab="${t}"]`)?.focus();
+    if (scanCode && focus === 'scan') history.replaceState(null, '', '#/room/annals');
+  };
+  host.querySelector('.an-tabs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-tab]');
+    if (b && b.dataset.tab !== tab) show(b.dataset.tab, true);
+  });
+  host.querySelector('.an-tabs').addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    show(tab === 'history' ? 'gm' : 'history', true);
+  });
+  await show(tab, scanCode ? 'scan' : false);
+}
+
+const updatedHTML = () => `<section class="room-section"><h2>The app was just updated</h2>
+  <p>Reload once to finish the update. Nothing you’ve saved is lost.</p>
+  <button class="btn" type="button" onclick="location.reload()">Reload now</button></section>`;
+
+// "From your GM": the GM writes and reveals; players turn cards over.
+async function gmPart(host, ctx, user) {
+  const { card, sample } = ctx;
   if (!user) return renderSignedOut(host, card, sample);
 
   // A phone that had the app open before an update can still hold the older accounts code.
   if (typeof cloud.saveLore !== 'function' || typeof cloud.revealedLore !== 'function') {
-    host.innerHTML = `${hero('The lore and history your adventures uncover.')}
-      <div class="room-body"><section class="room-section"><h2>The app was just updated</h2>
-      <p>Reload once to finish the update. Nothing you’ve saved is lost.</p>
-      <button class="btn" type="button" id="anReload">Reload now</button></section></div>`;
-    host.querySelector('#anReload').onclick = () => location.reload();
+    host.innerHTML = updatedHTML();
     return;
   }
-  host.innerHTML = `${hero('Opening the Annals…')}`;
+  host.innerHTML = '<p class="an-soft">Opening…</p>';
   let profile;
   try {
     profile = await cloud.myProfile();
   } catch (e) {
-    host.innerHTML = `${hero('The lore and history your adventures uncover.')}
-      <div class="room-body"><section class="room-section"><p class="an-msg error" role="alert">${esc(e.message)}</p>
-      <button class="btn" type="button" id="anRetry">Try again</button></section></div>`;
-    host.querySelector('#anRetry').onclick = () => render(host, ctx);
+    host.innerHTML = `<section class="room-section"><p class="an-msg error" role="alert">${esc(e.message)}</p>
+      <button class="btn" type="button" id="anRetry">Try again</button></section>`;
+    host.querySelector('#anRetry').onclick = () => gmPart(host, ctx, user);
     return;
   }
   useCss(qrStyles);
@@ -88,8 +143,7 @@ export async function render(host, ctx) {
 function renderSignedOut(host, card, sample) {
   const canSignIn = cloud.configured();
   host.innerHTML = `
-    ${hero('The lore and history your adventures uncover.')}
-    <div class="room-body">
+    <div class="an-sub">
       <section class="room-section">
         <h2>Sealed by your GM</h2>
         <p>When your GM reveals a piece of lore, it arrives face down. Tap it to turn it over.</p>
@@ -123,8 +177,7 @@ async function playerView(host, ctx, profile) {
     const readAll = st.lore.filter((e) => e.flipped);
     const count = (k) => readAll.filter((e) => k === 'all' || e.kind === k).length;
     host.innerHTML = `
-      ${hero('The lore and history your adventures uncover.')}
-      <div class="room-body">
+      <div class="an-sub">
         ${st.msg ? `<p class="an-msg ${st.msg.kind}" ${st.msg.kind === 'error' ? 'role="alert"' : ''}>${esc(st.msg.text)}</p>` : ''}
         ${
           sealed.length
@@ -329,8 +382,7 @@ async function gmView(host, ctx, profile) {
     stopTimer?.();
     stopTimer = null;
     host.innerHTML = `
-      ${hero('Write the lore and history of your world. Reveal it to your players when they earn it.')}
-      <div class="room-body">
+      <div class="an-sub">
         ${st.msg ? `<p class="an-msg ${st.msg.kind}" ${st.msg.kind === 'error' ? 'role="alert"' : ''}>${esc(st.msg.text)}</p>` : ''}
         <section class="room-section" aria-labelledby="anWriteH">
           <h2 id="anWriteH">Write an entry</h2>

@@ -38,7 +38,15 @@ Every book still works without the app.
   - **The reveal:** a 2D card built from the approved item, bigger animation for rarer items, Skip animation, and none with reduced motion. Then View in Armoury. Flawed items aren't celebrated.
   - **After a failure:** the GM ticks what is lost; the rest goes back to the inventory (optional d6 for binder or component).
   - Armoury, equipment, attunement limit 3, item PDF, friends' read-only armoury and GM linking work as before. No gold, prices or fees.
-- Apothecaria is still a placeholder.
+- **Ampersand's Apothecaria is the fourth real room**, using the 2024 Apothecaria rules (`rooms/apothecaria.rules.js`). Every herb, binder and d100 entry comes from the book: `rooms/apothecaria.data.js` is generated from `companions/apothecaria/homebrewery-source.md` by `node tools/extract-apothecaria.mjs` (190 herbs in 13 affinities, 36 binders, both d100 tables, each chapter's usage ideas). Agreed with the owner 2 Dec 2026.
+  - **Front door:** The Brewing Table, The Satchel and The Diary, plus "Your station": the Pop-Up Potion Producer (tier 1 to 3, so 1 to 3 brews at once; the GM sets the tier) or a town lab (3 at once).
+  - **The Satchel:** herbs picked from the book's list (narrowed by affinity), with their part, rarity, effect and severe harvest failure; binders by type; marked found, bought or given (no price). Player-entered or GM-confirmed, with a short history; put away takes two taps and keeps the history. Finished brews show as cards.
+  - **The Brewing Table, one step at a time:** Make (drinkable, throwable or ointment) → Pot (1 to 3 handfuls from the satchel; DC 10 / +2 per repeat / +5 per new herb and 16 / 24 / 32 hours shown as you go) → Binder (only that type; says whether it matches a herb's affinity) → Aim (each herb's effect from the book, the chapter's ideas for that kind of brew, default save DC and damage from the rarest herb; the player writes what they're aiming for, or leaves it blank to experiment) → Harmony (only if two herbs oppose, with the reason on screen; one d20 per clashing herb, Alchemist's Supplies proficiency shifts, an aligned binder's d4; Lost / Harmonised / Dominant; perfect harmony flags the GM's optional advantage) → Send. Herbs and binder are set aside so they can't be used twice. States: Draft saved / Ready to ask GM / Awaiting GM / Ready to brew / Brewing x of y hours / Ready for the brewing check.
+  - **GM screen, filled in:** the request, the rules, what the book says, and the brew the player gets: name and effect pre-filled from the herbs and the player's aim, save DC, damage and radius (throwable) or duration (ointment) from the book's defaults, advantage (perfect harmony or a lab), an optional **hidden effect** kept in the GM's own notes, and a note. Approve, Review later or Send back. A GM can also set up a draft the player hasn't sent.
+  - **Brewing:** start (two taps; uses the ingredients whatever the result), tick off downtime hours by hand, then the brewing check typed from the real dice (two d20 with advantage). Result bands: success, flawed (the GM says how it's weaker), useless (d100 table) and mishap (d100 table, nothing bottled); the GM can always choose something more fitting. A natural 20 lets the GM divide it into two portions.
+  - **Brew cards:** placeholder bottles coloured by affinity, effect, save DC, damage, radius or applications. Drink / Throw (two taps) or use one of an ointment's 3 applications. Download PDF (the player's copy). Once a brew with a hidden effect is used, the GM turns it over and the player taps the card to see it.
+  - **The Diary:** every brew, use and reveal writes a line; the player adds their own notes.
+  - Left out on purpose: foraging and harvesting helpers (players add what they've got), shop prices, lab fees and bargaining. Giving a brew to another player comes later with the shared transfer system.
 - All data is sample data (`js/mock-data.js`) and shows a red **Sample** badge. The Genesis Egg sample is Bramblegut, taken from the book.
 - No artwork yet. Dashed boxes marked **ART PLACEHOLDER** show where art goes.
 - No gold, prices or currency, by design.
@@ -95,6 +103,8 @@ Two extra test files check accounts against a real **test** Supabase project and
 ```
 YS_TEST_SUPABASE_URL=... YS_TEST_SUPABASE_KEY=... npm test
 ```
+
+`apothecaria-rules.test.mjs` checks the brewing maths and the book data; `apothecaria-room.test.mjs` runs a brew from satchel to bottle on a phone, switching Player and GM; `apothecaria-cloud.test.mjs` links a GM by code and proves the hidden effect never reaches the player's record before it's turned over.
 
 `annals-rules.test.mjs` checks the Annals database rules on a throwaway local Postgres (skipped unless `YS_TEST_PG` is set). `annals-room.test.mjs` runs a GM and two players through the room on a phone, using a test stand-in for the account service (`tests/fake-cloud.js`).
 

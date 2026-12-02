@@ -1,7 +1,7 @@
 // Offline support. Network first, so updates show straight away;
 // falls back to the saved copy when there is no signal.
-const CACHE = 'your-story-v3';
-const SHELL = ['./', './index.html', './css/shell.css', './js/app.js', './js/router.js', './js/card.js', './js/mock-data.js', './manifest.webmanifest', './icons/icon.svg'];
+const CACHE = 'your-story-v4';
+const SHELL = ['./', './index.html', './css/shell.css', './js/app.js', './js/router.js', './js/card.js', './js/mock-data.js', './js/cloud.js', './js/config.js', './manifest.webmanifest', './icons/icon.svg'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

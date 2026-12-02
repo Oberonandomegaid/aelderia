@@ -19,18 +19,39 @@ Every book still works without the app.
   - Training: commands, one session per long rest, natural 1 and 20, targets 20/35/50, three demonstrations to master.
   - Secrets: the GM writes secrets and reveals them; the player taps a sealed card to turn it over.
   - Player / GM switch. The GM can edit anything and has a hidden notes box. The player sees results but not the hidden notes.
-  - Saved in the browser on that device only, until accounts arrive.
+  - Signed out: saved in the browser on that device. Signed in: saved to the account and synced.
 - The other three rooms are still placeholders.
 - All data is sample data (`js/mock-data.js`) and shows a red **Sample** badge. The Genesis Egg sample is Bramblegut, taken from the book.
 - No artwork yet. Dashed boxes marked **ART PLACEHOLDER** show where art goes.
 - No gold, prices or currency, by design.
-- Accounts, GM linking and QR codes come in Phase B.
+
+## Accounts, friends and GM linking (Phase B)
+
+Switched on once `js/config.js` holds the Supabase Project URL and publishable key (see `supabase/SETUP.md`). Until then the app works exactly as before, on the device only.
+
+- **Account** (from the contents page): sign in or make an account (email and password), set a display name, and choose **Player** or **GM**.
+- **Online saves**: creatures save to the account and sync across devices. A creature saved on the device before signing in can be moved into the account; the device copy stays as a backup.
+- **Link to my GM**: on the creature, the player shows a QR code (also a 6-letter code). It works for 10 minutes and once only. The GM scans it with their phone camera, or types it on their Account page. The GM must have chosen the GM role.
+- **GM**: sees linked creatures under **Your table**, and can edit anything on them: scores, HP, Hit Die, Aspect, training, flavour text, plus hidden notes and secrets. The player keeps the results but loses the GM switch.
+- **Secrets**: the GM writes and reveals them; the player taps the sealed card to turn it over.
+- **Friends**: swap a friend code (24 hours). Friends can look at each other's creatures, read only.
+- **Saves never clash silently**: if the GM and player change the same creature at once, the second save is refused and the latest copy is shown.
+
+What the database enforces (`supabase/schema.sql`, row-level security), whatever the app does:
+- GM hidden notes are stored apart from the creature and only the GM who wrote them can read them. They can't be stored inside the shared creature record at all.
+- Unrevealed secrets are invisible to the player. The player can only turn over a revealed card.
+- Friends can read creatures but not change them, and never see notes or secrets. Strangers see nothing.
+- Only a code can link a GM. Nobody can change a creature's owner. Creatures can't be deleted from the app.
+
+Not enforced by the database yet: once a GM is linked, the app stops the player from making GM edits, but a determined player could still change their own creature's numbers outside the app. Locking individual fields can come later if needed.
+
 
 ## How it's built
 
-- Plain HTML, CSS and JavaScript. No build step, no packages, £0 hosting (GitHub Pages).
+- Plain HTML, CSS and JavaScript. No build step, no packages, £0 hosting (GitHub Pages). Accounts use Supabase's free plan.
 - Opening the app loads only the journal. Each room's code (`rooms/<room>.js`) and styles (`rooms/<room>.css`) download the first time that room is opened.
-- Shared pieces: `js/router.js` (pages and rooms), `js/card.js` (the card viewer used by every room).
+- Shared pieces: `js/router.js` (pages and rooms), `js/card.js` (the card viewer used by every room), `js/cloud.js` (accounts and online saves), `js/account.js` (account, friends, your table; loads only when opened).
+- Third-party files are in `vendor/` (see `vendor/THIRD-PARTY.md`). Each loads only when needed: Supabase when an account is used, the QR maker when a code is shown, the PDF tool when a PDF is downloaded.
 - Works as a web app: on a phone, use **Add to Home Screen**. Works offline after the first visit (`sw.js`).
 
 ## Try it on a computer
@@ -49,4 +70,12 @@ cd companions/app
 npm test
 ```
 
-Checks the Genesis Eggs maths against the book's examples, a full egg-to-creature run on a phone, the page routes, that rooms load only when opened, the way back to Your Story, GM notes staying hidden from players, and that nothing scrolls sideways on a phone.
+Two extra test files check accounts against a real **test** Supabase project and are skipped unless you point them at one (never the live project):
+
+```
+YS_TEST_SUPABASE_URL=... YS_TEST_SUPABASE_KEY=... npm test
+```
+
+`cloud-rules.test.mjs` proves the database rules (players never get GM notes or unrevealed secrets, friends read only, strangers nothing, codes single use). `cloud-app.test.mjs` runs a player, a GM and a friend in three phone browsers from sign-up to a turned-over secret.
+
+The rest checks the Genesis Eggs maths against the book's examples, a full egg-to-creature run on a phone, the page routes, that rooms load only when opened, the way back to Your Story, GM notes staying hidden from players, and that nothing scrolls sideways on a phone.

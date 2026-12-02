@@ -1,9 +1,12 @@
 // Genesis Egg room: the first real room.
 // Raise an egg through its four infusions, hatch it, then track the creature, its training
 // and the secrets your GM reveals. Rules come from rules in ./genesis-egg.rules.js (2024 book).
-// Saved in this browser only for now; accounts, friends and GM linking come in Phase B.
+// Signed out it saves in this browser. Signed in it saves to the account (js/cloud.js): the GM's
+// hidden notes and unrevealed secrets are kept apart by the database, never sent to players.
 
 import * as R from './genesis-egg.rules.js';
+import * as cloud from '../js/cloud.js';
+import * as device from '../js/device-saves.js';
 
 export const styles = new URL('./genesis-egg.css', import.meta.url).href;
 
@@ -196,7 +199,7 @@ function eggTab(s, ctx) {
       <ol class="ge-steps">${steps}</ol>
       <p class="ge-soft">Rushing is allowed but dangerous: a long rest only removes one level of exhaustion, so most eggs take at least four days to hatch safely.</p>
     </section>
-    <section class="room-section">
+    ${s.lock ? '' : `<section class="room-section">
       <h2>Put this egg aside</h2>
       <p class="ge-soft">Starts a fresh egg. This one is kept in your records, never deleted.</p>
       ${
@@ -206,7 +209,7 @@ function eggTab(s, ctx) {
           : `<button class="btn ghost" data-act="aside" type="button">Start a different egg</button>`
       }
       ${s.archive.length ? `<p class="ge-soft">${s.archive.length} earlier egg${s.archive.length > 1 ? 's' : ''} kept.</p>` : ''}
-    </section>`;
+    </section>`}`;
 }
 
 function answerSummary(egg, i) {
@@ -786,7 +789,7 @@ export function statBlockHTML(egg, gm) {
     }
     ${d.flavour ? `<p class="ge-sb-flavour">${esc(d.flavour)}</p>` : ''}
     ${
-      gm && (c.gmHidden.plans || c.gmHidden.future)
+      gm && (c.gmHidden?.plans || c.gmHidden?.future)
         ? `<div class="ge-sb-gm"><h4>GM only</h4>${c.gmHidden.plans ? `<p><b>Evolution plans.</b> ${esc(c.gmHidden.plans)}</p>` : ''}${c.gmHidden.future ? `<p><b>Future and hereditary stats.</b> ${esc(c.gmHidden.future)}</p>` : ''}</div>`
         : ''
     }
@@ -884,19 +887,259 @@ const TABS = [
   ['secrets', 'Secrets'],
 ];
 
-export function render(host, { card, sample }) {
+const blankHidden = () => ({ plans: '', future: '' });
+
+// Loads a creature from the account. Works out who is looking: its GM, its owner, or neither.
+async function loadOnline(me, param) {
+  let row = null;
+  let archivedCount = 0;
+  if (param) row = await cloud.getCreature(param);
+  else {
+    const mine = await cloud.myCreatures('genesis-egg');
+    row = mine.find((r) => !r.archived) || null;
+    archivedCount = mine.filter((r) => r.archived).length;
+  }
+  const on = { me, row, rev: row?.rev, archivedCount, lock: null, gmName: '', ownerName: '', notes: null, secrets: [] };
+  if (!row) return on;
+  if (row.gm === me.id) on.lock = 'gm';
+  else if (row.owner === me.id && row.gm) on.lock = 'player';
+  else if (row.owner !== me.id) on.lock = 'friend';
+  if (on.lock === 'friend') return on;
+  const [people, secrets, notes] = await Promise.all([
+    cloud.profilesByIds([row.owner, row.gm].filter(Boolean)).catch(() => ({})),
+    cloud.listSecrets(row.id),
+    on.lock === 'player' ? Promise.resolve(null) : cloud.getNotes(row.id),
+  ]);
+  on.gmName = people[row.gm]?.display_name || 'your GM';
+  on.ownerName = people[row.owner]?.display_name || 'a player';
+  on.secrets = secrets;
+  on.notes = notes;
+  return on;
+}
+
+function applyOnline(state, on) {
+  const egg = on.row?.data && Object.keys(on.row.data).length ? structuredClone(on.row.data) : null;
+  if (egg?.creature) egg.creature.gmHidden = { ...blankHidden(), ...(on.notes || {}) };
+  state.egg = egg;
+  state.archive = [];
+  state.secrets = on.secrets;
+  state.lock = on.lock;
+  if (on.lock === 'gm') state.role = 'gm';
+  if (on.lock === 'player') state.role = 'player';
+  on.lastData = JSON.stringify(device.withoutHidden(egg));
+  on.lastHidden = JSON.stringify(egg?.creature?.gmHidden || null);
+}
+
+export async function render(host, { card, sample, param }) {
   const state = Object.assign(blankState(), readStore(KEY, {}));
   state.role = readStore(ROLE_KEY, 'player') === 'gm' ? 'gm' : 'player';
   state.confirmAside = false;
   const ctx = { card, sample, state };
 
+  // ----- Online (signed in) or this device only -----
+  let online = null;
+  let notice = '';
+  if (cloud.configured() && (cloud.hasSavedSession() || param)) {
+    try {
+      const me = await cloud.currentUser();
+      if (me) online = await loadOnline(me, param);
+    } catch (e) {
+      console.error(e);
+      notice = `Couldn’t reach your account (${e.message}). Showing what’s saved on this device.`;
+    }
+  }
+  if (param && !online) {
+    host.innerHTML = `<section class="pad"><h1>Genesis Egg</h1><p>${notice || 'Sign in to open this creature.'}</p><p><a class="btn" href="#/account">Account</a></p></section>`;
+    return;
+  }
+  if (online && param && !online.row) {
+    host.innerHTML = `<section class="pad"><h1>Genesis Egg</h1><p>This creature isn’t shared with you.</p><p><a class="btn" href="#/account">Back to Account</a></p></section>`;
+    return;
+  }
+  if (online?.lock === 'friend') {
+    location.hash = `#/creature/${online.row.id}`;
+    return;
+  }
+  if (online) {
+    state.tab = readStore(`${KEY}-tab`, state.tab);
+    applyOnline(state, online);
+  }
+  let sync = online ? 'Saved to your account.' : '';
+  let codePanel = null; // { stop } while a GM link code is showing
+  let linkPoll = null;
+
+  const canWriteNotes = () => online && online.lock !== 'player' && state.role === 'gm';
+  let saving = false;
+  let again = false;
+  async function cloudSave() {
+    if (!online?.row) return;
+    if (saving) {
+      again = true;
+      return;
+    }
+    saving = true;
+    setSync('Saving…');
+    try {
+      do {
+        again = false;
+        const egg = state.egg;
+        const data = device.withoutHidden(egg);
+        const dataStr = JSON.stringify(data);
+        const name = device.eggName(egg);
+        if (dataStr !== online.lastData || name !== online.row.name) {
+          const r = await cloud.saveCreature(online.row.id, online.rev, { data, name });
+          online.rev = r.rev;
+          online.lastData = dataStr;
+          online.row.name = name;
+        }
+        const hidden = egg?.creature?.gmHidden;
+        const hiddenStr = JSON.stringify(hidden || null);
+        if (hidden && canWriteNotes() && hiddenStr !== online.lastHidden) {
+          await cloud.saveNotes(online.row.id, hidden);
+          online.lastHidden = hiddenStr;
+        }
+      } while (again);
+      setSync('Saved to your account.');
+    } catch (e) {
+      if (e instanceof cloud.StaleError) {
+        await reloadOnline(online.lock === 'gm' ? 'The player just changed this creature.' : online.lock === 'player' ? 'Your GM just changed this creature.' : 'This creature was changed on another device.');
+      } else setSync(`Not saved: ${e.message}`, true);
+    } finally {
+      saving = false;
+    }
+  }
+
+  async function reloadOnline(why) {
+    try {
+      const fresh = await loadOnline(online.me, online.row?.id || param);
+      Object.assign(online, fresh);
+      applyOnline(state, online);
+      notice = why ? `${why} You’re seeing the latest now. If your last change is missing, make it again.` : '';
+      draw();
+    } catch (e) {
+      setSync(`Couldn’t refresh: ${e.message}`, true);
+    }
+  }
+
+  function setSync(text, bad = false) {
+    sync = text;
+    const el = host.querySelector('#geSync');
+    if (el) {
+      el.textContent = text;
+      el.classList.toggle('bad', bad);
+    }
+  }
+
+  // Pick up changes made elsewhere (the GM, or another device) when the page comes back into view.
+  async function checkForChanges() {
+    if (!host.isConnected) return stopWatching();
+    if (!online?.row || saving || document.hidden) return;
+    if (host.contains(document.activeElement) && document.activeElement.matches('input, textarea, select')) return;
+    try {
+      const r = await cloud.getCreature(online.row.id);
+      if (r && r.rev !== online.rev && !saving) await reloadOnline('');
+      else if (r && r.gm !== online.row.gm) await reloadOnline('');
+    } catch {
+      /* offline: try later */
+    }
+  }
+  const onVisible = () => !document.hidden && checkForChanges();
+  const poll = online ? setInterval(checkForChanges, 30000) : null;
+  if (online) document.addEventListener('visibilitychange', onVisible);
+  function stopWatching() {
+    clearInterval(poll);
+    clearInterval(linkPoll);
+    codePanel?.stop?.();
+    document.removeEventListener('visibilitychange', onVisible);
+  }
+
   const save = () => {
-    const { role, confirmAside, ...rest } = state;
-    writeStore(KEY, rest);
+    const { role, confirmAside, lock, ...rest } = state;
     writeStore(ROLE_KEY, role);
+    if (online) {
+      writeStore(`${KEY}-tab`, state.tab);
+      cloudSave();
+    } else writeStore(KEY, rest);
   };
 
+  async function showLinkCode() {
+    const box = host.querySelector('#geLinkBox');
+    try {
+      const c = await cloud.makeCode('gm', online.row.id);
+      const { showCode } = await import('../js/qr.js');
+      if (!document.querySelector('link[data-room-css$="account.css"]')) {
+        const l = document.createElement('link');
+        l.rel = 'stylesheet';
+        l.href = new URL('../css/account.css', import.meta.url).href;
+        l.dataset.roomCss = l.href;
+        document.head.appendChild(l);
+      }
+      codePanel?.stop?.();
+      const stop = await showCode(box, {
+        code: c.code,
+        url: cloud.linkUrl(c.code),
+        expiresAt: c.expires_at,
+        heading: `Link ${device.eggName(state.egg) || 'your creature'} to your GM`,
+        help: 'Your GM scans this with their phone camera, or types the code on their Account page. They’ll then be able to edit anything on this creature.',
+        onExpire: () => clearInterval(linkPoll),
+      });
+      codePanel = { stop };
+      clearInterval(linkPoll);
+      linkPoll = setInterval(async () => {
+        if (!host.isConnected) return stopWatching();
+        const r = await cloud.getCreature(online.row.id).catch(() => null);
+        if (r?.gm) {
+          clearInterval(linkPoll);
+          codePanel?.stop?.();
+          codePanel = null;
+          await reloadOnline('');
+          notice = `Linked to ${online.gmName}. Your GM can now edit this creature.`;
+          draw();
+        }
+      }, 4000);
+    } catch (e) {
+      box.innerHTML = `<p class="ge-warn" role="alert">${esc(e.message)}</p>`;
+    }
+  }
+
+  function roleBar() {
+    if (online?.lock === 'gm') {
+      return `<div class="ge-rolebar ge-linked"><span>${gmTag} You are the GM for ${esc(online.ownerName)}’s creature.</span> <a href="#/account" class="linkish">Your table</a></div>`;
+    }
+    if (online?.lock === 'player') {
+      return `<div class="ge-rolebar ge-linked"><span>Linked to your GM, <b>${esc(online.gmName)}</b>. Your GM makes the rules calls.</span></div>`;
+    }
+    return `<div class="ge-rolebar">
+        <span id="geRoleLbl">Viewing as</span>
+        <div class="ge-seg" role="group" aria-labelledby="geRoleLbl">
+          <button type="button" data-act="role" data-role="player" aria-pressed="${state.role === 'player'}">Player</button>
+          <button type="button" data-act="role" data-role="gm" aria-pressed="${state.role === 'gm'}">GM</button>
+        </div>
+      </div>
+      ${online?.row ? `<div class="ge-linkbar"><button type="button" class="btn ghost small" data-act="link-gm">Link to my GM</button><div id="geLinkBox"></div></div>` : ''}`;
+  }
+
+  function footNote() {
+    if (online) {
+      return `<p class="ge-local"><span id="geSync" aria-live="polite">${esc(sync)}</span> Syncs to your other devices.${online.archivedCount ? ` ${online.archivedCount} earlier egg${online.archivedCount > 1 ? 's' : ''} kept in your account.` : ''}</p>`;
+    }
+    const signIn = cloud.configured() ? ' <a href="#/account" class="linkish">Sign in</a> to save online and link your GM.' : ' Accounts and syncing come later.';
+    return `<p class="ge-local">Saved in this browser on this device only.${signIn}${state.role === 'gm' ? ' GM view on a shared device is a preview, not real security.' : ''}</p>`;
+  }
+
+  function topBanner() {
+    const parts = [];
+    if (notice) parts.push(`<p class="ge-banner" role="status">${esc(notice)}</p>`);
+    if (online && !online.lock && !param && device.shouldOffer()) {
+      parts.push(`<div class="ge-banner"><p>You have an egg or creature saved on this device from before you signed in.</p><a class="btn small" href="#/account">Move it to my account</a></div>`);
+    }
+    return parts.join('');
+  }
+
   function draw(focusSel) {
+    codePanel?.stop?.();
+    codePanel = null;
+    clearInterval(linkPoll);
     const scrollY = window.scrollY;
     const tab = state.tab;
     const body = { egg: eggTab, creature: creatureTab, training: trainingTab, secrets: secretsTab }[tab](state, ctx);
@@ -906,19 +1149,14 @@ export function render(host, { card, sample }) {
         <h1>Genesis Egg</h1>
         <p>${state.egg?.hatched ? `${esc(state.egg.creature.name)}, your ${esc(state.egg.creature.stage.toLowerCase())}.` : state.egg ? `Infusion ${Math.min(state.egg.infusions.length + 1, 4)} of 4.` : 'Raise an egg, hatch it, and watch it grow.'}</p>
       </header>
-      <div class="ge-rolebar">
-        <span id="geRoleLbl">Viewing as</span>
-        <div class="ge-seg" role="group" aria-labelledby="geRoleLbl">
-          <button type="button" data-act="role" data-role="player" aria-pressed="${state.role === 'player'}">Player</button>
-          <button type="button" data-act="role" data-role="gm" aria-pressed="${state.role === 'gm'}">GM</button>
-        </div>
-      </div>
+      ${roleBar()}
       <nav class="ge-tabs" role="tablist" aria-label="Genesis Egg pages">
         ${TABS.map(([id, label]) => `<button type="button" role="tab" id="geTab-${id}" aria-selected="${tab === id}" aria-controls="gePanel" data-act="tab" data-tab="${id}">${label}</button>`).join('')}
       </nav>
       <div class="room-body" id="gePanel" role="tabpanel" aria-labelledby="geTab-${tab}">
+        ${topBanner()}
         ${body}
-        <p class="ge-local">Saved in this browser on this device only. Accounts and syncing come later.${state.role === 'gm' ? ' GM view on a shared device is a preview, not real security.' : ''}</p>
+        ${footNote()}
       </div>`;
     card.wireReveals(host);
     window.scrollTo(0, scrollY);
@@ -951,7 +1189,12 @@ export function render(host, { card, sample }) {
     const c = egg?.creature;
     let focus = null;
     switch (act) {
+      case 'link-gm':
+        b.disabled = true;
+        showLinkCode().finally(() => (b.disabled = false));
+        return;
       case 'role':
+        if (online?.lock) return;
         state.role = b.dataset.role;
         focus = `[data-act="role"][data-role="${state.role}"]`;
         break;
@@ -982,9 +1225,25 @@ export function render(host, { card, sample }) {
         state.confirmAside = false;
         break;
       case 'aside-yes':
+        state.confirmAside = false;
+        if (online) {
+          if (online.lock) return;
+          const id = online.row.id;
+          cloud
+            .saveCreature(id, online.rev, { archived: true })
+            .then(() => {
+              online.row = null;
+              online.archivedCount += 1;
+              state.egg = null;
+              state.secrets = [];
+              notice = '';
+              draw();
+            })
+            .catch((e) => (e instanceof cloud.StaleError ? reloadOnline('This creature was just changed elsewhere.') : setSync(`Not saved: ${e.message}`, true)));
+          return;
+        }
         state.archive.push({ ...egg, setAside: new Date().toISOString() });
         state.egg = null;
-        state.confirmAside = false;
         break;
       case 'level-up':
         egg.level = clampLevel(egg.level + 1);
@@ -1031,6 +1290,7 @@ export function render(host, { card, sample }) {
         const x = state.secrets.find((y) => y.id === b.dataset.id);
         x.revealed = !x.revealed;
         if (!x.revealed) x.flipped = false;
+        if (online) cloud.setRevealed(x.id, x.revealed).catch((e) => setSync(`Not saved: ${e.message}`, true));
         break;
       }
       default:
@@ -1048,7 +1308,8 @@ export function render(host, { card, sample }) {
     const x = state.secrets.find((y) => y.id === id);
     if (x) {
       x.flipped = true;
-      save();
+      if (online) cloud.flipSecret(x.id).catch(() => {});
+      else save();
     }
   });
 
@@ -1107,7 +1368,7 @@ export function render(host, { card, sample }) {
     if (e.target.id === 'geTrProf') host.querySelector('#geTrRoll')?.dispatchEvent(new Event('input', { bubbles: true }));
   });
 
-  host.addEventListener('submit', (e) => {
+  host.addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = e.target;
     const egg = state.egg;
@@ -1119,6 +1380,20 @@ export function render(host, { card, sample }) {
         level: f.querySelector('#geStLevel').value,
         campaign: f.querySelector('#geStCamp').value.trim(),
       });
+      if (online) {
+        try {
+          online.row = await cloud.createCreature({ name: device.eggName(state.egg), data: device.withoutHidden(state.egg) });
+          online.rev = online.row.rev;
+          online.lock = null;
+          online.lastData = JSON.stringify(online.row.data);
+          state.secrets = [];
+          notice = '';
+        } catch (err) {
+          state.egg = null;
+          notice = `Couldn’t start the egg: ${err.message}`;
+          return draw();
+        }
+      }
       focus = '#geInfForm h3';
     } else if (f.id === 'geInfForm') {
       const n = egg.infusions.length + 1;
@@ -1164,7 +1439,16 @@ export function render(host, { card, sample }) {
       const title = f.querySelector('#geSecTitle').value.trim();
       const text = f.querySelector('#geSecText').value.trim();
       if (!title) return f.querySelector('#geSecTitle').focus();
-      state.secrets.push({ id: uid(), title, text, revealed: false, flipped: false });
+      let id = uid();
+      if (online) {
+        try {
+          id = await cloud.addSecret(online.row.id, { title, text });
+        } catch (err) {
+          notice = `Secret not saved: ${err.message}`;
+          return draw();
+        }
+      }
+      state.secrets.push({ id, title, text, revealed: false, flipped: false });
     } else return;
     save();
     draw(focus);

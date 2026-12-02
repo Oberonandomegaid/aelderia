@@ -20,7 +20,13 @@ Every book still works without the app.
   - Secrets: the GM writes secrets and reveals them; the player taps a sealed card to turn it over.
   - Player / GM switch. The GM can edit anything and has a hidden notes box. The player sees results but not the hidden notes.
   - Signed out: saved in the browser on that device. Signed in: saved to the account and synced.
-- The other three rooms are still placeholders.
+- **Annals of History is the second real room** (needs accounts; signed out it shows a marked sample card):
+  - GM: write entries (Discovery or Historical reveal, title, an optional "when in the world" line in the GM's own words, and the text). Every entry is saved **sealed**.
+  - GM: show a **table code** (QR, 24 hours) so players join the table. Players whose creature the GM has linked are already at the table.
+  - GM: reveal each entry to chosen players, or everyone at the table, and hide it again. See who has turned it over, and preview the card players get. "Put away" hides an entry from the GM's list without deleting it.
+  - Player: revealed entries arrive face down under **New from your GM**; tap to turn over. Turned-over entries build a timeline, newest first, filtered by Discoveries or History.
+  - No lore is built in. Everything comes from the GM.
+- Arcane Forge and Apothecaria are still placeholders.
 - All data is sample data (`js/mock-data.js`) and shows a red **Sample** badge. The Genesis Egg sample is Bramblegut, taken from the book.
 - No artwork yet. Dashed boxes marked **ART PLACEHOLDER** show where art goes.
 - No gold, prices or currency, by design.
@@ -42,6 +48,7 @@ What the database enforces (`supabase/schema.sql`, row-level security), whatever
 - Unrevealed secrets are invisible to the player. The player can only turn over a revealed card.
 - Friends can read creatures but not change them, and never see notes or secrets. Strangers see nothing.
 - Only a code can link a GM. Nobody can change a creature's owner. Creatures can't be deleted from the app.
+- Annals lore: only GM-role accounts write it. A player can read an entry only after its GM has revealed it to them, and only players at that GM's table (joined by code, or with a linked creature) can be chosen. Only the player can turn their card over. Hiding an entry again takes it away from the player.
 
 Not enforced by the database yet: once a GM is linked, the app stops the player from making GM edits, but a determined player could still change their own creature's numbers outside the app. Locking individual fields can come later if needed.
 
@@ -75,6 +82,8 @@ Two extra test files check accounts against a real **test** Supabase project and
 ```
 YS_TEST_SUPABASE_URL=... YS_TEST_SUPABASE_KEY=... npm test
 ```
+
+`annals-rules.test.mjs` checks the Annals database rules on a throwaway local Postgres (skipped unless `YS_TEST_PG` is set). `annals-room.test.mjs` runs a GM and two players through the room on a phone, using a test stand-in for the account service (`tests/fake-cloud.js`).
 
 `cloud-rules.test.mjs` proves the database rules (players never get GM notes or unrevealed secrets, friends read only, strangers nothing, codes single use). `cloud-app.test.mjs` runs a player, a GM and a friend in three phone browsers from sign-up to a turned-over secret.
 

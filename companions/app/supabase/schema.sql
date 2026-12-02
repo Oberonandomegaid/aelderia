@@ -6,6 +6,7 @@
 --   * GM hidden notes: only the person who wrote them. Never players or friends.
 --   * Secrets: the GM who wrote them; the creature's owner only once revealed.
 --   * Link codes: never readable; used only through the two functions below.
+--   * Annals lore: the GM who wrote it; a player only once that GM has revealed it to them.
 
 -- ---------- Tables ----------
 create table if not exists public.profiles (
@@ -61,13 +62,52 @@ create index if not exists friendships_b_idx on public.friendships (user_b);
 
 create table if not exists public.link_codes (
   code text primary key,
-  kind text not null check (kind in ('gm', 'friend')),
+  kind text not null check (kind in ('gm', 'friend', 'table')),
   owner uuid not null references public.profiles (id) on delete cascade,
   creature_id uuid references public.creatures (id) on delete cascade,
   expires_at timestamptz not null,
   used_by uuid references public.profiles (id) on delete set null,
   used_at timestamptz
 );
+
+-- Annals of History: players who joined a GM's table with a table code.
+create table if not exists public.table_members (
+  gm uuid not null references public.profiles (id) on delete cascade,
+  player uuid not null references public.profiles (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (gm, player),
+  check (gm <> player)
+);
+create index if not exists table_members_player_idx on public.table_members (player);
+
+-- A piece of lore the GM writes. Players can read it only once revealed to them (lore_reveals).
+create table if not exists public.lore_entries (
+  id uuid primary key default gen_random_uuid(),
+  author uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+  kind text not null default 'discovery' check (kind in ('discovery', 'history')),
+  title text not null check (char_length(title) between 1 and 120),
+  era text not null default '' check (char_length(era) <= 80),
+  body text not null default '' check (char_length(body) <= 4000),
+  archived boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists lore_entries_author_idx on public.lore_entries (author);
+
+-- Which player can read which entry. revealed = the GM has shown it; flipped = the player turned the card over.
+create table if not exists public.lore_reveals (
+  entry_id uuid not null references public.lore_entries (id) on delete cascade,
+  player uuid not null references public.profiles (id) on delete cascade,
+  revealed boolean not null default true,
+  flipped boolean not null default false,
+  revealed_at timestamptz not null default now(),
+  primary key (entry_id, player)
+);
+create index if not exists lore_reveals_player_idx on public.lore_reveals (player);
+
+-- Older copies of this file only allowed 'gm' and 'friend' codes.
+alter table public.link_codes drop constraint if exists link_codes_kind_check;
+alter table public.link_codes add constraint link_codes_kind_check check (kind in ('gm', 'friend', 'table'));
 
 -- ---------- Helpers (run with owner rights, read only) ----------
 create or replace function public.is_friend(a uuid, b uuid) returns boolean
@@ -91,7 +131,27 @@ $$;
 
 create or replace function public.shares_table(a uuid, b uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select exists (select 1 from public.creatures c where (c.owner = a and c.gm = b) or (c.owner = b and c.gm = a));
+  select exists (select 1 from public.creatures c where (c.owner = a and c.gm = b) or (c.owner = b and c.gm = a))
+      or exists (select 1 from public.table_members t where (t.gm = a and t.player = b) or (t.gm = b and t.player = a));
+$$;
+
+-- Player p sits at GM g's table: joined with a table code, or has a creature linked to g.
+create or replace function public.at_table(g uuid, p uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select g <> p and (
+    exists (select 1 from public.table_members t where t.gm = g and t.player = p)
+    or exists (select 1 from public.creatures c where c.gm = g and c.owner = p)
+  );
+$$;
+
+create or replace function public.wrote_lore(eid uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.lore_entries e where e.id = eid and e.author = auth.uid());
+$$;
+
+create or replace function public.lore_revealed_to_me(eid uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.lore_reveals r where r.entry_id = eid and r.player = auth.uid() and r.revealed);
 $$;
 
 -- ---------- Triggers ----------
@@ -150,6 +210,47 @@ drop trigger if exists secret_guard on public.secrets;
 create trigger secret_guard before update on public.secrets
   for each row execute function public.secret_guard();
 
+-- Lore guard: an entry keeps its author; edits stamp the time.
+create or replace function public.lore_guard() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if new.author is distinct from old.author or new.id is distinct from old.id then
+    raise exception 'Lore can''t change hands.';
+  end if;
+  new.created_at := old.created_at;
+  new.updated_at := now();
+  return new;
+end;
+$$;
+drop trigger if exists lore_guard on public.lore_entries;
+create trigger lore_guard before update on public.lore_entries
+  for each row execute function public.lore_guard();
+
+-- Reveal guard: a reveal can't be moved to another entry or player. Only the player turns the
+-- card over (through flip_lore); hiding it again turns it back face down.
+create or replace function public.lore_reveal_guard() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if tg_op = 'INSERT' then
+    new.flipped := false;
+    new.revealed_at := now();
+    return new;
+  end if;
+  if new.entry_id is distinct from old.entry_id or new.player is distinct from old.player then
+    raise exception 'A reveal can''t be moved.';
+  end if;
+  if coalesce(current_setting('ys.flipping', true), '') <> 'on' then
+    new.flipped := old.flipped;
+  end if;
+  if new.revealed and not old.revealed then new.revealed_at := now(); end if;
+  if not new.revealed then new.flipped := false; end if;
+  return new;
+end;
+$$;
+drop trigger if exists lore_reveal_guard on public.lore_reveals;
+create trigger lore_reveal_guard before insert or update on public.lore_reveals
+  for each row execute function public.lore_reveal_guard();
+
 -- ---------- Row-level security ----------
 alter table public.profiles enable row level security;
 alter table public.creatures enable row level security;
@@ -157,6 +258,9 @@ alter table public.creature_notes enable row level security;
 alter table public.secrets enable row level security;
 alter table public.friendships enable row level security;
 alter table public.link_codes enable row level security;
+alter table public.table_members enable row level security;
+alter table public.lore_entries enable row level security;
+alter table public.lore_reveals enable row level security;
 
 drop policy if exists "profiles: see self, friends and table" on public.profiles;
 create policy "profiles: see self, friends and table" on public.profiles for select to authenticated
@@ -206,11 +310,45 @@ create policy "friendships: leave" on public.friendships for delete to authentic
   using (auth.uid() in (user_a, user_b));
 -- link_codes: no policies on purpose. Only the functions below touch it.
 
+-- Table members: the GM and the player see the seat; either can end it. Joining only by code.
+drop policy if exists "table: GM and player see" on public.table_members;
+create policy "table: GM and player see" on public.table_members for select to authenticated
+  using (auth.uid() in (gm, player));
+drop policy if exists "table: GM or player leaves" on public.table_members;
+create policy "table: GM or player leaves" on public.table_members for delete to authenticated
+  using (auth.uid() in (gm, player));
+
+-- Lore: the author always; a player only once it has been revealed to them.
+drop policy if exists "lore: author, or revealed to me" on public.lore_entries;
+create policy "lore: author, or revealed to me" on public.lore_entries for select to authenticated
+  using (author = auth.uid() or public.lore_revealed_to_me(id));
+drop policy if exists "lore: GMs write" on public.lore_entries;
+create policy "lore: GMs write" on public.lore_entries for insert to authenticated
+  with check (author = auth.uid() and exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'gm'));
+drop policy if exists "lore: author edits" on public.lore_entries;
+create policy "lore: author edits" on public.lore_entries for update to authenticated
+  using (author = auth.uid()) with check (author = auth.uid());
+
+-- Reveals: the author sees and sets them, only for players at their table. The player sees their own revealed ones.
+drop policy if exists "reveals: author, or my revealed" on public.lore_reveals;
+create policy "reveals: author, or my revealed" on public.lore_reveals for select to authenticated
+  using (public.wrote_lore(entry_id) or (player = auth.uid() and revealed));
+drop policy if exists "reveals: author reveals to table" on public.lore_reveals;
+create policy "reveals: author reveals to table" on public.lore_reveals for insert to authenticated
+  with check (public.wrote_lore(entry_id) and public.at_table(auth.uid(), player));
+drop policy if exists "reveals: author shows or hides" on public.lore_reveals;
+create policy "reveals: author shows or hides" on public.lore_reveals for update to authenticated
+  using (public.wrote_lore(entry_id))
+  with check (public.wrote_lore(entry_id) and (not revealed or public.at_table(auth.uid(), player)));
+
 revoke all on public.profiles, public.creatures, public.creature_notes, public.secrets, public.friendships, public.link_codes from anon;
+revoke all on public.table_members, public.lore_entries, public.lore_reveals from anon;
 revoke all on public.link_codes from authenticated;
 grant select, update on public.profiles to authenticated;
 grant select, insert, update on public.creatures, public.creature_notes, public.secrets to authenticated;
 grant select, delete on public.friendships to authenticated;
+grant select, delete on public.table_members to authenticated;
+grant select, insert, update on public.lore_entries, public.lore_reveals to authenticated;
 
 -- ---------- Functions the app calls ----------
 -- Make a short code (shown as a QR) to link a creature to a GM (10 minutes) or to add a friend (24 hours).
@@ -230,6 +368,12 @@ begin
     end if;
     ttl := interval '10 minutes';
   elsif p_kind = 'friend' then
+    p_creature := null;
+    ttl := interval '24 hours';
+  elsif p_kind = 'table' then
+    if (select role from public.profiles where id = auth.uid()) <> 'gm' then
+      raise exception 'Set your role to GM in Account first.';
+    end if;
     p_creature := null;
     ttl := interval '24 hours';
   else
@@ -274,6 +418,8 @@ begin
     perform set_config('ys.linking', 'on', true);
     update public.creatures set gm = me where id = l.creature_id returning name into cname;
     perform set_config('ys.linking', 'off', true);
+  elsif l.kind = 'table' then
+    insert into public.table_members (gm, player) values (l.owner, me) on conflict do nothing;
   else
     insert into public.friendships (user_a, user_b) values (least(me, l.owner), greatest(me, l.owner))
       on conflict do nothing;
@@ -306,6 +452,19 @@ begin
 end;
 $$;
 
+-- The player turns over a lore card revealed to them.
+create or replace function public.flip_lore(p_entry uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform set_config('ys.flipping', 'on', true);
+  update public.lore_reveals r set flipped = true
+    where r.entry_id = p_entry and r.player = auth.uid() and r.revealed;
+  perform set_config('ys.flipping', 'off', true);
+end;
+$$;
+
+revoke all on function public.flip_lore(uuid), public.at_table(uuid, uuid), public.wrote_lore(uuid), public.lore_revealed_to_me(uuid) from public, anon;
+grant execute on function public.flip_lore(uuid), public.at_table(uuid, uuid), public.wrote_lore(uuid), public.lore_revealed_to_me(uuid) to authenticated;
 revoke all on function public.create_link_code(text, uuid), public.redeem_link_code(text), public.unlink_gm(uuid), public.flip_secret(uuid) from public, anon;
 grant execute on function public.create_link_code(text, uuid), public.redeem_link_code(text), public.unlink_gm(uuid), public.flip_secret(uuid) to authenticated;
 revoke all on function public.is_friend(uuid, uuid), public.controls_creature(uuid), public.owns_creature(uuid), public.shares_table(uuid, uuid) from public, anon;

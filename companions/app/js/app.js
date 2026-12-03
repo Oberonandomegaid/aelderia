@@ -2,6 +2,7 @@ import { ROOMS, parseRoute, roomHref, loadRoom, findRoom } from './router.js';
 import * as card from './card.js';
 import * as sample from './mock-data.js';
 import * as cloud from './cloud.js';
+import { mountInstall } from './install.js';
 
 const view = document.getElementById('view');
 const homeBar = document.getElementById('homeBar');
@@ -86,8 +87,10 @@ function renderJournal() {
           </li>`
         ).join('')}
       </ol>
+      <div id="installSlot"></div>
       <p class="books-first">Optional companion. Every book works without it.</p>
     </section>`;
+  mountInstall(document.getElementById('installSlot'));
   focusHeading();
 }
 

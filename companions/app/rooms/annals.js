@@ -60,10 +60,12 @@ const SECTION = 'ys-library-section';
 
 export async function render(host, ctx) {
   const scanCode = typeof ctx.param === 'string' && ctx.param.startsWith('scan:') ? ctx.param.slice(5) : null;
+  let bookCode = typeof ctx.param === 'string' && ctx.param.startsWith('book:') ? ctx.param.slice(5) : null;
   let section = 'annals';
   try {
     if (!scanCode) section = sessionStorage.getItem(SECTION) || 'annals';
   } catch {}
+  if (bookCode) section = 'pubs';
   if (!SECTIONS.some(([id]) => id === section)) section = 'annals';
   host.innerHTML = `
     <header class="room-hero">
@@ -88,8 +90,13 @@ export async function render(host, ctx) {
     if (id === 'annals') await renderAnnals(part, ctx, scanCode);
     else {
       const lib = await import('./library.js');
-      if (id === 'diary') lib.renderDiary(part);
-      else await lib.renderPublications(part, { cloud });
+      if (id === 'diary') await lib.renderDiary(part, { cloud });
+      else {
+        const code = bookCode;
+        bookCode = null;
+        if (code) history.replaceState(null, '', '#/room/annals');
+        await lib.renderPublications(part, { cloud, code });
+      }
     }
     if (focus) host.querySelector(`[data-section="${id}"]`)?.focus();
   };

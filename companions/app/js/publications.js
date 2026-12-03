@@ -1,7 +1,8 @@
 // One list of Oberon & Omega publications, shared by the Library (Publications) and Your Adventures,
 // so a book or adventure is one record wherever it shows. A one-shot's id matches its History of Aelderia page,
 // so the Annals can tell Your Adventures when its page has been filled in.
-// The player's own marks (in my library, progress, notes) and their Personal Diary are kept on this device for now.
+// A publication is added to someone's library by its code (like the Annals codes). Their diary and adventure
+// progress are saved to their account when signed in.
 
 export const KINDS = {
   campaign: { label: 'Campaign', plural: 'Campaigns', adventure: true },
@@ -61,15 +62,61 @@ export function writeLibrary(lib) {
   }
 }
 
-// A mark: { mine: true, status: '' | 'playing' | 'completed', note: '' }.
-export const markOf = (lib, id) => ({ mine: false, status: '', note: '', ...(lib.marks[id] || {}) });
+// A mark: { status: '' | 'playing' | 'completed', note: '' }. Owning a publication is not a mark: it comes from its code.
+export const markOf = (lib, id) => ({ status: '', note: '', ...(lib.marks[id] || {}) });
 export function setMark(lib, id, change) {
   lib.marks[id] = { ...markOf(lib, id), ...change };
   return lib.marks[id];
 }
-export const myPublications = (lib) => PUBLICATIONS.filter((p) => markOf(lib, p.id).mine);
-export const myAdventures = (lib) => myPublications(lib).filter(isAdventure);
+export const myPublications = (owned) => PUBLICATIONS.filter((p) => owned.has(p.id));
+export const myAdventures = (owned) => myPublications(owned).filter(isAdventure);
+export const cleanCode = (code) => String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
+// Opens the player's library. Signed in: the diary and progress live in the account and follow them to any
+// device, and publications they've unlocked with a code are theirs. Signed out: diary and progress stay on this
+// device and nothing can be unlocked. The first time someone signs in, anything already on this device moves up.
+export async function openLibrary(cloud) {
+  let user = null;
+  try {
+    if (cloud?.configured?.() && typeof cloud.loadLibrary === 'function') user = await cloud.currentUser();
+  } catch {
+    user = null;
+  }
+  const L = { user, online: Boolean(user), lib: readLibrary(), owned: new Set(), filled: new Set(), error: '' };
+  if (L.online) {
+    try {
+      const [saved, owned] = await Promise.all([cloud.loadLibrary(), cloud.myPublications()]);
+      L.owned = new Set(owned);
+      const here = readLibrary();
+      if (saved) L.lib = { ...blank(), ...saved };
+      else {
+        // Nothing in the account yet: bring up what this device holds (if it isn't someone else's already).
+        L.lib = here.movedTo && here.movedTo !== user.id ? blank() : { ...here, movedTo: undefined };
+        await cloud.saveLibrary(L.lib);
+        if (!here.movedTo) writeLibrary({ ...here, movedTo: user.id });
+      }
+    } catch (e) {
+      L.error = `Couldn’t reach your account (${e.message}).`;
+      L.online = false;
+      L.lib = readLibrary();
+    }
+    L.filled = await filledHistoryPages(cloud);
+  }
+  L.save = async () => {
+    if (!L.online) {
+      if (!writeLibrary(L.lib)) throw new Error('This browser wouldn’t save. Private browsing can stop saving.');
+      return;
+    }
+    await cloud.saveLibrary(L.lib);
+  };
+  L.unlock = async (code) => {
+    if (!L.online) throw new Error('Sign in first, then type the code.');
+    const id = await cloud.unlockPublication(cleanCode(code));
+    L.owned.add(id);
+    return id;
+  };
+  return L;
+}
 // History of Aelderia pages already filled in (signed in only). Returns a Set of one-shot ids; empty if unavailable.
 export async function filledHistoryPages(cloud) {
   try {

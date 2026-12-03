@@ -21,3 +21,8 @@ body[data-scene~="adventures"]{background:#1d2a22}
 .adv-field label{font-weight:700;color:#3c2a16}
 .adv-field select,.adv-field input{font:inherit;min-height:44px;padding:8px 10px;border-radius:8px;border:1px solid #b8945a;background:#fffaf0;color:#2a2116;width:100%;box-sizing:border-box}
 .adv-end{align-content:end}
+.adv-msg.error{background:#a33a2a1a;border-color:#a33a2a88;color:#8a2a1c}
+.room-adventures .lib-code input{font:700 18px var(--sans);letter-spacing:.12em;text-transform:uppercase;min-height:44px;padding:8px 10px;border-radius:8px;border:1px solid #b8945a;background:#fffaf0;color:#2a2116;flex:1 1 10rem;min-width:0}
+.room-adventures .lib-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px}
+.room-adventures .lib-code label{font-weight:700}
+.room-adventures .an-soft{color:#5f5140;font-size:15px}

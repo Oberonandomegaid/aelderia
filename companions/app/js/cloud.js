@@ -346,3 +346,28 @@ export function _reset() {
   clientP = null;
   userCache = undefined;
 }
+
+// ---------- Library: publication codes, diary and adventure progress (3 Dec 2026) ----------
+export async function unlockPublication(code) {
+  const sb = await client();
+  return run(sb.rpc('unlock_publication', { p_code: String(code) }));
+}
+
+export async function myPublications() {
+  const sb = await client();
+  const rows = await run(sb.from('publication_unlocks').select('pub_id, unlocked_at'));
+  return rows.map((r) => r.pub_id);
+}
+
+export async function loadLibrary() {
+  const sb = await client();
+  const me = await currentUser();
+  const rows = await run(sb.from('library_saves').select('data, updated_at').eq('player', me.id));
+  return rows[0]?.data || null;
+}
+
+export async function saveLibrary(data) {
+  const sb = await client();
+  const me = await currentUser();
+  await run(sb.from('library_saves').upsert({ player: me.id, data, updated_at: new Date().toISOString() }));
+}

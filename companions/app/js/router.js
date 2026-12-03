@@ -60,6 +60,9 @@ export function parseRoute(hash) {
   // A history page code from the end of an adventure book: opens the Annals and fills in that page.
   m = path.match(/^\/scan\/([A-Za-z0-9-]{6,14})$/);
   if (m) return { view: 'room', roomId: 'annals', param: `scan:${m[1].toUpperCase()}` };
+  // A book's code (printed as a QR with each publication): opens the Library's Publications and unlocks it.
+  m = path.match(/^\/book\/([A-Za-z0-9-]{6,14})$/);
+  if (m) return { view: 'room', roomId: 'annals', param: `book:${m[1].toUpperCase().replace(/-/g, '')}` };
   // A code shown as a QR: links a creature to a GM, or adds a friend.
   m = path.match(/^\/link\/([A-Za-z0-9]{4,12})$/);
   if (m) return { view: 'link', code: m[1].toUpperCase() };

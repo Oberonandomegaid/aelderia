@@ -119,3 +119,6 @@ body[data-scene~="annals"]{background:#2a2116}
 .lib-badge.soft{background:#e8d6ad;color:#4a2c18}
 .lib-mine{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-weight:700;color:#4a2c18}
 .lib-mine input{width:22px;height:22px}
+.lib-badge.locked{background:#d9c79f;color:#5f5140}
+.lib-code input{font:700 18px var(--sans);letter-spacing:.12em;text-transform:uppercase;min-height:44px;padding:8px 10px;border-radius:8px;border:1px solid #b8945a;background:#fffaf0;color:#2a2116;flex:1 1 10rem;min-width:0}
+.lib-code label{font-weight:700;color:#4a2c18}

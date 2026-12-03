@@ -73,7 +73,8 @@ test('every room opens straight from a link, fits a phone, and shows a way home'
     await page.goto(`${base}#/room/${id}`);
     await page.locator(`.room-${id} .room-hero h1`).waitFor();
     await page.waitForLoadState('networkidle');
-    assert.ok(roomFiles(requested).every((p) => p.includes(`/rooms/${id}.`) || p.includes(`/rooms/${id}-`)), `${id} loaded only itself: ${roomFiles(requested)}`);
+    // Your Adventures shares the Library's code form.
+    assert.ok(roomFiles(requested).every((p) => p.includes(`/rooms/${id}.`) || p.includes(`/rooms/${id}-`) || (id === 'adventures' && p.includes('/rooms/library.'))), `${id} loaded only itself: ${roomFiles(requested)}`);
     assert.ok(await page.locator('#homeBar').isVisible(), `${id} home link visible`);
     assert.ok(await noSideScroll(page), `${id} no sideways scroll`);
     if (id !== 'adventures') assert.ok(await page.locator('.badge', { hasText: 'Sample' }).count() >= 1, `${id} sample badge shown`);

@@ -52,7 +52,16 @@ test('signed out: every page is blurred, nothing readable, and scanning asks you
   const { ctx, page, errors } = await phone();
   await page.goto(`${base}#/room/annals`);
   await page.getByRole('heading', { name: 'The History of Aelderia' }).waitFor();
-  await page.getByText(`0 of ${count} pages filled in.`).waitFor();
+  // The timeline comes first: general history readable by everyone, the adventure pages blurred between.
+  await page.getByText(`0 of ${count} pages filled in.`, { exact: false }).waitFor();
+  await page.getByRole('heading', { name: 'The regions are united' }).waitFor();
+  await page.getByRole('heading', { name: 'Silverwood is founded' }).waitFor();
+  assert.equal(await page.locator('.tl-smudge').count(), count);
+  assert.equal(await page.getByText('Magister Othrelis Var').count(), 0, 'the Genesis Eggs journals stay blank without the book');
+  assert.equal(await page.getByText(titleOf(0)).count(), 0);
+  await shot(page, '15-timeline-signed-out', { fullPage: true });
+  assert.ok(await noSideScroll(page));
+  await page.locator('.tl-smudge').first().click();
   assert.equal(await page.locator('.hp-contents button').count(), count);
   assert.equal(await page.getByText(titleOf(0)).count(), 0);
   await page.getByText('This page is still unwritten').first().waitFor();
@@ -75,7 +84,8 @@ test('scanning fills in the right page, and only that page; a wrong code is refu
   const { ctx, page, errors } = await phone();
   await signIn(page);
   await page.goto(`${base}#/room/annals`);
-  await page.getByText(`0 of ${count} pages filled in.`).waitFor();
+  await page.getByText(`0 of ${count} pages filled in.`, { exact: false }).waitFor();
+  await page.locator('.tl-smudge').first().click();
   await page.getByLabel('Page code').fill('NOTACODE');
   await page.getByRole('button', { name: 'Fill in' }).click();
   await page.getByText('That code doesn’t match a page in the Annals.').waitFor();
@@ -129,6 +139,30 @@ test('with motion on, the old ink scratches away under a finger, or with one but
   await page.goto(`${base}#/room/annals`);
   await page.getByRole('heading', { name: titleOf(target) }).waitFor();
   assert.equal(await page.locator('.hp-scratch').count(), 0);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('the timeline: a filled-in page shows its title and opens; the Genesis Eggs journals fill in with the book', { skip }, async () => {
+  const { ctx, page, errors } = await phone();
+  await signIn(page);
+  await page.goto(`${base}#/scan/${codeOf(0)}`);
+  await page.getByRole('heading', { name: titleOf(0) }).waitFor();
+  await page.getByRole('button', { name: '‹ The timeline' }).click();
+  await page.getByRole('heading', { name: 'The Fallen Sky' }).waitFor();
+  await page.getByRole('button', { name: new RegExp(titleOf(0)) }).waitFor();
+  assert.equal(await page.locator('.tl-smudge').count(), count - 1);
+  assert.equal(await page.getByText('Magister Othrelis Var').count(), 0);
+  // Add the Genesis Eggs book: the blank journal fills in.
+  await page.evaluate(async () => { const c = await import('./js/cloud.js'); const codes = globalThis.YS_FAKE_PUB_CODES || {}; const code = Object.keys(codes).find((k) => codes[k] === 'genesis-eggs'); if (code) await c.unlockPublication(code); else { const db = JSON.parse(localStorage.getItem('ys-fake-cloud')); db.pubs = [...(db.pubs || []), { pub_id: 'genesis-eggs', player: db.me }]; localStorage.setItem('ys-fake-cloud', JSON.stringify(db)); } });
+  await page.goto(`${base}#/journal`);
+  await page.goto(`${base}#/room/annals`);
+  await page.getByRole('heading', { name: 'The private journals of Magister Othrelis Var' }).waitFor();
+  await shot(page, '16-timeline-signed-in', { fullPage: true });
+  // Tapping a filled-in page opens it.
+  await page.getByRole('button', { name: new RegExp(titleOf(0)) }).click();
+  await page.getByRole('heading', { name: titleOf(0), level: 3 }).waitFor();
+  assert.ok(await noSideScroll(page));
   assert.deepEqual(errors, []);
   await ctx.close();
 });

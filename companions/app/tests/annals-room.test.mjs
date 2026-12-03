@@ -178,3 +178,40 @@ test('a phone still holding older accounts code is asked to reload, not shown an
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('the GM’s page notices a player joining, and the player’s page notices new lore, without reopening', { skip }, async () => {
+  const { ctx, page, errors } = await phone();
+  await page.goto(`${base}#/journal`);
+  const ids = await page.evaluate(async () => {
+    await import('./js/cloud.js');
+    return { gm: YSFake.addUser('Test GM', 'gm'), p1: YSFake.addUser('Tester Two', 'player') };
+  });
+  // GM has the Annals open, showing the table code. Nobody yet.
+  await page.evaluate((i) => YSFake.signInAs(i), ids.gm);
+  await openAnnals(page, 'Your entries');
+  await page.getByText('Nobody yet.').waitFor();
+  await page.getByRole('button', { name: 'Show my table code' }).click();
+  // The player joins from their own phone (here: written straight into the test database).
+  await page.evaluate(([gm, p]) => YSFake.seat(gm, p), [ids.gm, ids.p1]);
+  await page.getByText('Tester Two joined your table.').waitFor({ timeout: 9000 });
+  await page.locator('.an-people', { hasText: 'Tester Two' }).waitFor();
+  // GM writes and reveals an entry; the player's open page picks it up.
+  await page.getByRole('button', { name: 'Write a new entry' }).click();
+  await page.getByLabel('Title').fill('Test entry (placeholder)');
+  await page.getByRole('button', { name: 'Save sealed entry' }).click();
+  await page.getByText('Saved sealed.').waitFor();
+  await page.evaluate((i) => YSFake.signInAs(i), ids.p1);
+  await openAnnals(page, 'Your Annals');
+  await page.getByText('Nothing here yet.').waitFor();
+  await page.evaluate(async ([gm, p]) => {
+    const c = await import('./js/cloud.js');
+    YSFake.signInAs(gm);
+    const [e] = await c.myLore();
+    await c.setLoreRevealed(e.id, p, true);
+    YSFake.signInAs(p);
+  }, [ids.gm, ids.p1]);
+  await page.getByText('Your GM has revealed something new.').waitFor({ timeout: 9000 });
+  await page.getByRole('button', { name: 'Turn over the sealed card' }).waitFor();
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

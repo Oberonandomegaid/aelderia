@@ -1177,3 +1177,115 @@ revoke all on function public.trade_start(uuid), public.trade_code(uuid), public
   public.trade_agree(uuid, integer), public.trade_cancel(uuid) from public, anon;
 grant execute on function public.trade_start(uuid), public.trade_code(uuid), public.trade_join(text), public.trade_set(uuid, jsonb),
   public.trade_agree(uuid, integer), public.trade_cancel(uuid) to authenticated;
+
+-- ---------- Find me: linked people, "here now", and handing things to your GM (3 Dec 2026) ----------
+-- Once two people are linked (friends, a player at a GM's table, or two players at the same GM's table)
+-- they appear in each other's list. No code is needed again to trade or to hand something to your GM.
+-- "Here now" = that person had the app open in the last 5 minutes. Only linked people ever see it.
+create table if not exists public.presence (
+  id uuid primary key references public.profiles (id) on delete cascade,
+  seen_at timestamptz not null default now()
+);
+alter table public.presence enable row level security;
+-- presence: no policies on purpose. Only i_am_here() writes it and my_people() reads it.
+
+-- The app calls this about once a minute while it is open and you are signed in.
+create or replace function public.i_am_here() returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null then return; end if;
+  insert into public.presence (id, seen_at) values (auth.uid(), now())
+    on conflict (id) do update set seen_at = now();
+end;
+$$;
+
+-- Everyone you are linked to, how, and whether they are here now.
+--   friend: you added each other.   my_gm: you joined their table.   my_player: they joined your table
+--   (or have something handed to you).   tablemate: you both sit at the same GM's table.
+create or replace function public.my_people()
+returns table (id uuid, display_name text, role text, friend boolean, my_gm boolean, my_player boolean, tablemate boolean, here boolean)
+language sql stable security definer set search_path = '' as $$
+  with me as (select auth.uid() as id),
+  links as (
+    select case when f.user_a = me.id then f.user_b else f.user_a end as pid, 'friend' as how
+      from public.friendships f, me where me.id in (f.user_a, f.user_b)
+    union all select t.gm, 'my_gm' from public.table_members t, me where t.player = me.id
+    union all select c.gm, 'my_gm' from public.creatures c, me where c.owner = me.id and c.gm is not null and not c.archived
+    union all select t.player, 'my_player' from public.table_members t, me where t.gm = me.id
+    union all select c.owner, 'my_player' from public.creatures c, me where c.gm = me.id and not c.archived
+    union all select m2.player, 'tablemate' from public.table_members m1 join public.table_members m2 on m1.gm = m2.gm, me
+      where m1.player = me.id
+  )
+  select p.id, p.display_name, p.role,
+         bool_or(l.how = 'friend'), bool_or(l.how = 'my_gm'), bool_or(l.how = 'my_player'), bool_or(l.how = 'tablemate'),
+         coalesce(max(pr.seen_at) > now() - interval '5 minutes', false)
+  from links l
+  join public.profiles p on p.id = l.pid
+  left join public.presence pr on pr.id = p.id
+  where l.pid is not null and l.pid <> (select id from me)
+  group by p.id, p.display_name, p.role
+  order by 8 desc, 2;
+$$;
+
+-- A player hands one of their creatures, forgers or apothecaries to a GM whose table they joined. One tap, no code.
+create or replace function public.hand_to_gm(p_creature uuid, p_gm uuid) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  me uuid := auth.uid();
+  cname text;
+begin
+  if me is null then raise exception 'Sign in first.'; end if;
+  if not exists (select 1 from public.creatures c where c.id = p_creature and c.owner = me and not c.archived) then
+    raise exception 'Only the owner can hand this to a GM.';
+  end if;
+  if not exists (select 1 from public.table_members t where t.gm = p_gm and t.player = me) then
+    raise exception 'Join that GM''s table first (once): ask them for their table code.';
+  end if;
+  if (select role from public.profiles where id = p_gm) <> 'gm' then
+    raise exception 'That person isn''t playing as a GM.';
+  end if;
+  perform set_config('ys.linking', 'on', true);
+  update public.creatures set gm = p_gm where id = p_creature returning name into cname;
+  perform set_config('ys.linking', 'off', true);
+  return jsonb_build_object('creature_id', p_creature, 'creature_name', cname,
+    'gm_name', (select display_name from public.profiles where id = p_gm));
+end;
+$$;
+
+-- Hand everything you own that has no GM yet to that GM. Returns how many were handed over.
+create or replace function public.hand_all_to_gm(p_gm uuid) returns integer
+language plpgsql security definer set search_path = '' as $$
+declare
+  me uuid := auth.uid();
+  n integer;
+begin
+  if me is null then raise exception 'Sign in first.'; end if;
+  if not exists (select 1 from public.table_members t where t.gm = p_gm and t.player = me) then
+    raise exception 'Join that GM''s table first (once): ask them for their table code.';
+  end if;
+  if (select role from public.profiles where id = p_gm) <> 'gm' then
+    raise exception 'That person isn''t playing as a GM.';
+  end if;
+  perform set_config('ys.linking', 'on', true);
+  update public.creatures set gm = p_gm where owner = me and gm is null and not archived;
+  get diagnostics n = row_count;
+  perform set_config('ys.linking', 'off', true);
+  return n;
+end;
+$$;
+
+-- Two players sit at the same GM's table.
+create or replace function public.tablemates(a uuid, b uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select a <> b and exists (select 1 from public.table_members m1 join public.table_members m2 on m1.gm = m2.gm
+                            where m1.player = a and m2.player = b);
+$$;
+
+-- Linked people can see each other's display name (two players at the same GM's table included).
+drop policy if exists "profiles: see self, friends and table" on public.profiles;
+create policy "profiles: see self, friends and table" on public.profiles for select to authenticated
+  using (id = auth.uid() or public.is_friend(id, auth.uid()) or public.shares_table(id, auth.uid())
+         or public.tablemates(auth.uid(), id));
+
+revoke all on function public.i_am_here(), public.my_people(), public.hand_to_gm(uuid, uuid), public.hand_all_to_gm(uuid) from public, anon;
+grant execute on function public.i_am_here(), public.my_people(), public.hand_to_gm(uuid, uuid), public.hand_all_to_gm(uuid) to authenticated;

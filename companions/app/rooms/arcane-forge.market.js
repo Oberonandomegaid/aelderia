@@ -1,4 +1,5 @@
 // The Market, inside the Arcane Forge: player-to-player trading (3 Dec 2026).
+import { peopleHTML } from '../js/find-me.js';
 // Swap or give finished Forge items, Forge materials, Apothecaria brews, herbs and binders.
 // No gold, prices or wallets anywhere in the app: people agree any payment at the table.
 // One flow: start a trade (show a code as a QR, or send it to a friend) -> each person puts in what they
@@ -211,6 +212,7 @@ export function createMarket({ upgradeForge, refresh }) {
       <h2>The Market</h2>
       <p>Swap or give items with another player. Both of you see exactly the same trade, both agree, and everything changes hands in one go.</p>
       <p><b>Sign in to trade.</b> Trades need an account so both people can agree from their own phones.</p>
+      ${st.pendingCode ? `<p class="af-soft">Sign in and trade ${esc(st.pendingCode)} opens straight after.</p>` : ''}
       <p><a class="btn" href="#/account">Sign in</a></p>
       ${noGold()}
     </section>`;
@@ -264,15 +266,18 @@ export function createMarket({ upgradeForge, refresh }) {
   }
 
   function startHTML() {
-    const fr = st.friends || [];
+    const people = st.people || [];
     return `${back()}
     <section class="room-section">
       <h2>Start a trade</h2>
-      <p>Who with?</p>
-      <div class="af-actions"><button type="button" class="btn" data-act="mk-new">Someone here: show a code</button></div>
-      <p class="af-soft">They scan the QR code (or type the code) on their phone.</p>
-      <h3>Or send it to a friend</h3>
-      ${fr.length ? `<ul class="mk-friends">${fr.map((p) => `<li><button type="button" class="btn ghost" data-act="mk-new" data-with="${esc(p.id)}">Trade with ${esc(p.display_name || 'a friend')}</button></li>`).join('')}</ul>` : '<p class="af-soft">No friends linked yet. Add friends in <a href="#/account" class="linkish">Account</a>.</p>'}
+      <p>Who with? Tap their name. People with a green dot have the app open now.</p>
+      ${peopleHTML(people, {
+        button: (p) => `<button type="button" class="btn small" data-act="mk-new" data-with="${esc(p.id)}">Trade</button>`,
+        empty: '<p class="af-soft">Nobody linked yet. Add a friend in <a href="#/account" class="linkish">Account</a>, or join your GM’s table, and they’ll be here from then on.</p>',
+      })}
+      <h3>Someone new?</h3>
+      <div class="af-actions"><button type="button" class="btn ghost" data-act="mk-new">Show a code</button></div>
+      <p class="af-soft">They scan the QR code (or type the code) once. After the trade, add them as a friend so next time you just tap their name.</p>
     </section>`;
   }
 
@@ -405,7 +410,8 @@ export function createMarket({ upgradeForge, refresh }) {
         st.view = 'start';
         st.err = '';
         return act(async () => {
-          if (!st.friends) st.friends = await cloud.friends().catch(() => []);
+          // Everyone linked (friends, your GM's table), here-now first. Fetched fresh so the dots are current.
+          st.people = await cloud.myPeople().catch(() => cloud.friends().catch(() => []));
         });
       }
       if (a === 'mk-new') {
@@ -485,11 +491,17 @@ export function createMarket({ upgradeForge, refresh }) {
   }
 
   // ----- Mounting: called after each redraw of the Forge; the Market keeps its own place. -----
+  // Opened from a trade code while signed out: keep the code so signing in comes straight back to it.
+  const keep = (code) => {
+    if (!code) return;
+    st.pendingCode = code;
+    try { sessionStorage.setItem('ys-after-sign-in', `#/trade/${code}`); } catch {}
+  };
   async function first(startCode) {
-    if (!cloud.configured() || !cloud.hasSavedSession()) return paint();
+    if (!cloud.configured() || !cloud.hasSavedSession()) { keep(startCode); return paint(); }
     try {
       st.me = await cloud.currentUser();
-      if (!st.me) return paint();
+      if (!st.me) { keep(startCode); return paint(); }
       paint();
       await loadTrades();
       st.loaded = true;

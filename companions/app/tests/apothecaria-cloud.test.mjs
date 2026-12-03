@@ -68,6 +68,7 @@ test('player links a GM by code; the hidden effect stays in the GM’s notes unt
   await page.getByRole('button', { name: '6. Send' }).click();
   await page.getByRole('button', { name: 'Ask my GM' }).click();
   await page.getByRole('button', { name: 'Link to my GM' }).click();
+  await page.getByRole('button', { name: 'Show a code instead' }).click();
   await page.getByRole('heading', { name: 'Link Wren Tallowmere to your GM' }).waitFor();
   const code = (await page.locator('.code-big').innerText()).trim();
 

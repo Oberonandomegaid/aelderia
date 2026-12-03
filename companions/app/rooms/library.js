@@ -238,6 +238,7 @@ export async function renderPublications(host, { cloud, code = null } = {}) {
     if (L.online) msg = await useCode(L, code);
     else {
       try { sessionStorage.setItem('ys-pending-book', code); } catch {}
+      try { sessionStorage.setItem('ys-after-sign-in', `#/book/${code}`); } catch {}
       msg = { text: 'Sign in and this book unlocks straight after.' };
     }
   } else if (L.online) {

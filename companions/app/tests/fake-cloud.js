@@ -25,10 +25,11 @@ const atTable = (db, gm, player) => db.seats.some((s) => s.gm === gm && s.player
 
 // Test helpers (window.YSFake).
 globalThis.YSFake = {
-  addUser(name, role) {
+  addUser(name, role, email = null, password = null) {
     const db = load();
     const id = uid();
     db.users[id] = { id, display_name: name, role };
+    if (email) { db.logins ||= {}; db.logins[email.toLowerCase()] = { id, password }; }
     save(db);
     return id;
   },
@@ -46,6 +47,16 @@ globalThis.YSFake = {
     db.friends.push([a, b]);
     save(db);
   },
+  seat(gm, player) {
+    const db = load();
+    db.seats.push({ gm, player });
+    save(db);
+  },
+  here(id) {
+    const db = load();
+    (db.here ||= {})[id] = Date.now();
+    save(db);
+  },
   signInAs(id) {
     const db = load();
     db.me = id;
@@ -54,6 +65,14 @@ globalThis.YSFake = {
 };
 
 export const configured = () => true;
+export async function signIn(email, password) {
+  const db = load();
+  const l = (db.logins || {})[String(email).toLowerCase()];
+  if (!l || l.password !== password) throw new Error('That email and password don’t match an account.');
+  db.me = l.id;
+  save(db);
+  return { id: l.id };
+}
 export const hasSavedSession = () => Boolean(load().me);
 export async function currentUser() {
   const db = load();
@@ -87,6 +106,7 @@ export async function redeemCode(code) {
   if (c.kind === 'gm' && u.role !== 'gm') throw new Error('Set your role to GM in Account first.');
   c.used = true;
   if (c.kind === 'table' && !atTable(db, c.owner, u.id)) db.seats.push({ gm: c.owner, player: u.id });
+  if (c.kind === 'friend') (db.friends ||= []).push([c.owner, u.id]);
   let cname;
   if (c.kind === 'gm') {
     const cr = db.creatures.find((x) => x.id === c.creature_id);
@@ -420,7 +440,7 @@ export async function getTrade(id) {
 }
 export async function tradeStart(withId = null) {
   const [db, u] = me();
-  if (withId && !(db.friends || []).some((f) => f.includes(u.id) && f.includes(withId)) && !atTable(db, u.id, withId) && !atTable(db, withId, u.id)) throw new Error('You can only send a trade to a friend, or someone at your GM’s table. Show them the code instead.');
+  if (withId && !(db.friends || []).some((f) => f.includes(u.id) && f.includes(withId)) && !atTable(db, u.id, withId) && !atTable(db, withId, u.id) && !db.seats.some((m1) => m1.player === u.id && atTable(db, m1.gm, withId))) throw new Error('You can only send a trade to a friend, or someone at your GM’s table. Show them the code instead.');
   db.trades ||= [];
   const code = withId ? null : Array.from({ length: 6 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 31)]).join('');
   const t = { id: uid(), code, a: u.id, b: withId, a_name: u.display_name, b_name: withId ? db.users[withId].display_name : '', a_things: [], b_things: [], a_ok: false, b_ok: false, version: 1, status: 'open', problem: '', gms: [], created_at: now(), updated_at: now(), expires_at: new Date(Date.now() + 864e5).toISOString(), done_at: null };
@@ -540,3 +560,49 @@ export async function tradeCancel(id) {
   save(db);
 }
 export const tradeUrl = (code) => `${location.href.split('#')[0]}#/trade/${code}`;
+
+// Find me (copies my_people / hand_to_gm / hand_all_to_gm in schema.sql).
+export async function myPeople() {
+  const [db, u] = me();
+  const out = {};
+  const add = (id, how) => {
+    if (!id || id === u.id || !db.users[id]) return;
+    out[id] ||= { ...db.users[id], friend: false, my_gm: false, my_player: false, tablemate: false, here: Date.now() - ((db.here || {})[id] || 0) < 3e5 };
+    out[id][how] = true;
+  };
+  (db.friends || []).filter((f) => f.includes(u.id)).forEach((f) => add(f[0] === u.id ? f[1] : f[0], 'friend'));
+  db.seats.filter((s) => s.player === u.id).forEach((s) => add(s.gm, 'my_gm'));
+  (db.creatures || []).filter((c) => c.owner === u.id && c.gm && !c.archived).forEach((c) => add(c.gm, 'my_gm'));
+  db.seats.filter((s) => s.gm === u.id).forEach((s) => add(s.player, 'my_player'));
+  (db.creatures || []).filter((c) => c.gm === u.id && !c.archived).forEach((c) => add(c.owner, 'my_player'));
+  db.seats.filter((s) => s.player === u.id).forEach((m) => db.seats.filter((s) => s.gm === m.gm).forEach((s) => add(s.player, 'tablemate')));
+  return Object.values(out).sort((a, b) => b.here - a.here || a.display_name.localeCompare(b.display_name));
+}
+export async function iAmHere() {
+  const [db, u] = me();
+  (db.here ||= {})[u.id] = Date.now();
+  save(db);
+}
+export async function handToGm(creatureId, gmId) {
+  const [db, u] = me();
+  const c = (db.creatures || []).find((x) => x.id === creatureId && x.owner === u.id && !x.archived);
+  if (!c) throw new Error('Only the owner can hand this to a GM.');
+  if (!atTable(db, gmId, u.id)) throw new Error('Join that GM\'s table first (once): ask them for their table code.');
+  c.gm = gmId;
+  c.rev += 1;
+  save(db);
+  return { creature_id: c.id, creature_name: c.name, gm_name: db.users[gmId].display_name };
+}
+export async function handAllToGm(gmId) {
+  const [db, u] = me();
+  if (!atTable(db, gmId, u.id)) throw new Error('Join that GM\'s table first (once): ask them for their table code.');
+  let n = 0;
+  (db.creatures || []).filter((c) => c.owner === u.id && !c.gm && !c.archived).forEach((c) => { c.gm = gmId; c.rev += 1; n++; });
+  save(db);
+  return n;
+}
+// Genesis Egg secrets (just enough for the room to open in tests).
+export async function listSecrets(creatureId) {
+  const db = load();
+  return (db.secrets || []).filter((s) => s.creature_id === creatureId);
+}

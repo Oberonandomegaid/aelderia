@@ -460,3 +460,25 @@ export function tradeUrl(code) {
   const base = location.href.split('#')[0];
   return `${base}#/trade/${encodeURIComponent(code)}`;
 }
+
+// ---------- Find me: linked people and handing things to your GM ----------
+// Everyone you're linked to (friends, your GMs, your players, players at the same table), here-now first.
+export async function myPeople() {
+  const sb = await client();
+  return run(sb.rpc('my_people'));
+}
+// Called about once a minute while the app is open, so linked people see you as "here now".
+export async function iAmHere() {
+  const sb = await client();
+  return run(sb.rpc('i_am_here'));
+}
+// Hand one creature, forger or apothecary to a GM whose table you joined. No code.
+export async function handToGm(creatureId, gmId) {
+  const sb = await client();
+  return run(sb.rpc('hand_to_gm', { p_creature: creatureId, p_gm: gmId }));
+}
+// Hand everything that has no GM yet to that GM. Returns how many.
+export async function handAllToGm(gmId) {
+  const sb = await client();
+  return run(sb.rpc('hand_all_to_gm', { p_gm: gmId }));
+}

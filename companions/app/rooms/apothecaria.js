@@ -943,9 +943,9 @@ export async function render(host, { card, sample, param }) {
 
   function linkHelp() {
     if (!online) return '<p class="ap-soft">On this phone: hand it to your GM, who switches to <b>GM</b> at the top.</p>';
-    if (online.lock === 'player') return `<p class="ap-soft">Your GM, <b>${esc(online.gmName)}</b>, sees this under <b>Your table</b>. Or show them this QR to open it now.</p><button type="button" class="btn ghost small" data-act="show-open-qr">Show my GM a QR</button><div id="apQrBox"></div>`;
+    if (online.lock === 'player') return `<p class="ap-soft">Your GM, <b>${esc(online.gmName)}</b>, finds this in their players’ list at the top of the Apothecaria. Or show them this QR to open it now.</p><button type="button" class="btn ghost small" data-act="show-open-qr">Show my GM a QR</button><div id="apQrBox"></div>`;
     if (online.lock === 'gm') return '';
-    return `<p class="ap-soft">Link your GM first. They scan this QR, then they can approve your brews.</p><button type="button" class="btn small" data-act="link-gm">Link to my GM</button><div id="apQrBox"></div>`;
+    return `<p class="ap-soft">Link your GM first: tap their name, or show them a QR code. Then they can approve your brews.</p><button type="button" class="btn small" data-act="link-gm">Link to my GM</button><div id="apQrBox"></div>`;
   }
 
   // ----- Start brewing, then tick off the hours -----
@@ -1427,7 +1427,22 @@ export async function render(host, { card, sample, param }) {
     l.dataset.roomCss = l.href;
     document.head.appendChild(l);
   }
+  // Link to my GM: pick a GM whose table you joined (one tap), or show a code for a GM you haven't linked to yet.
   async function showLinkCode() {
+    const box = host.querySelector('#apQrBox');
+    const fm = await import('../js/find-me.js');
+    await fm.pickGm(box, {
+      rowId: online.row.id,
+      thing: state.a.name || 'your apothecary',
+      onCode: () => showCodeOnly(),
+      onHanded: async (res) => {
+        await reloadOnline('');
+        notice = `Handed to ${res.gm_name || online.gmName || 'your GM'}. Your GM can now approve your brews.`;
+        draw();
+      },
+    });
+  }
+  async function showCodeOnly() {
     const box = host.querySelector('#apQrBox');
     try {
       const c = await cloud.makeCode('gm', online.row.id);

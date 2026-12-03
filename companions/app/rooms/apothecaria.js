@@ -424,6 +424,7 @@ export async function render(host, { card, sample, param }) {
         ${door('table', 'The Brewing Table', tableSub, '⚗')}
         ${door('satchel', 'The Satchel', `${plural(potions.length, 'brew')} · ${plural(herbs, 'handful')} of herbs`, '👜')}
         ${door('diary', 'The Diary', a.diary.length ? `${plural(a.diary.length, 'entry', 'entries')}` : 'What happened, in your words', '✎')}
+        ${state.lock === 'gm' ? '' : '<a class="ap-door ap-door-market" href="#/market"><span class="ap-door-icon" aria-hidden="true">⇄</span><span class="ap-door-title">The Market</span><span class="ap-door-sub">Swap or give brews, herbs and binders with other players. No gold: settle any payment at the table.</span></a>'}
       </nav>`;
   }
   const stationName = (s) => (s.kind === 'lab' ? 'Town alchemy lab' : s.kind === 'none' ? 'No station yet' : `Pop-Up Potion Producer, tier ${R.slots(s)}`);
@@ -570,6 +571,7 @@ export async function render(host, { card, sample, param }) {
             ? `<div class="ap-actions">
                 ${p.kind === 'ointment' ? twoTap(`use:${p.id}`, 'Use one application', 'Tap again: use one', 'btn small') : twoTap(`use:${p.id}`, p.kind === 'throw' ? 'Throw it' : 'Drink it', 'Tap again: it’s used up', 'btn small')}
                 <button type="button" class="btn ghost small" data-act="pdf" data-id="${esc(p.id)}">Download PDF</button>
+                ${state.lock === 'gm' ? '' : '<a class="btn ghost small" href="#/market">Trade</a>'}
               </div><p class="ap-soft" id="apPdfMsg-${esc(p.id)}" aria-live="polite"></p>`
             : ''
         }

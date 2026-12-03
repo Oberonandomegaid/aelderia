@@ -25,11 +25,19 @@ export const ROOMS = [
     load: () => import('../rooms/apothecaria.js'),
   },
   {
+    // Kept as 'annals' so scan codes and saved links still work. Renamed Library on 3 Dec 2026.
     id: 'annals',
-    title: 'Annals of History',
-    subtitle: 'Lore and secrets you uncover',
+    title: 'Library',
+    subtitle: 'Annals of History, your diary and your books',
     book: 'Lore Library',
     load: () => import('../rooms/annals.js'),
+  },
+  {
+    id: 'adventures',
+    title: 'Your Adventures',
+    subtitle: 'Your campaigns and one-shots, and how far you’ve come',
+    book: 'Oberon & Omega adventures',
+    load: () => import('../rooms/adventures.js'),
   },
 ];
 

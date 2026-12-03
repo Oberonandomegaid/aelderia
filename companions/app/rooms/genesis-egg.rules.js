@@ -156,3 +156,50 @@ export function trainingPoints(natural, abilityMod, profAdded) {
 
 // "Genesis Companions: Encounter Adjustment" quick rule
 export const encounterWeight = (stage) => (stage === 'Hatchling' ? 'Counts as nothing when building fights.' : 'Counts as half a character when it actively fights.');
+
+// ---------- Filled in for the GM (3 Dec 2026) ----------
+// Only values the book (or the 2024 core rules it builds on) fixes are worked out here.
+// Anything the book leaves to the GM stays a GM choice: these lists just save typing.
+
+// 2024 skills and the ability each uses.
+export const SKILLS = {
+  Acrobatics: 'DEX', 'Animal Handling': 'WIS', Arcana: 'INT', Athletics: 'STR', Deception: 'CHA', History: 'INT',
+  Insight: 'WIS', Intimidation: 'CHA', Investigation: 'INT', Medicine: 'WIS', Nature: 'INT', Perception: 'WIS',
+  Performance: 'CHA', Persuasion: 'CHA', Religion: 'INT', 'Sleight of Hand': 'DEX', Stealth: 'DEX', Survival: 'WIS',
+};
+// "Step 2 — Give It a Clear Role": proficient in one saving throw and one or two skills.
+export const MAX_SKILLS = 2;
+
+// Size words on the book's blank companion sheet and example companions.
+export const SIZES = ['Tiny', 'Small', 'Medium', 'Large'];
+// "Choose one mechanical creature type at hatching" (the 2024 creature types).
+export const CREATURE_TYPES = ['Aberration', 'Beast', 'Celestial', 'Construct', 'Dragon', 'Elemental', 'Fey', 'Fiend', 'Giant', 'Monstrosity', 'Ooze', 'Plant', 'Undead'];
+
+// "AC, HP, Attack Bonus and DC": sample AC bands. A guide for the GM, not a rule the app applies.
+export const AC_BANDS = { Hatchling: '12–14', Juvenile: '14–17', Adult: '15–19' };
+
+// Natural attack. The GM picks the dice; the book gives examples, not a formula, so the app never chooses them.
+export const DAMAGE_DICE = ['1d4', '1d6', '1d8', '1d10', '1d12', '2d4', '2d6', '2d8', '2d10', '2d12', '3d4', '3d6', '3d8', '3d10'];
+export const DAMAGE_TYPES = ['acid', 'bludgeoning', 'cold', 'fire', 'force', 'lightning', 'necrotic', 'piercing', 'poison', 'psychic', 'radiant', 'slashing', 'thunder'];
+export const ATTACK_EXAMPLES = 'Book examples: Bramblegut as a Hatchling, 1d8 + STR; as a Juvenile, 2d8 + STR. Adult guides: Guardian about 2d10 + 4, striker about 3d10 + 4, balanced about 2d8 + 3. Hatchlings start well below Adult.';
+
+// "Attack and Magic Formula": attack bonus = proficiency + ability modifier. Damage adds the same modifier,
+// as every example companion in the book does (e.g. Chitin Bash +4, 1d8 + 2 with STR 14 at PB +2).
+export const attackBonus = (pb, abilityMod) => pb + abilityMod;
+export function damageText(dice, abilityMod) {
+  if (!dice) return '';
+  if (!abilityMod) return dice;
+  return `${dice} ${abilityMod > 0 ? '+' : '−'} ${Math.abs(abilityMod)}`;
+}
+export const skillBonus = (abilityMod, pb) => abilityMod + pb;
+// Passive Perception = 10 + Wisdom (Perception) bonus.
+export const passivePerception = (wisMod, pb, proficient) => 10 + wisMod + (proficient ? pb : 0);
+
+// What a command makes the creature do. Training never creates an attack ("Learning and Mastery"):
+// a command can only point at something it already has.
+export const COMMAND_USES = {
+  '': 'Not said yet',
+  attack: 'Makes its natural attack',
+  cantrip: 'Casts a cantrip it knows',
+  other: 'Something else (not an attack)',
+};

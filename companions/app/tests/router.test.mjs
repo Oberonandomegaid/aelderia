@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { ROOMS, parseRoute, roomHref, findRoom } from '../js/router.js';
 
 test('four rooms, in journal order', () => {
-  assert.deepEqual(ROOMS.map((r) => r.id), ['genesis-egg', 'arcane-forge', 'apothecaria', 'annals']);
+  assert.deepEqual(ROOMS.map((r) => r.id), ['genesis-egg', 'arcane-forge', 'apothecaria', 'annals', 'adventures']);
   for (const r of ROOMS) assert.equal(typeof r.load, 'function', `${r.id} loads lazily`);
 });
 

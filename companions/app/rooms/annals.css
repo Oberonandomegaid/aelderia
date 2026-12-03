@@ -95,3 +95,27 @@ body[data-scene~="annals"]{background:#2a2116}
 .hp-scan{margin-top:14px;padding:12px;border-radius:10px;border:2px dashed #8a6a3a;background:#fbf4e3}
 .hp-scan p{margin:4px 0 8px}
 .hp-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px}
+
+/* Library (3 Dec 2026): three sections, same parchment look */
+.lib-sections{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.lib-sections button{flex:1 1 auto;min-height:48px;padding:6px 14px;border-radius:10px;border:1px solid #8a6a3a;background:#fbf4e3;color:#4a2c18;font:700 16px var(--sans);cursor:pointer}
+.lib-sections button[aria-current="true"]{background:#4a2c18;color:#f3ead6;border-color:#4a2c18}
+.lib-part-title{font-size:28px;color:#4a2c18;margin:4px 0 12px}
+.lib-form{display:grid;gap:6px}
+.lib-form label{font-weight:700;color:#4a2c18}
+.lib-form input,.lib-form textarea{font:inherit;padding:10px;border-radius:8px;border:1px solid #b8945a;background:#fffaf0;color:#2a2116;width:100%;box-sizing:border-box}
+.lib-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px}
+.lib-pages{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.lib-page{background:#fffaf0;border:1px solid #d9c79f;border-radius:10px;padding:10px 12px}
+.lib-page h4{margin:0 0 4px;font:700 20px var(--serif);color:#4a2c18}
+.lib-page p{margin:0 0 6px}
+.lib-text{white-space:pre-wrap}
+.lib-pubs{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.lib-pub{background:#fffaf0;border:1px solid #d9c79f;border-left:5px solid #c9b183;border-radius:10px;padding:10px 12px}
+.lib-pub.mine{border-left-color:#8a3d12}
+.lib-pub h4{margin:2px 0 4px;font:700 20px/1.15 var(--serif);color:#2a2116}
+.lib-pub-kind{font:700 11px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:#8a6a3a}
+.lib-badge{display:inline-block;margin:2px 6px 0 0;padding:2px 9px;border-radius:999px;background:#2f6b4f;color:#fff;font:700 12px var(--sans)}
+.lib-badge.soft{background:#e8d6ad;color:#4a2c18}
+.lib-mine{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-weight:700;color:#4a2c18}
+.lib-mine input{width:22px;height:22px}

@@ -138,3 +138,22 @@ export function slots(station) {
   if (station.kind === 'lab') return 3;
   return Math.min(3, Math.max(1, Number(station.tier) || 1));
 }
+
+// Which kind of brew a herb's printed text is written for (3 Dec 2026 fix). The book often prints an effect for one
+// delivery ("In a thrown potion, ignites… 2d6 fire"). Copying that into an ointment or a drink gave cards with damage
+// that didn't belong. This only reads the words the book uses; it never decides what a herb does.
+const SAYS = {
+  throw: /\b(thrown|throwable|throwing|when thrown|on throw|traps?)\b/i,
+  drink: /\b(drunk|drink|drinker|drinkable|ingested|consumed|draughts?|elixirs?)\b/i,
+  ointment: /\b(ointments?|salves?|coat(?:ed|s|ing)?|weapons?|armour|applied)\b/i,
+};
+export function writtenFor(effect) {
+  const kinds = Object.keys(SAYS).filter((k) => SAYS[k].test(effect || ''));
+  return kinds; // [] means the book doesn't say: it fits any brew
+}
+// True when the printed effect names other kinds of brew but not this one.
+export const meantForOther = (effect, kind) => {
+  const k = writtenFor(effect);
+  return k.length > 0 && !k.includes(kind);
+};
+export const kindWords = (kinds) => kinds.map((k) => ({ throw: 'a thrown potion', drink: 'a drinkable potion', ointment: 'an ointment' })[k]).join(' or ');

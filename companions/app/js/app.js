@@ -78,7 +78,7 @@ function renderJournal() {
             <a class="entry entry-${r.id}" href="${roomHref(r.id)}" data-room="${r.id}">
               ${card.artPlaceholder(r.title)}
               <span class="entry-text">
-                <span class="entry-num">Chapter ${['I', 'II', 'III', 'IV'][i]}</span>
+                <span class="entry-num">Chapter ${['I', 'II', 'III', 'IV', 'V', 'VI'][i]}</span>
                 <span class="entry-title">${r.title}</span>
                 <span class="entry-sub">${r.subtitle}</span>
               </span>

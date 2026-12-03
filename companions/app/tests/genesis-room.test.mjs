@@ -132,3 +132,95 @@ test('raise, hatch, finalise, train and reveal', { skip }, async () => {
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+// Testing feedback, 3 Dec 2026: a level 6 creature taught "Bite". The app works out what the rules fix,
+// the GM makes the choices, a Bite command points at its natural attack, and the stat block sits near the top.
+const SHOTS = process.env.YS_SHOTS;
+const BONEY = {
+  tab: 'creature',
+  egg: {
+    id: 'boney', name: '', character: 'Moi', level: 6, campaign: '', exhaustion: 0,
+    infusions: [{ source: 'hitdie' }, { source: 'hitdie' }, { source: 'hitdie' }, { source: 'slot' }],
+    answers: { aspect: 'Draconic', aspectOther: '', care: { methods: [], detail: '', frequency: '' }, vision: { movement: ['Walking', 'Climbing'] }, name: 'Boney' },
+    hatched: true,
+    creature: {
+      name: 'Boney', stage: 'Hatchling', health: 3, hitDie: 10, scores: null, finalised: false, saveProf: '', attackAbility: 'STR',
+      conByLevel: [], hpOverride: '', careScore: 6, asiUsed: 0, evoJuvenile: false, evoAdult: false,
+      details: { sizeType: '', ac: '', speed: '', skills: '', senses: '', languages: '', resistances: '', actions: '', bonusActions: '', reactionText: '', traits: '', spells: 'Spare the Dying', flavour: '' },
+      reaction: { name: '', uses: 0, used: 0 }, castingsUsed: { l1: 0, l2: 0, l3: 0, l3or4: 0, signature: 0 }, gmHidden: { plans: '', future: '' },
+      commands: [{ id: 'c1', name: 'Bite', type: 'Simple', points: 25, mastery: 3, log: [] }], trainedThisRest: false,
+    },
+  },
+  archive: [], secrets: [],
+};
+
+test('GM choices only: stats worked out, Bite linked to its natural attack, stat block near the top', { skip }, async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce', deviceScaleFactor: SHOTS ? 2 : 1 });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${base}#/room/genesis-egg`);
+  await page.evaluate((s) => localStorage.setItem('ys-genesis-v1', JSON.stringify(s)), BONEY);
+  await page.reload();
+  const sb = page.locator('#geStatBlock');
+  await sb.waitFor();
+  // The old disconnect: a mastered Bite with no attack. Now the player is told why.
+  await sb.getByText('Natural attack not set yet. Your GM chooses it.').waitFor();
+
+  await page.getByRole('button', { name: 'GM', exact: true }).click();
+  await page.locator('.ge-todo').getByText('Its primary natural attack', { exact: false }).waitFor();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/g1-gm-todo.png` });
+  await page.getByRole('button', { name: /Fill in 13, 12, 12/ }).click();
+  await page.getByLabel('Proficient saving throw').selectOption('STR');
+  await page.getByLabel('Athletics').check();
+  await page.getByLabel('Perception').check();
+  assert.ok(await page.getByLabel('Stealth').isDisabled(), 'no more than two skills');
+  await page.getByLabel('Size', { exact: true }).selectOption('Small');
+  await page.getByLabel('Creature type').selectOption('Dragon');
+  await page.getByLabel('Armour Class', { exact: true }).fill('13');
+  await page.getByLabel('Armour Class', { exact: true }).press('Tab');
+  await page.getByLabel('Speed', { exact: true }).fill('25 ft., climb 15 ft.');
+  await page.getByLabel('Speed', { exact: true }).press('Tab');
+  await page.getByLabel('Name', { exact: true }).nth(1).fill('Bite');
+  await page.getByLabel('Name', { exact: true }).nth(1).press('Tab');
+  await page.getByLabel('Damage dice').selectOption('1d6');
+  await page.getByLabel('Damage type').selectOption('piercing');
+  if (SHOTS) { await page.locator('#geSetup').scrollIntoViewIfNeeded(); await page.evaluate(() => window.scrollTo(0, document.querySelector('#geSetup').getBoundingClientRect().top + window.scrollY - 60)); await page.screenshot({ path: `${SHOTS}/g2-gm-choices.png` }); }
+
+  // Training: the GM says Bite makes its natural attack.
+  await page.getByRole('tab', { name: 'Training' }).click();
+  await page.getByLabel(/When commanded, it…/).first().selectOption('attack');
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/g3-training-link.png` });
+  await page.getByRole('tab', { name: 'Creature' }).click();
+  await page.getByRole('button', { name: /Finalise Hatchling/ }).click();
+
+  // The player's copy: STR 13 (+1), PB +3 at level 6.
+  await page.getByRole('button', { name: 'Player', exact: true }).click();
+  const text = await sb.innerText();
+  assert.match(text, /Small dragon/);
+  assert.match(text, /AC\s*13/);
+  assert.match(text, /Speed\s*25 ft\., climb 15 ft\./);
+  assert.match(text, /Bite\.\s*Melee Attack Roll: \+4, reach 5 ft\. Hit: 1d6 \+ 1 piercing damage\./);
+  assert.match(text, /Athletics \+4, Perception \+3/);
+  assert.match(text, /Passive Perception 13/);
+  assert.match(text, /STR\s*13\s*\+1\s*\+4/, 'proficient STR save');
+  assert.match(text, /Bite\. Simple, mastered\. Costs your action; uses its action\. It makes its Bite attack/);
+  // The stat block comes before the bond, growth and the example from the book.
+  const order = await page.evaluate(() => {
+    const top = (sel) => document.querySelector(sel)?.getBoundingClientRect().top ?? -1;
+    const byText = (t) => [...document.querySelectorAll('h2')].find((h) => h.textContent.trim() === t)?.getBoundingClientRect().top ?? -1;
+    return { sb: top('#geStatBlock'), bond: byText('Bond'), growth: byText('Growth and magic') };
+  });
+  assert.ok(order.sb > 0 && order.sb < order.bond && order.sb < order.growth, JSON.stringify(order));
+  assert.equal(await page.locator('.ge-ab input').count(), 0, 'player cannot edit scores');
+  assert.equal(await page.locator('#geSetup').count(), 0, 'player sees no GM choices');
+  if (SHOTS) {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: `${SHOTS}/g4-player-top.png` });
+    await page.evaluate(() => window.scrollTo(0, document.querySelector('#geStatBlock').getBoundingClientRect().top + window.scrollY - 60));
+    await page.screenshot({ path: `${SHOTS}/g5-player-statblock.png` });
+  }
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'fits the phone');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

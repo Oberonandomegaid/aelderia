@@ -178,3 +178,4 @@ body[data-scene~="apothecaria"]{background:#132019}
 
 @media (max-width:360px){.ap-card{grid-template-columns:1fr}.ap-card-pic{flex-direction:row;justify-content:center}}
 .ap-trade{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 12px}
+.ap-door-market{grid-column:1/-1;text-decoration:none;border-color:var(--ap-amber);background:linear-gradient(160deg,#4a3a1e,#28200f)}

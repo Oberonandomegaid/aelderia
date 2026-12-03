@@ -132,9 +132,17 @@ test('two players trade an item, a material and a brew; everything moves at once
 
   // Player One's Apothecaria shows the brew; Player Two's Armoury shows the sword with where it came from.
   await go('#/room/apothecaria');
+  const door = page.getByRole('link', { name: /^The Market/ });
+  assert.equal(await door.getAttribute('href'), '#/market');
+  await shot('08-apothecaria-door');
   await page.getByRole('button', { name: /^The Satchel/ }).click();
   await page.getByText('Test healing draught').first().waitFor();
   await page.getByRole('link', { name: /Trade with another player/ }).waitFor();
+  await page.getByRole('link', { name: 'Trade', exact: true }).first().waitFor();
+  await door.count();
+  await page.getByRole('button', { name: /Front door/ }).first().click();
+  await page.getByRole('link', { name: /^The Market/ }).click();
+  await page.getByRole('heading', { name: 'Open trades' }).waitFor();
   await as(ids.b);
   await go('#/room/arcane-forge');
   await page.getByRole('button', { name: /^The Armoury/ }).click();

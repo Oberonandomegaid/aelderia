@@ -256,3 +256,29 @@ export async function updateProfile(fields) {
 }
 // Test helper: everything stored, to prove what a player's browser never received.
 globalThis.YSFake.dump = () => load();
+
+// ---------- Library (copies schema.sql: unlock by code; your own library row only) ----------
+const TEST_PUB_CODES = { PUBTROLL: 'troll-bridge', PUBSILVR: 'shadow-over-silverwood', PUBEGGS2: 'genesis-eggs' };
+export async function unlockPublication(code) {
+  const [db, u] = me();
+  const id = (globalThis.YS_FAKE_PUB_CODES || TEST_PUB_CODES)[String(code).toUpperCase().replace(/[^A-Z0-9]/g, '')];
+  if (!id) throw new Error('That code doesn’t match a book or adventure.');
+  db.pubs ||= [];
+  if (!db.pubs.some((x) => x.pub_id === id && x.player === u.id)) db.pubs.push({ pub_id: id, player: u.id });
+  save(db);
+  return id;
+}
+export async function myPublications() {
+  const [db, u] = me();
+  return (db.pubs || []).filter((x) => x.player === u.id).map((x) => x.pub_id);
+}
+export async function loadLibrary() {
+  const [db, u] = me();
+  return structuredClone((db.libraries || {})[u.id] || null);
+}
+export async function saveLibrary(data) {
+  const [db, u] = me();
+  db.libraries ||= {};
+  db.libraries[u.id] = structuredClone(data);
+  save(db);
+}

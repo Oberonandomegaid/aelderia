@@ -1,4 +1,6 @@
-// Annals of History room. Two parts:
+// The Library (3 Dec 2026): Annals of History, Personal Diary and Publications (rooms/library.js).
+// It keeps the room id "annals", so every scan code and saved link still opens it, on the Annals.
+// Annals of History. Two parts:
 //  * The History of Aelderia (rooms/annals-history.js): a book of blurred pages, one per adventure,
 //    each filled in by scanning the code at the end of that adventure.
 //  * From your GM: lore and history the GM reveals to players at their table.
@@ -49,26 +51,75 @@ function useCss(href) {
   document.head.appendChild(l);
 }
 
-const hero = (line) => `
-  <header class="room-hero">
-    <div class="an-scroll" aria-hidden="true"></div>
-    <h1>Annals of History</h1>
-    <p>${line}</p>
-  </header>`;
+const SECTIONS = [
+  ['annals', 'Annals of History', 'The lore and history your adventures uncover.'],
+  ['diary', 'Personal Diary', 'Your own notes, kept for you.'],
+  ['pubs', 'Publications', 'Your Oberon & Omega books and adventures.'],
+];
+const SECTION = 'ys-library-section';
+
+export async function render(host, ctx) {
+  const scanCode = typeof ctx.param === 'string' && ctx.param.startsWith('scan:') ? ctx.param.slice(5) : null;
+  let bookCode = typeof ctx.param === 'string' && ctx.param.startsWith('book:') ? ctx.param.slice(5) : null;
+  let section = 'annals';
+  try {
+    if (!scanCode) section = sessionStorage.getItem(SECTION) || 'annals';
+  } catch {}
+  if (bookCode) section = 'pubs';
+  if (!SECTIONS.some(([id]) => id === section)) section = 'annals';
+  host.innerHTML = `
+    <header class="room-hero">
+      <div class="an-scroll" aria-hidden="true"></div>
+      <h1>Library</h1>
+      <p id="libLine"></p>
+    </header>
+    <div class="room-body">
+      <nav class="lib-sections" aria-label="Library">
+        ${SECTIONS.map(([id, label]) => `<button type="button" data-section="${id}">${label}</button>`).join('')}
+      </nav>
+      <div id="libPart"></div>
+    </div>`;
+  const show = async (id, focus) => {
+    section = id;
+    try { sessionStorage.setItem(SECTION, id); } catch {}
+    host.querySelectorAll('[data-section]').forEach((b) => b.setAttribute('aria-current', String(b.dataset.section === id)));
+    host.querySelector('#libLine').textContent = SECTIONS.find(([s]) => s === id)[2];
+    const old = host.querySelector('#libPart');
+    const part = old.cloneNode(false); // a clean part, without the last section's listeners
+    old.replaceWith(part);
+    if (id === 'annals') await renderAnnals(part, ctx, scanCode);
+    else {
+      const lib = await import('./library.js');
+      if (id === 'diary') await lib.renderDiary(part, { cloud });
+      else {
+        const code = bookCode;
+        bookCode = null;
+        if (code) history.replaceState(null, '', '#/room/annals');
+        await lib.renderPublications(part, { cloud, code });
+      }
+    }
+    if (focus) host.querySelector(`[data-section="${id}"]`)?.focus();
+  };
+  host.querySelector('.lib-sections').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-section]');
+    if (b && b.dataset.section !== section) show(b.dataset.section, true);
+  });
+  await show(section, false);
+}
 
 const TAB = 'ys-annals-tab';
 
-export async function render(host, ctx) {
+async function renderAnnals(host, ctx, scanCode) {
   const { card, sample } = ctx;
   let user = null;
   if (cloud.configured()) user = await cloud.currentUser().catch(() => null);
-  const scanCode = typeof ctx.param === 'string' && ctx.param.startsWith('scan:') ? ctx.param.slice(5) : null;
   let tab = 'history';
   try {
     if (!scanCode) tab = sessionStorage.getItem(TAB) || 'history';
   } catch {}
-  host.innerHTML = `${hero('The lore and history your adventures uncover.')}
-    <div class="room-body">
+  host.innerHTML = `
+    <div>
+      <h2 class="lib-part-title">Annals of History</h2>
       <nav class="an-tabs" role="tablist" aria-label="Annals">
         <button type="button" role="tab" id="anTab-history" aria-controls="anPanel" data-tab="history">History of Aelderia</button>
         <button type="button" role="tab" id="anTab-gm" aria-controls="anPanel" data-tab="gm">From your GM</button>

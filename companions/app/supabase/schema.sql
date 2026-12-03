@@ -549,3 +549,52 @@ revoke all on function public.create_link_code(text, uuid), public.redeem_link_c
 grant execute on function public.create_link_code(text, uuid), public.redeem_link_code(text), public.unlink_gm(uuid), public.flip_secret(uuid) to authenticated;
 revoke all on function public.is_friend(uuid, uuid), public.controls_creature(uuid), public.owns_creature(uuid), public.shares_table(uuid, uuid) from public, anon;
 grant execute on function public.is_friend(uuid, uuid), public.controls_creature(uuid), public.owns_creature(uuid), public.shares_table(uuid, uuid) to authenticated;
+
+-- ---------- Library and Your Adventures (3 Dec 2026) ----------
+-- A publication (book, one-shot or campaign) is unlocked by typing or scanning the code printed with it.
+-- The list of publications lives in the app (js/publications.js); codes are added by the owner's private SQL file.
+-- No policies on publication_codes on purpose: only unlock_publication() reads it.
+create table if not exists public.publication_codes (
+  code text primary key check (code ~ '^[A-Z2-9]{8,12}$'),
+  pub_id text not null
+);
+create table if not exists public.publication_unlocks (
+  pub_id text not null,
+  player uuid not null references public.profiles (id) on delete cascade,
+  unlocked_at timestamptz not null default now(),
+  primary key (pub_id, player)
+);
+-- One row per player: their Personal Diary and adventure progress. Only they can read or write it.
+create table if not exists public.library_saves (
+  player uuid primary key references public.profiles (id) on delete cascade,
+  data jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+alter table public.publication_codes enable row level security;
+alter table public.publication_unlocks enable row level security;
+alter table public.library_saves enable row level security;
+drop policy if exists "publication unlocks: mine" on public.publication_unlocks;
+create policy "publication unlocks: mine" on public.publication_unlocks for select to authenticated
+  using (player = auth.uid());
+drop policy if exists "library: mine" on public.library_saves;
+create policy "library: mine" on public.library_saves for all to authenticated
+  using (player = auth.uid()) with check (player = auth.uid());
+revoke all on public.publication_codes, public.publication_unlocks, public.library_saves from anon, authenticated;
+grant select on public.publication_unlocks to authenticated;
+grant select, insert, update on public.library_saves to authenticated;
+
+-- Type or scan a publication's code: it goes into your library. Returns the publication id.
+create or replace function public.unlock_publication(p_code text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare
+  pid text;
+begin
+  if auth.uid() is null then raise exception 'Sign in first.'; end if;
+  select c.pub_id into pid from public.publication_codes c where c.code = upper(regexp_replace(coalesce(p_code, ''), '[^A-Za-z0-9]', '', 'g'));
+  if pid is null then raise exception 'That code doesn''t match a book or adventure.'; end if;
+  insert into public.publication_unlocks (pub_id, player) values (pid, auth.uid()) on conflict do nothing;
+  return pid;
+end;
+$$;
+revoke all on function public.unlock_publication(text) from public, anon;
+grant execute on function public.unlock_publication(text) to authenticated;

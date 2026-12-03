@@ -1,0 +1,28 @@
+/* Your Adventures: a travel map in candlelight. Placeholder look until the artwork review. */
+body[data-scene~="adventures"]{background:#1d2a22}
+.room-adventures{color:#2a2116;background:radial-gradient(ellipse at 50% 0%,#f4ead0 0%,#dccaa0 60%,#c4ad7c 100%)}
+.room-adventures .room-section{background:#f8eed6dd;border:1px solid #b9a06f}
+.room-adventures .room-section h2{color:#3c2a16}
+.room-adventures a{color:#7a3410}
+.room-adventures .btn{background:#3c4a2a;border-color:#3c4a2a}
+.adv-map{width:150px;height:64px;margin:0 auto 10px;border-radius:6px;background:
+  repeating-linear-gradient(45deg,#0000 0 10px,#7a5a2e14 10px 12px),linear-gradient(135deg,#e9d9ae,#cdb37c);border:2px dashed #7a5a2e88}
+.adv-soft{color:#5f5140;font-size:15px}
+.adv-msg{padding:8px 12px;border-radius:8px;background:#2f6b4f1f;border:1px solid #2f6b4f66;color:#1f4a36;font-weight:700;margin:0 0 12px}
+.adv-list{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.adv-item{background:#fffaf0;border:1px solid #d9c79f;border-left:6px solid #b9a06f;border-radius:10px;padding:10px 12px}
+.adv-playing{border-left-color:#c0782c}
+.adv-completed{border-left-color:#2f6b4f}
+.adv-head h3{margin:2px 0 6px;font:700 22px/1.15 var(--serif)}
+.adv-kind{font:700 11px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:#7a5a2e}
+.adv-badge{display:inline-block;padding:2px 9px;border-radius:999px;background:#2f6b4f;color:#fff;font:700 12px var(--sans)}
+.adv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:8px 12px}
+.adv-field{display:grid;gap:4px}
+.adv-field label{font-weight:700;color:#3c2a16}
+.adv-field select,.adv-field input{font:inherit;min-height:44px;padding:8px 10px;border-radius:8px;border:1px solid #b8945a;background:#fffaf0;color:#2a2116;width:100%;box-sizing:border-box}
+.adv-end{align-content:end}
+.adv-msg.error{background:#a33a2a1a;border-color:#a33a2a88;color:#8a2a1c}
+.room-adventures .lib-code input{font:700 18px var(--sans);letter-spacing:.12em;text-transform:uppercase;min-height:44px;padding:8px 10px;border-radius:8px;border:1px solid #b8945a;background:#fffaf0;color:#2a2116;flex:1 1 10rem;min-width:0}
+.room-adventures .lib-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px}
+.room-adventures .lib-code label{font-weight:700}
+.room-adventures .an-soft{color:#5f5140;font-size:15px}

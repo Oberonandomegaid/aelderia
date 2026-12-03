@@ -25,11 +25,19 @@ export const ROOMS = [
     load: () => import('../rooms/apothecaria.js'),
   },
   {
+    // Kept as 'annals' so scan codes and saved links still work. Renamed Library on 3 Dec 2026.
     id: 'annals',
-    title: 'Annals of History',
-    subtitle: 'Lore and secrets you uncover',
+    title: 'Library',
+    subtitle: 'Annals of History, your diary and your books',
     book: 'Lore Library',
     load: () => import('../rooms/annals.js'),
+  },
+  {
+    id: 'adventures',
+    title: 'Your Adventures',
+    subtitle: 'Your campaigns and one-shots, and how far you’ve come',
+    book: 'Oberon & Omega adventures',
+    load: () => import('../rooms/adventures.js'),
   },
 ];
 
@@ -52,6 +60,9 @@ export function parseRoute(hash) {
   // A history page code from the end of an adventure book: opens the Annals and fills in that page.
   m = path.match(/^\/scan\/([A-Za-z0-9-]{6,14})$/);
   if (m) return { view: 'room', roomId: 'annals', param: `scan:${m[1].toUpperCase()}` };
+  // A book's code (printed as a QR with each publication): opens the Library's Publications and unlocks it.
+  m = path.match(/^\/book\/([A-Za-z0-9-]{6,14})$/);
+  if (m) return { view: 'room', roomId: 'annals', param: `book:${m[1].toUpperCase().replace(/-/g, '')}` };
   // A code shown as a QR: links a creature to a GM, or adds a friend.
   m = path.match(/^\/link\/([A-Za-z0-9]{4,12})$/);
   if (m) return { view: 'link', code: m[1].toUpperCase() };

@@ -320,13 +320,26 @@ function ensureHP(c, level) {
   if (c.conByLevel.length > level) c.conByLevel.length = level;
 }
 
-function creatureTab(s, ctx) {
-  const egg = s.egg;
-  if (!egg?.hatched) {
-    return `<section class="room-section"><h2>No creature yet</h2><p>Hatch your egg first. Its creature page appears here.</p></section>${exampleSection(ctx)}`;
+// Creatures saved before 3 Dec 2026 lack the newer fields.
+function upgrade(c) {
+  if (!c) return c;
+  c.attack = { name: '', kind: 'Melee', reach: '5 ft', dice: '', type: '', ...(c.attack || {}) };
+  if (!Array.isArray(c.skills)) c.skills = [];
+  if (c.size == null) c.size = '';
+  if (c.ctype == null) c.ctype = '';
+  c.details = { sizeType: '', ac: '', speed: '', skills: '', senses: '', languages: '', resistances: '', actions: '', bonusActions: '', reactionText: '', traits: '', spells: '', flavour: '', ...(c.details || {}) };
+  const atkName = String(c.attack.name || '').trim().toLowerCase();
+  for (const cmd of c.commands || []) {
+    if (cmd.uses == null) cmd.uses = '';
+    // A command with the same name as its natural attack (e.g. "Bite") is that attack, unless the GM said otherwise.
+    if (cmd.uses === '' && atkName && String(cmd.name).trim().toLowerCase() === atkName) cmd.uses = 'attack';
   }
-  const c = egg.creature;
-  const gm = s.role === 'gm';
+  return c;
+}
+
+// Every number the rules let the app work out, in one place, so the sheet and the stat block agree.
+function derive(egg) {
+  const c = upgrade(egg.creature);
   const lvl = egg.level;
   const pb = R.profBonus(lvl);
   ensureHP(c, lvl);
@@ -335,21 +348,64 @@ function creatureTab(s, ctx) {
   const m = (a) => (c.scores ? R.mod(c.scores[a]) : null);
   const mental = c.scores ? ['INT', 'WIS', 'CHA'].reduce((best, a) => (c.scores[a] > c.scores[best] ? a : best), 'INT') : null;
   const allowance = R.magicAllowance(c.health, c.stage);
+  const aspect = egg.answers.aspect === 'Other' ? egg.answers.aspectOther || 'Other' : egg.answers.aspect;
+  const atk = c.attack;
+  const atkMod = m(c.attackAbility);
+  const attack = atk.name && c.scores
+    ? { name: atk.name, kind: atk.kind || 'Melee', reach: atk.reach || '5 ft', bonus: R.attackBonus(pb, atkMod), damage: R.damageText(atk.dice, atkMod), type: atk.type }
+    : null;
+  const skills = c.scores ? c.skills.filter((k) => R.SKILLS[k]).map((k) => ({ name: k, bonus: R.skillBonus(m(R.SKILLS[k]), pb) })) : [];
+  const passive = c.scores ? R.passivePerception(m('WIS'), pb, c.skills.includes('Perception')) : null;
+  const sizeType = [c.size, c.ctype ? c.ctype.toLowerCase() : ''].filter(Boolean).join(' ');
+  return { c, lvl, pb, hp, hpCalc, m, mental, allowance, aspect, attack, skills, passive, sizeType };
+}
+
+function attackLine(a) {
+  return `${a.kind} Attack Roll: ${R.signed(a.bonus)}, ${a.kind === 'Ranged' ? 'range' : 'reach'} ${a.reach}. Hit: ${a.damage ? `${a.damage}${a.type ? ` ${a.type}` : ''} damage` : 'damage not set yet'}.`;
+}
+
+// What the GM still has to decide, so finalising is a short list of choices, not a blank form.
+function stillToDecide(egg, x) {
+  const c = x.c;
+  const todo = [];
+  if (!c.scores) todo.push('Ability scores (one tap fills in the book’s 13, 12, 12, 10, 10, 8)');
+  if (!c.saveProf) todo.push('Its one proficient saving throw');
+  if (!c.skills.length) todo.push('One or two skills');
+  if (!c.size || !c.ctype) todo.push('Size and creature type');
+  if (!c.details.ac) todo.push('Armour Class');
+  if (!c.details.speed) todo.push('Speed');
+  if (!c.attack.name || !c.attack.dice) todo.push('Its primary natural attack (name, damage dice and type)');
+  if (!c.careScore) todo.push('Care Score');
+  if (x.allowance.cantrips && !c.details.spells) todo.push(`Its cantrip${x.allowance.cantrips > 1 ? 's' : ''} (chosen with the player)`);
+  return todo;
+}
+
+const selectField = (id, label, value, options, { bind, rr = true, blank = 'Choose…', hint = '' } = {}) => `
+  <div class="ge-field"><label for="${id}">${label}</label>
+    <select id="${id}" ${bind ? `data-bind="${bind}"` : ''} ${rr ? 'data-rr' : ''}>
+      ${blank != null ? `<option value="">${esc(blank)}</option>` : ''}
+      ${options.map((o) => { const [v, t] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}" ${String(value) === String(v) ? 'selected' : ''}>${esc(t)}</option>`; }).join('')}
+    </select>${hint ? `<small>${hint}</small>` : ''}</div>`;
+
+function creatureTab(s, ctx) {
+  const egg = s.egg;
+  if (!egg?.hatched) {
+    return `<section class="room-section"><h2>No creature yet</h2><p>Hatch your egg first. Its creature page appears here.</p></section>${exampleSection(ctx)}`;
+  }
+  const gm = s.role === 'gm';
+  const x = derive(egg);
+  const { c, lvl, pb, hp, hpCalc, m, mental, allowance, aspect } = x;
   const asi = R.asiStatus(lvl, c.stage);
   const band = c.careScore ? R.careBand(c.careScore) : null;
   const d = c.details;
-  const aspect = egg.answers.aspect === 'Other' ? egg.answers.aspectOther || 'Other' : egg.answers.aspect;
+  const todo = gm ? stillToDecide(egg, x) : [];
 
   const scoresRow = R.ABILITIES.map((a) => {
     const sc = c.scores?.[a];
     const save = c.scores ? m(a) + (c.saveProf === a ? pb : 0) : null;
     return `<div class="ge-ab">
       <b>${a}</b>
-      ${
-        gm
-          ? `<input aria-label="${a} score" type="number" min="1" max="${R.SCORE_CAP}" value="${sc ?? ''}" data-score="${a}" placeholder="–">`
-          : `<strong>${sc ?? '–'}</strong>`
-      }
+      <input aria-label="${a} score" type="number" min="1" max="${R.SCORE_CAP}" value="${sc ?? ''}" data-score="${a}" placeholder="–">
       <small>${c.scores ? R.signed(m(a)) : ''}</small>
       <small class="ge-save">${save != null ? `Save ${R.signed(save)}` : ''}</small>
     </div>`;
@@ -361,66 +417,105 @@ function creatureTab(s, ctx) {
       : '';
 
   const detail = (key, label, opts = {}) =>
-    gm ? (opts.long ? area(`geD_${key}`, label, d[key], { bind: `egg.creature.details.${key}` }) : field(`geD_${key}`, label, d[key], { bind: `egg.creature.details.${key}` })) : d[key] ? readout(label, d[key]) : '';
+    opts.long ? area(`geD_${key}`, label, d[key], { bind: `egg.creature.details.${key}`, ph: opts.ph || '' }) : field(`geD_${key}`, label, d[key], { bind: `egg.creature.details.${key}`, ph: opts.ph || '', hint: opts.hint || '' });
 
-  return `
+  const moves = (egg.answers.vision?.movement || []).join(', ');
+  const skillBoxes = Object.entries(R.SKILLS)
+    .map(([k, ab], i) => {
+      const on = c.skills.includes(k);
+      const full = !on && c.skills.length >= R.MAX_SKILLS;
+      return `<label class="ge-skill"><input type="checkbox" data-list="egg.creature.skills" value="${esc(k)}" id="geSk${i}" ${on ? 'checked' : ''} ${full ? 'disabled' : ''} data-rr> ${esc(k)} <small>${ab}${c.scores ? ` ${R.signed(R.skillBonus(m(ab), pb))}` : ''}</small></label>`;
+    })
+    .join('');
+
+  // ----- Everyone: the creature at a glance, with the stat block near the top -----
+  const head = `
   <section class="room-section ge-sheet">
     <div class="ge-sheet-head">
       <div class="ge-art">${ctx.card.artPlaceholder(`${c.name}: creature art`)}</div>
       <div>
         <p class="card-kind">${esc(c.stage)} · ${esc(aspect)} Aspect</p>
         ${gm ? field('geCName', 'Name', c.name, { bind: 'egg.creature.name', rr: true }) : `<h2>${esc(c.name)}</h2>`}
-        <p class="ge-soft">${d.sizeType ? esc(d.sizeType) + ' · ' : ''}Bonded to ${esc(egg.character || 'your character')} · ${R.mixLabel(c.health)}</p>
+        <p class="ge-soft">${x.sizeType ? esc(x.sizeType) + ' · ' : ''}Bonded to ${esc(egg.character || 'your character')} · ${R.mixLabel(c.health)}</p>
       </div>
     </div>
     ${
       !c.finalised
-        ? `<p class="ge-banner">Waiting for your GM to finalise its Hatchling form: ability scores, Care Score and abilities.${
-            gm ? ' Fill in the boxes on this page, then finalise.' : ''
-          }</p>${gm ? `<button class="btn" type="button" data-act="finalise" ${c.scores ? '' : 'disabled'}>${gmTag} Finalise Hatchling</button>` : ''}`
+        ? `<p class="ge-banner">Waiting for your GM to finalise its Hatchling form: ability scores, Care Score and abilities.${gm ? ' The app has worked out everything the rules fix. You only make the choices below.' : ''}</p>`
         : ''
     }
-
+    ${
+      gm && todo.length
+        ? `<div class="ge-todo"><b>${gmTag} Still for you to choose</b><ul>${todo.map((t) => `<li>${esc(t)}</li>`).join('')}</ul><a class="linkish" href="#geSetup">Go to the choices</a></div>`
+        : ''
+    }
+    ${!c.finalised && gm ? `<button class="btn" type="button" data-act="finalise" ${c.scores ? '' : 'disabled'}>${gmTag} Finalise Hatchling</button>` : ''}
     <div class="ge-big">
       <div><small>Level</small><strong>${lvl}</strong></div>
       <div><small>Hit points</small><strong>${hp ?? '–'}</strong></div>
-      <div><small>Hit Die</small><strong>d${c.hitDie}</strong></div>
       <div><small>Armour Class</small><strong>${d.ac || '–'}</strong></div>
+      <div><small>Speed</small><strong class="ge-long">${d.speed ? esc(d.speed) : "–"}</strong></div>
       <div><small>Proficiency</small><strong>${R.signed(pb)}</strong></div>
       <div><small>Initiative</small><strong>${c.scores ? R.signed(m('DEX')) : '–'}</strong></div>
     </div>
-    <div class="ge-row">
-      <button class="btn ghost" type="button" data-act="level-up" ${lvl >= 20 ? 'disabled' : ''}>${esc(egg.character || 'My character')} levelled up</button>
-      ${gm ? `<button class="btn ghost" type="button" data-act="level-down" ${lvl <= 1 ? 'disabled' : ''}>${gmTag} Level down</button>` : ''}
-    </div>
-    <p class="ge-soft">Its level and proficiency always match ${esc(egg.character || 'your character')}. HP: maximum Hit Die + CON at level 1, then ${c.hitDie / 2 + 1} + CON each level. A later CON rise only counts for new levels.</p>
+  </section>
 
-    <h3>Ability scores</h3>
-    <div class="ge-abs">${scoresRow}</div>
+  <section class="room-section">
+    <h2>Stat block</h2>
+    <p class="ge-soft">${gm ? 'The GM copy includes your hidden notes.' : 'Your copy. Your GM’s hidden notes are never included.'}</p>
+    <div class="ge-sb-wrap">${statBlockHTML(egg, gm)}</div>
+    <div class="ge-row">
+      <button class="btn" data-act="pdf" type="button">Download stat block PDF${gm ? ' (GM copy)' : ''}</button>
+      <span class="ge-soft" id="gePdfMsg" aria-live="polite"></span>
+    </div>
+  </section>
+
+  <section class="room-section">
+    <h2>Commands</h2>
+    ${commandsKnownHTML(c, x.attack)}
+    <button class="linkish" data-act="tab" data-tab="training" type="button">Go to training</button>
+  </section>`;
+
+  // ----- During play: castings, reaction uses, long rest -----
+  const play = `
+  <section class="room-section">
+    <h2>Today</h2>
     ${
-      gm
-        ? `<p class="ge-soft">Hatchling start: ${R.STARTING_ARRAY.join(', ')} (nothing above ${R.STARTING_CEILING}). Cap ${R.SCORE_CAP}.</p>
-           ${!c.scores ? `<button class="btn ghost small" type="button" data-act="fill-array">${gmTag} Fill in 13, 12, 12, 10, 10, 8 to rearrange</button>` : ''}
-           <div class="ge-grid">
-             <div class="ge-field"><label for="geSaveProf">Proficient saving throw</label><select id="geSaveProf" data-bind="egg.creature.saveProf" data-rr><option value="">None yet</option>${R.ABILITIES.map((a) => `<option ${c.saveProf === a ? 'selected' : ''}>${a}</option>`).join('')}</select></div>
-             <div class="ge-field"><label for="geAtkAb">Main attack uses</label><select id="geAtkAb" data-bind="egg.creature.attackAbility" data-rr>${R.ABILITIES.map((a) => `<option ${c.attackAbility === a ? 'selected' : ''}>${a}</option>`).join('')}</select></div>
-           </div>`
+      allowance.l1 || allowance.l2 || allowance.l3 || allowance.l3or4 || allowance.signature
+        ? `<h3>Castings used</h3>${tickRow('l1', allowance.l1, 'L1')}${tickRow('l2', allowance.l2, 'L2')}${tickRow('l3', allowance.l3, 'L3')}${tickRow('l3or4', allowance.l3or4, 'L3 or L4')}${tickRow('signature', allowance.signature, 'Signature')}`
         : ''
     }
     ${
-      c.scores
-        ? `<div class="ge-reads">
-            ${readout('Attack bonus', R.signed(pb + m(c.attackAbility)))}
-            ${allowance.cantrips ? readout(`Spell attack (${mental})`, R.signed(pb + m(mental))) : ''}
-            ${allowance.cantrips ? readout('Spell save DC', String(8 + pb + m(mental))) : ''}
-            ${readout('Speed', d.speed)}
-          </div>`
+      c.reaction.name && c.reaction.uses
+        ? `<div class="ge-ticks"><span>${esc(c.reaction.name)}</span>${Array.from({ length: c.reaction.uses }, (_, i) => `<button type="button" class="ge-tick ${i < c.reaction.used ? 'used' : ''}" data-act="rx" data-i="${i}" aria-label="${esc(c.reaction.name)} use ${i + 1}${i < c.reaction.used ? ', used' : ''}"></button>`).join('')}</div>`
+        : '<p class="ge-soft">No custom reaction yet.</p>'
+    }
+    <div class="ge-row">
+      <button class="btn" data-act="long-rest" type="button">Long rest</button>
+      <button class="btn ghost" type="button" data-act="level-up" ${lvl >= 20 ? 'disabled' : ''}>${esc(egg.character || 'My character')} levelled up</button>
+      ${gm ? `<button class="btn ghost" type="button" data-act="level-down" ${lvl <= 1 ? 'disabled' : ''}>${gmTag} Level down</button>` : ''}
+    </div>
+    <p class="ge-soft">Long rest resets today’s castings, reaction uses and training session, and removes 1 exhaustion from ${esc(egg.character || 'your character')}. Its level and proficiency always match ${esc(egg.character || 'your character')}.</p>
+  </section>
+
+  <section class="room-section">
+    <h2>Bond</h2>
+    ${
+      band
+        ? `<div class="ge-care"><strong>${c.careScore}</strong><div><b>${band.bond}</b><p>${band.does}</p></div></div>`
+        : '<p>Care Score not set yet. Your GM sets it at hatching (1 to 10).</p>'
+    }
+    ${
+      gm
+        ? `<div class="ge-row">${[-2, -1, 1, 2].map((n) => `<button class="btn ghost small" type="button" data-act="care" data-n="${n}">${n > 0 ? '+' : '−'}${Math.abs(n)}</button>`).join('')}
+            ${field('geCare', `${gmTag} Care Score`, c.careScore ?? '', { type: 'number', min: 1, max: 10, bind: 'egg.creature.careScore', rr: true })}</div>
+           <p class="ge-soft">±1 for a significant act of care or neglect, ±2 for a defining moment.</p>`
         : ''
     }
   </section>
 
   <section class="room-section">
-    <h2>Growth</h2>
+    <h2>Growth and magic</h2>
     ${
       gm
         ? `<div class="ge-field"><label for="geStage">${gmTag} Growth stage</label><select id="geStage" data-bind="egg.creature.stage" data-rr>${R.STAGES.map((st) => `<option ${c.stage === st ? 'selected' : ''}>${st}</option>`).join('')}</select><small>You decide when it evolves. It never happens automatically at a level. Ascended needs an exceptional story event.</small></div>`
@@ -439,116 +534,100 @@ function creatureTab(s, ctx) {
            ${c.stage !== 'Juvenile' ? `<label class="toggle"><input type="checkbox" data-bind="egg.creature.evoAdult" ${c.evoAdult ? 'checked' : ''}> Adult +1 applied</label>` : ''}`
         : ''
     }
-    ${readout('Flight', R.FLIGHT[c.stage])}
-    ${readout('In fights', R.encounterWeight(c.stage))}
-  </section>
-
-  <section class="room-section">
-    <h2>Magic</h2>
-    ${readout(`Most it can know now (${c.stage})`, R.magicText(allowance))}
+    ${readout(`Most magic it can know now (${c.stage})`, R.magicText(allowance))}
     <p class="ge-soft">L1 to L4 mean castings per long rest, not spell levels it knows. Cantrips can be repeated but still use its action. Every levelled spell needs a fresh command. It casts with its highest mental score${mental ? ` (${mental})` : ''}.</p>
-    ${detail('spells', 'Spells it has learned', { long: true })}
-    ${
-      allowance.l1 || allowance.l2 || allowance.l3 || allowance.l3or4 || allowance.signature
-        ? `<h3>Castings used today</h3>${tickRow('l1', allowance.l1, 'L1')}${tickRow('l2', allowance.l2, 'L2')}${tickRow('l3', allowance.l3, 'L3')}${tickRow('l3or4', allowance.l3or4, 'L3 or L4')}${tickRow('signature', allowance.signature, 'Signature')}`
-        : ''
-    }
-  </section>
+    ${readout('In fights', R.encounterWeight(c.stage))}
+  </section>`;
 
-  <section class="room-section">
-    <h2>Bond</h2>
-    ${
-      band
-        ? `<div class="ge-care"><strong>${c.careScore}</strong><div><b>${band.bond}</b><p>${band.does}</p></div></div>`
-        : '<p>Care Score not set yet. Your GM sets it at hatching (1 to 10).</p>'
-    }
-    ${
-      gm
-        ? `<div class="ge-row">${[-2, -1, 1, 2].map((n) => `<button class="btn ghost small" type="button" data-act="care" data-n="${n}">${n > 0 ? '+' : '−'}${Math.abs(n)}</button>`).join('')}
-            ${field('geCare', `${gmTag} Care Score`, c.careScore ?? '', { type: 'number', min: 1, max: 10, bind: 'egg.creature.careScore', rr: true })}</div>
-           <p class="ge-soft">±1 for a significant act of care or neglect, ±2 for a defining moment.</p>`
-        : ''
-    }
-    <h3>Custom reaction</h3>
-    <p class="ge-soft">Suggested budget as a ${c.stage}: ${R.REACTIONS[c.stage]}.</p>
-    ${
-      gm
-        ? `<div class="ge-grid">${field('geRxName', `${gmTag} Reaction name`, c.reaction.name, { bind: 'egg.creature.reaction.name', rr: true })}${field('geRxUses', `${gmTag} Uses per long rest`, c.reaction.uses, { type: 'number', min: 0, max: 3, bind: 'egg.creature.reaction.uses', rr: true })}</div>`
-        : ''
-    }
-    ${
-      c.reaction.name && c.reaction.uses
-        ? `<div class="ge-ticks"><span>${esc(c.reaction.name)}</span>${Array.from({ length: c.reaction.uses }, (_, i) => `<button type="button" class="ge-tick ${i < c.reaction.used ? 'used' : ''}" data-act="rx" data-i="${i}" aria-label="${esc(c.reaction.name)} use ${i + 1}${i < c.reaction.used ? ', used' : ''}"></button>`).join('')}</div>`
-        : gm
-          ? ''
-          : '<p class="ge-soft">None yet.</p>'
-    }
-    <button class="btn" data-act="long-rest" type="button">Long rest</button>
-    <p class="ge-soft">Resets today’s castings, reaction uses and training session, and removes 1 exhaustion from ${esc(egg.character || 'your character')}.</p>
-  </section>
+  if (!gm) return head + play + laterSection() + exampleSection(ctx);
 
-  <section class="room-section">
-    <h2>Details</h2>
-    ${gm ? '<p class="ge-soft">You can edit everything. The player sees the results.</p>' : ''}
-    <div class="ge-reads">
-      ${detail('sizeType', 'Size, type and alignment')}
-      ${detail('ac', 'Armour Class')}
-      ${detail('speed', 'Speed')}
-      ${detail('skills', 'Skills')}
-      ${detail('senses', 'Senses')}
-      ${detail('languages', 'Languages')}
-      ${detail('resistances', 'Resistances and immunities')}
+  // ----- GM: choices, with everything the rules fix already worked out -----
+  const atk = c.attack;
+  const atkMod = m(c.attackAbility);
+  const setup = `
+  <section class="room-section" id="geSetup">
+    <h2>${gmTag} Your choices</h2>
+    <p class="ge-soft">Worked out for you from the rules: HP, proficiency, initiative, saves, skill bonuses, Passive Perception, attack bonus, damage modifier, spell DC and magic limits. You choose the rest. You can still edit everything.</p>
+
+    <h3>Ability scores</h3>
+    <div class="ge-abs">${scoresRow}</div>
+    <p class="ge-soft">Hatchling start: ${R.STARTING_ARRAY.join(', ')} (nothing above ${R.STARTING_CEILING}). Cap ${R.SCORE_CAP}.</p>
+    ${!c.scores ? `<button class="btn ghost small" type="button" data-act="fill-array">${gmTag} Fill in 13, 12, 12, 10, 10, 8 to rearrange</button>` : ''}
+    <div class="ge-grid">
+      <div class="ge-field"><label for="geSaveProf">Proficient saving throw</label><select id="geSaveProf" data-bind="egg.creature.saveProf" data-rr><option value="">None yet</option>${R.ABILITIES.map((a) => `<option ${c.saveProf === a ? 'selected' : ''}>${a}</option>`).join('')}</select><small>The book: one saving throw that fits its role.</small></div>
     </div>
-    ${gm ? '<p class="ge-soft">Tip: start a line with its name and a full stop (e.g. “Chitin Bash. Melee Attack Roll: +4…”) and the stat block shows the name in bold.</p>' : ''}
-    ${detail('actions', 'Actions and attacks', { long: true })}
+
+    <h3>Skills (choose ${R.MAX_SKILLS === 2 ? 'one or two' : R.MAX_SKILLS})</h3>
+    <div class="ge-skills">${skillBoxes}</div>
+    <p class="ge-soft">Bonus = ability modifier + proficiency, worked out for you. Passive Perception includes Perception if you tick it.</p>
+
+    <h3>Size and type</h3>
+    <div class="ge-grid">
+      ${selectField('geSize', 'Size', c.size, R.SIZES, { bind: 'egg.creature.size' })}
+      ${selectField('geCType', 'Creature type', c.ctype, R.CREATURE_TYPES, { bind: 'egg.creature.ctype', hint: 'One mechanical type at hatching. Words like insectoid or storm describe its form.' })}
+    </div>
+    ${field('geD_sizeType', 'Form and alignment (optional)', d.sizeType, { bind: 'egg.creature.details.sizeType', ph: 'e.g. insectoid; acid, neutral good' })}
+
+    <h3>Armour Class and speed</h3>
+    <div class="ge-grid">
+      ${field('geD_ac', 'Armour Class', d.ac, { bind: 'egg.creature.details.ac', rr: true, ph: R.AC_BANDS[c.stage] || '', hint: R.AC_BANDS[c.stage] ? `The book’s sample band for a ${c.stage}: ${R.AC_BANDS[c.stage]}. Upper end for a genuinely defensive creature.` : '' })}
+      ${field('geD_speed', 'Speed', d.speed, { bind: 'egg.creature.details.speed', rr: true, ph: 'e.g. 25 ft., climb 15 ft.', hint: `${moves ? `The player imagined: ${esc(moves)}. ` : ''}The book sets no fixed speed. Bramblegut as a Hatchling: 25 ft., climb 15 ft.` })}
+    </div>
+
+    <h3>Primary natural attack</h3>
+    <p class="ge-soft">A newly hatched companion normally has one primary natural attack. Training never creates one: a command like “Bite” tells it to use this.</p>
+    <div class="ge-grid">
+      ${field('geAtkName', 'Name', atk.name, { bind: 'egg.creature.attack.name', rr: true, ph: 'e.g. Bite, Chitin Bash' })}
+      <div class="ge-field"><label for="geAtkAb">Uses</label><select id="geAtkAb" data-bind="egg.creature.attackAbility" data-rr>${R.ABILITIES.map((a) => `<option ${c.attackAbility === a ? 'selected' : ''}>${a}</option>`).join('')}</select></div>
+      ${selectField('geAtkKind', 'Melee or ranged', atk.kind, ['Melee', 'Ranged'], { bind: 'egg.creature.attack.kind', blank: null })}
+      ${field('geAtkReach', atk.kind === 'Ranged' ? 'Range' : 'Reach', atk.reach, { bind: 'egg.creature.attack.reach', rr: true, ph: atk.kind === 'Ranged' ? '30/120 ft' : '5 ft' })}
+      ${selectField('geAtkDice', 'Damage dice', atk.dice, R.DAMAGE_DICE, { bind: 'egg.creature.attack.dice' })}
+      ${selectField('geAtkType', 'Damage type', atk.type, R.DAMAGE_TYPES, { bind: 'egg.creature.attack.type' })}
+    </div>
+    <p class="ge-soft">${esc(R.ATTACK_EXAMPLES)}</p>
+    ${x.attack ? `<p class="ge-ok"><b>${esc(x.attack.name)}.</b> ${esc(attackLine(x.attack))}</p>` : c.scores ? '' : '<p class="ge-soft">Attack bonus appears once ability scores are in.</p>'}
+
+    <h3>Senses, languages and defences</h3>
+    <div class="ge-grid">
+      ${detail('senses', 'Extra senses (optional)', { ph: 'e.g. darkvision 60 ft.', hint: x.passive != null ? `Passive Perception ${x.passive} is added for you.` : '' })}
+      ${detail('languages', 'Languages', { ph: 'Understands trained commands' })}
+      ${detail('resistances', 'Resistances and immunities', { ph: 'Only what you approve. An Aspect is not a free grant.' })}
+      ${detail('skills', 'Other skills (optional)', { ph: 'Only if you allow more than two' })}
+    </div>
+
+    <h3>Other abilities</h3>
+    <p class="ge-soft">Start a line with its name and a full stop (e.g. “Stand Guard. Uses its action to…”) and the stat block shows the name in bold.</p>
+    ${detail('actions', 'Other actions', { long: true, ph: 'e.g. Stand Guard. May use its action to protect a doorway or adjacent ally instead of attacking.' })}
+    ${detail('spells', allowance.cantrips ? `Spells it has learned (most now: ${R.magicText(allowance)})` : 'Spells it has learned (none allowed by its infusions)', { long: true })}
     ${detail('bonusActions', 'Bonus actions', { long: true })}
+    <div class="ge-grid">${field('geRxName', 'Custom reaction name', c.reaction.name, { bind: 'egg.creature.reaction.name', rr: true })}${field('geRxUses', 'Uses per long rest', c.reaction.uses, { type: 'number', min: 0, max: 3, bind: 'egg.creature.reaction.uses', rr: true, hint: `Suggested as a ${c.stage}: ${R.REACTIONS[c.stage]}.` })}</div>
     ${detail('reactionText', 'What its reaction does', { long: true })}
     ${detail('traits', 'Traits and temperament', { long: true })}
-    ${detail('flavour', 'Flavour text', { long: true })}
-    ${!gm && !Object.values(d).some(Boolean) ? '<p class="ge-soft">Your GM fills these in.</p>' : ''}
+    ${detail('flavour', 'Flavour text (the player sees this)', { long: true })}
   </section>
 
-  ${
-    gm
-      ? `<section class="room-section ge-gm-only">
-          <h2>${gmTag} Hidden from the player</h2>
-          ${area('geGmPlans', 'Evolution plans and story milestones', c.gmHidden.plans, { bind: 'egg.creature.gmHidden.plans', ph: 'e.g. Ten real interceptions might prompt Juvenile' })}
-          ${area('geGmFuture', 'Future and hereditary stats', c.gmHidden.future, { bind: 'egg.creature.gmHidden.future' })}
-          <div class="ge-grid">
-            ${field('geHitDie', 'Hit Die override', c.hitDie, { type: 'number', min: 4, max: 12, bind: 'egg.creature.hitDie', rr: true, hint: `Infusions give d${R.hitDieFor(c.health)}.` })}
-            ${field('geHpOver', 'HP override (blank uses the rules)', c.hpOverride, { type: 'number', min: 1, bind: 'egg.creature.hpOverride', rr: true, hint: hpCalc != null ? `Rules give ${hpCalc}.` : '' })}
-          </div>
-          <div class="ge-field"><label for="geAspectEdit">Aspect</label><input id="geAspectEdit" value="${esc(aspect)}" data-bind="egg.answers.aspectOther" data-aspect-edit data-rr></div>
-          <button class="btn ghost small" data-act="recalc-hp" type="button">Rework HP using current CON for every level</button>
-        </section>`
-      : ''
-  }
-  <section class="room-section">
-    <h2>Commands it knows</h2>
-    ${commandsKnownHTML(c)}
-    <button class="linkish" data-act="tab" data-tab="training" type="button">Go to training</button>
-  </section>
-
-  <section class="room-section">
-    <h2>Stat block</h2>
-    <p class="ge-soft">${gm ? 'The GM copy includes your hidden notes.' : 'Your copy. Your GM’s hidden notes are never included.'}</p>
-    <div class="ge-sb-wrap">${statBlockHTML(egg, gm)}</div>
-    <div class="ge-row">
-      <button class="btn" data-act="pdf" type="button">Download stat block PDF${gm ? ' (GM copy)' : ''}</button>
-      <span class="ge-soft" id="gePdfMsg" aria-live="polite"></span>
+  <section class="room-section ge-gm-only">
+    <h2>${gmTag} Hidden from the player</h2>
+    ${area('geGmPlans', 'Evolution plans and story milestones', c.gmHidden.plans, { bind: 'egg.creature.gmHidden.plans', ph: 'e.g. Ten real interceptions might prompt Juvenile' })}
+    ${area('geGmFuture', 'Future and hereditary stats', c.gmHidden.future, { bind: 'egg.creature.gmHidden.future' })}
+    <div class="ge-grid">
+      ${field('geHitDie', 'Hit Die override', c.hitDie, { type: 'number', min: 4, max: 12, bind: 'egg.creature.hitDie', rr: true, hint: `Infusions give d${R.hitDieFor(c.health)}.` })}
+      ${field('geHpOver', 'HP override (blank uses the rules)', c.hpOverride, { type: 'number', min: 1, bind: 'egg.creature.hpOverride', rr: true, hint: hpCalc != null ? `Rules give ${hpCalc}.` : '' })}
     </div>
-  </section>
-  ${laterSection()}
-  ${exampleSection(ctx)}`;
+    <div class="ge-field"><label for="geAspectEdit">Aspect</label><input id="geAspectEdit" value="${esc(aspect)}" data-bind="egg.answers.aspectOther" data-aspect-edit data-rr></div>
+    <button class="btn ghost small" data-act="recalc-hp" type="button">Rework HP using current CON for every level</button>
+  </section>`;
+
+  return head + setup + play + laterSection() + exampleSection(ctx);
 }
 
 // ---------- Training tab ----------
 function trainingTab(s) {
   const egg = s.egg;
   if (!egg?.hatched) return `<section class="room-section"><h2>Training</h2><p>Hatch your egg first. Then you can teach it commands here.</p></section>`;
-  const c = egg.creature;
   const gm = s.role === 'gm';
   const pb = R.profBonus(egg.level);
+  const { c, attack: atk } = derive(egg);
 
   const list = c.commands.length
     ? c.commands
@@ -572,6 +651,14 @@ function trainingTab(s) {
             </div>
             <div class="ge-bar" role="progressbar" aria-valuenow="${cmd.points}" aria-valuemin="0" aria-valuemax="${t.target}" aria-label="${esc(cmd.name)} training points"><i style="width:${pct}%"></i></div>
             <p>${cmd.points} / ${t.target} points · ${learned ? (cmd.mastery >= R.MASTERY_NEEDED ? '<b>Mastered</b>' : '<b>Learned</b>') : 'Learning'} · Commanding it costs: ${t.playerCost}</p>
+            ${
+              gm
+                ? `<div class="ge-field"><label for="geUses_${cmd.id}">${gmTag} When commanded, it…</label><select id="geUses_${cmd.id}" data-cmduses="${cmd.id}">${Object.entries(R.COMMAND_USES).map(([k, v]) => `<option value="${k}" ${cmd.uses === k ? 'selected' : ''}>${k === 'attack' && atk ? `Makes its ${esc(atk.name)} attack` : esc(v)}</option>`).join('')}</select></div>
+                   ${cmd.uses === 'attack' && !c.attack.name ? `<p class="ge-warn">It has no natural attack yet. Training can’t create one.</p><button class="btn ghost small" type="button" data-act="name-attack" data-id="${cmd.id}">${gmTag} Make “${esc(cmd.name)}” its natural attack (then set its damage on the Creature tab)</button>` : ''}`
+                : cmd.uses
+                  ? `<p class="ge-soft">${esc(commandDoes(cmd, atk) || R.COMMAND_USES[cmd.uses])}</p>`
+                  : ''
+            }
             ${learned ? `<div class="ge-ticks"><span>Demonstrations (${cmd.mastery}/3)</span>${ticks}</div>` : ''}
             ${gm ? `<div class="ge-row">${field(`gePts_${cmd.id}`, `${gmTag} Points`, cmd.points, { type: 'number', min: 0 }).replace('<input', `<input data-cmdpts="${cmd.id}"`)}</div>` : ''}
           </li>`;
@@ -608,6 +695,7 @@ function trainingTab(s) {
     <form id="geAddCmd" class="ge-grid">
       ${field('geCmdName', 'What you want it to learn', '', { ph: 'e.g. Guard this doorway' })}
       <div class="ge-field"><label for="geCmdType">Type</label><select id="geCmdType">${Object.entries(R.COMMAND_TYPES).map(([k, v]) => `<option value="${k}">${k} (${v.target} points)</option>`).join('')}</select><small>${gm ? 'You decide the type.' : 'Your GM decides the type. Pick your best guess.'}</small></div>
+      <div class="ge-field"><label for="geCmdUses">When commanded, it…</label><select id="geCmdUses">${Object.entries(R.COMMAND_USES).map(([k, v]) => `<option value="${k}">${k === 'attack' && atk ? `Makes its ${esc(atk.name)} attack` : esc(v)}</option>`).join('')}</select><small>An attack command uses the attack it already has. Training never creates a new one.</small></div>
       <div class="ge-span"><button class="btn ghost" type="submit">Add command</button></div>
     </form>
   </section>
@@ -685,17 +773,31 @@ const learnedCommands = (c) =>
     .filter((cmd) => cmd.points >= R.COMMAND_TYPES[cmd.type].target)
     .map((cmd) => ({ ...cmd, mastered: cmd.mastery >= R.MASTERY_NEEDED, cost: R.COMMAND_TYPES[cmd.type].playerCost }));
 
-function commandsKnownHTML(c) {
+// What a command makes the creature do, in words. A command never creates an attack: it points at one it has.
+function commandDoes(cmd, attack) {
+  if (cmd.uses === 'attack') {
+    return attack
+      ? `It makes its ${attack.name} attack (see Actions). Once ordered, it keeps attacking that target each round on its own action, until the target falls or the GM rules it breaks off.`
+      : 'It makes its natural attack, which your GM hasn’t set yet.';
+  }
+  if (cmd.uses === 'cantrip') return 'It casts a cantrip it knows. Cantrip orders carry on like attacks.';
+  return '';
+}
+
+function commandsKnownHTML(c, attack) {
   const known = learnedCommands(c);
-  const learning = c.commands.length - known.length;
+  const learning = c.commands.filter((cmd) => cmd.points < R.COMMAND_TYPES[cmd.type].target);
   const list = known.length
     ? `<ul class="ge-known">${known
         .map(
-          (k) => `<li><b>${esc(k.name)}</b> <span class="ge-pill">${k.type}</span> <span class="ge-pill ${k.mastered ? 'health' : ''}">${k.mastered ? 'Mastered' : `Learned · ${k.mastery}/3 demonstrations`}</span><br><small class="ge-soft">Commanding it costs: ${k.cost}</small></li>`
+          (k) => `<li><b>${esc(k.name)}</b> <span class="ge-pill">${k.type}</span> <span class="ge-pill ${k.mastered ? 'health' : ''}">${k.mastered ? 'Mastered' : `Learned · ${k.mastery}/3 demonstrations`}</span><br><small class="ge-soft">Commanding it costs: ${k.cost}; it uses its action.</small>${commandDoes(k, attack) ? `<br><small>${esc(commandDoes(k, attack))}</small>` : ''}</li>`
         )
         .join('')}</ul>`
     : '<p class="ge-soft">None learned yet. Commands appear here once their training points reach the target.</p>';
-  return list + (learning ? `<p class="ge-soft">${learning} still being learned.</p>` : '');
+  const still = learning.length
+    ? `<p class="ge-soft">Still learning: ${learning.map((cmd) => `${esc(cmd.name)} (${cmd.points}/${R.COMMAND_TYPES[cmd.type].target})`).join(', ')}.</p>`
+    : '';
+  return list + still;
 }
 
 // ---------- 2024-style stat block ----------
@@ -713,17 +815,11 @@ function sbLines(text) {
 }
 
 export function statBlockHTML(egg, gm) {
-  const c = egg.creature;
+  const x = derive(egg);
+  const { c, lvl, pb, hp, allowance, aspect } = x;
   const d = c.details;
-  const lvl = egg.level;
-  const pb = R.profBonus(lvl);
-  ensureHP(c, lvl);
-  const hpCalc = c.scores ? R.hitPoints(c.hitDie, c.conByLevel) : null;
-  const hp = c.hpOverride !== '' && c.hpOverride != null ? c.hpOverride : hpCalc;
   const m = (a) => (c.scores ? R.mod(c.scores[a]) : 0);
-  const aspect = egg.answers.aspect === 'Other' ? egg.answers.aspectOther || 'Other' : egg.answers.aspect;
-  const allowance = R.magicAllowance(c.health, c.stage);
-  const mental = c.scores ? ['INT', 'WIS', 'CHA'].reduce((best, a) => (c.scores[a] > c.scores[best] ? a : best), 'INT') : 'WIS';
+  const mental = x.mental || 'WIS';
   const dash = '—';
   const band = c.careScore ? R.careBand(c.careScore) : null;
 
@@ -734,8 +830,11 @@ export function statBlockHTML(egg, gm) {
   };
   const table = (list) => `<table class="ge-sb-ab"><thead><tr><th></th><th></th><th>Mod</th><th>Save</th></tr></thead><tbody>${list.map(abil).join('')}</tbody></table>`;
 
-  const senses = d.senses && /passive/i.test(d.senses) ? d.senses : [d.senses, c.scores ? `Passive Perception ${10 + m('WIS')}` : ''].filter(Boolean).join('; ');
+  const passive = x.passive != null ? `Passive Perception ${x.passive}` : '';
+  const senses = d.senses && /passive/i.test(d.senses) ? d.senses : [d.senses, passive].filter(Boolean).join('; ');
+  const skills = [x.skills.map((k) => `${k.name} ${R.signed(k.bonus)}`).join(', '), d.skills].filter(Boolean).join(', ');
   const line = (label, value) => (value ? `<p><b>${label}</b> ${esc(value)}</p>` : '');
+  const typeLine = x.sizeType ? `${x.sizeType}${d.sizeType ? ` (${d.sizeType})` : ''}` : d.sizeType || `${c.stage} Genesis Creature (${aspect})`;
 
   const spellcasting = allowance.cantrips
     ? `<p><b><i>Spellcasting.</i></b> ${esc(c.name)} casts using ${mental}${c.scores ? ` (spell save DC ${8 + pb + m(mental)}, ${R.signed(pb + m(mental))} to hit with spell attacks)` : ''}. Most it can know as a ${c.stage}: ${esc(R.magicText(allowance))}.${
@@ -749,19 +848,21 @@ export function statBlockHTML(egg, gm) {
         : sbLines(d.reactionText)
       : '';
   const known = learnedCommands(c);
+  const attack = x.attack ? `<p><b><i>${esc(x.attack.name)}.</i></b> ${esc(attackLine(x.attack))}</p>` : '';
+  const actions = attack + sbLines(d.actions);
 
   return `
   <article class="ge-sb" id="geStatBlock">
     <header>
       <h3>${esc(c.name)}</h3>
-      <p class="ge-sb-type">${esc(d.sizeType || `${c.stage} Genesis Creature (${aspect})`)}</p>
+      <p class="ge-sb-type">${esc(typeLine)}</p>
     </header>
     <div class="ge-sb-rule"></div>
     <p><b>AC</b> ${esc(d.ac || dash)} <span class="ge-sb-gap"></span><b>Initiative</b> ${c.scores ? `${R.signed(m('DEX'))} (${10 + m('DEX')})` : dash}</p>
     <p><b>HP</b> ${hp ?? dash} (level ${lvl}; d${c.hitDie} Hit Die)</p>
     <p><b>Speed</b> ${esc(d.speed || dash)}</p>
     <div class="ge-sb-abs">${table(['STR', 'DEX', 'CON'])}${table(['INT', 'WIS', 'CHA'])}</div>
-    ${line('Skills', d.skills)}
+    ${line('Skills', skills)}
     ${line('Resistances and Immunities', d.resistances)}
     ${line('Senses', senses)}
     ${line('Languages', d.languages || 'Understands trained commands')}
@@ -776,7 +877,7 @@ export function statBlockHTML(egg, gm) {
     ${sbLines(d.traits)}
 
     <h4>Actions</h4>
-    ${sbLines(d.actions) || '<p><i>Its GM adds its natural attack.</i></p>'}
+    ${actions || '<p><i>Natural attack not set yet. Your GM chooses it.</i></p>'}
     ${spellcasting}
     ${d.bonusActions ? `<h4>Bonus Actions</h4>${sbLines(d.bonusActions)}` : ''}
     ${reaction ? `<h4>Reactions</h4>${reaction}` : ''}
@@ -784,7 +885,7 @@ export function statBlockHTML(egg, gm) {
     <h4>Commands</h4>
     ${
       known.length
-        ? known.map((k) => `<p><b><i>${esc(k.name)}.</i></b> ${k.type}, ${k.mastered ? 'mastered' : `learned (${k.mastery}/3 demonstrations)`}. Costs ${k.cost.toLowerCase()}; uses its action.</p>`).join('')
+        ? known.map((k) => `<p><b><i>${esc(k.name)}.</i></b> ${k.type}, ${k.mastered ? 'mastered' : `learned (${k.mastery}/3 demonstrations)`}. Costs ${k.cost.toLowerCase()}; uses its action.${commandDoes(k, x.attack) ? ` ${esc(commandDoes(k, x.attack))}` : ''}</p>`).join('')
         : '<p><i>No commands learned yet.</i></p>'
     }
     ${d.flavour ? `<p class="ge-sb-flavour">${esc(d.flavour)}</p>` : ''}
@@ -1258,6 +1359,11 @@ export async function render(host, { card, sample, param }) {
       case 'finalise':
         c.finalised = true;
         break;
+      case 'name-attack': {
+        const cmd = c.commands.find((x) => x.id === b.dataset.id);
+        upgrade(c).attack.name = cmd.name;
+        break;
+      }
       case 'pdf':
         downloadPDF(state.egg, state.role === 'gm', host.querySelector('#gePdfMsg'));
         return;
@@ -1337,6 +1443,11 @@ export async function render(host, { card, sample, param }) {
       if (t.checked && i < 0) arr.push(t.value);
       if (!t.checked && i >= 0) arr.splice(i, 1);
       save();
+      if (t.hasAttribute('data-rr')) draw(`#${t.id}`);
+    } else if (t.dataset.cmduses) {
+      c.commands.find((x) => x.id === t.dataset.cmduses).uses = t.value;
+      save();
+      draw();
     } else if (t.dataset.score) {
       if (!c.scores) c.scores = Object.fromEntries(R.ABILITIES.map((a) => [a, 10]));
       const n = Math.min(R.SCORE_CAP, Math.max(1, parseInt(t.value, 10) || 10));
@@ -1424,7 +1535,9 @@ export async function render(host, { card, sample, param }) {
     } else if (f.id === 'geAddCmd') {
       const name = f.querySelector('#geCmdName').value.trim();
       if (!name) return;
-      egg.creature.commands.push({ id: uid(), name, type: f.querySelector('#geCmdType').value, points: 0, mastery: 0, log: [] });
+      const atkName = upgrade(egg.creature).attack.name.trim().toLowerCase();
+      const uses = f.querySelector('#geCmdUses').value || (atkName && atkName === name.toLowerCase() ? 'attack' : '');
+      egg.creature.commands.push({ id: uid(), name, type: f.querySelector('#geCmdType').value, uses, points: 0, mastery: 0, log: [] });
     } else if (f.id === 'geTrain') {
       const roll = parseInt(f.querySelector('#geTrRoll').value, 10);
       if (!(roll >= 1 && roll <= 20)) return f.querySelector('#geTrRoll').focus();

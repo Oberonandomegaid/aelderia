@@ -130,7 +130,7 @@ test('GM writes and reveals; the player only ever sees what was revealed to them
   await openAnnals(page, 'Your Annals');
   await page.locator('.an-timeline').getByRole('heading', { name: 'Sample entry one (placeholder)' }).waitFor();
   assert.equal(await page.getByRole('heading', { name: 'New from your GM' }).count(), 0);
-  await page.getByRole('button', { name: /History/ }).click();
+  await page.locator('.an-filter').getByRole('button', { name: /History/ }).click();
   await page.locator('.an-timeline').getByText('Revealed by').waitFor();
   await page.getByRole('button', { name: /Discoveries/ }).click();
   await page.getByText('Nothing of this kind yet.').waitFor();

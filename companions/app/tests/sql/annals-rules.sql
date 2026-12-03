@@ -98,4 +98,27 @@ do $$ begin insert into history_unlocks (page_id, player) values ('page-two', au
 select pg_temp.as_('00000000-0000-0000-0000-00000000000c');
 do $$ begin if (select count(*) from history_pages) <> 0 then raise exception 'FAIL other player sees'; end if; raise notice 'ok: one player''s unlock does not unlock for others'; end $$;
 
+-- ---------- Library: publication codes and private library rows (3 Dec 2026) ----------
+reset role;
+insert into publication_codes (code, pub_id) values ('PUBX2222', 'troll-bridge');
+set role anon;
+select set_config('request.jwt.claims', '{}', false);
+do $$ begin perform unlock_publication('PUBX2222'); raise exception 'FAIL anon pub unlock'; exception when insufficient_privilege then raise notice 'ok: signed out cannot unlock a book'; end $$;
+do $$ begin perform 1 from library_saves; raise exception 'FAIL anon library'; exception when insufficient_privilege then raise notice 'ok: signed out cannot read libraries'; end $$;
+set role authenticated;
+select pg_temp.as_('00000000-0000-0000-0000-00000000000b');
+do $$ begin perform 1 from publication_codes; raise exception 'FAIL pub codes readable'; exception when insufficient_privilege then raise notice 'ok: book codes never readable'; end $$;
+do $$ begin perform unlock_publication('NOPE9999'); raise exception 'FAIL'; exception when raise_exception then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: wrong book code refused'; end $$;
+do $$ begin if unlock_publication('pubx-2222') <> 'troll-bridge' then raise exception 'FAIL pub unlock'; end if; raise notice 'ok: book code unlocks its book'; end $$;
+do $$ begin insert into publication_unlocks (pub_id, player) values ('crimson-dawn', auth.uid()); raise exception 'FAIL self pub unlock'; exception when insufficient_privilege then raise notice 'ok: cannot add a book without its code'; end $$;
+insert into library_saves (player, data) values (auth.uid(), '{"diary":[{"text":"private"}]}');
+update library_saves set data = '{"diary":[{"text":"private, changed"}]}' where player = auth.uid();
+do $$ begin if (select count(*) from publication_unlocks) <> 1 or (select count(*) from library_saves) <> 1 then raise exception 'FAIL own rows'; end if; raise notice 'ok: I see my book and my library'; end $$;
+select pg_temp.as_('00000000-0000-0000-0000-00000000000c');
+do $$ begin if (select count(*) from publication_unlocks) <> 0 or (select count(*) from library_saves) <> 0 then raise exception 'FAIL other player reads'; end if; raise notice 'ok: another player sees none of it'; end $$;
+do $$ begin insert into library_saves (player, data) values ('00000000-0000-0000-0000-00000000000b', '{}'); raise exception 'FAIL writes other library'; exception when insufficient_privilege or unique_violation then raise notice 'ok: cannot write someone else''s library'; end $$;
+update library_saves set data = '{}' where player = '00000000-0000-0000-0000-00000000000b';
+reset role;
+do $$ begin if (select data->'diary'->0->>'text' from library_saves where player = '00000000-0000-0000-0000-00000000000b') <> 'private, changed' then raise exception 'FAIL other player changed it'; end if; raise notice 'ok: nobody else can change it'; end $$;
+
 select 'ALL ANNALS RULES OK' as done;

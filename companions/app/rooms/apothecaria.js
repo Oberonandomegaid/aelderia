@@ -55,7 +55,7 @@ export const blankApothecary = (name = '') => ({
   diary: [],
 });
 const blankHidden = () => ({ secrets: {}, notes: '' });
-const GM_DEFAULTS = { name: '', effect: '', saveDC: '', damage: '', radius: '', duration: '', advantage: false, note: '', later: false, flawText: '', override: '', split: false };
+const GM_DEFAULTS = { name: '', effect: '', saveDC: '', damage: '', radius: '', duration: '', advantage: false, note: '', later: false, flawText: '', override: '', split: false, prefillKey: '', refilled: false };
 
 function newBrew() {
   return {
@@ -745,6 +745,7 @@ export async function render(host, { card, sample, param }) {
         const hr = c.h.rows.find((r) => r.herb === p.name);
         return `<li>${affPill(p.affinity)} <b>${esc(p.name)}</b>${b.pot.filter((x) => x === p.name).length > 1 ? ` × ${b.pot.filter((x) => x === p.name).length}` : ''}${hr?.band ? ` ${pill(R.HARMONY[hr.band].title, hr.band)}` : ''}
           <p>${esc(p.effect)}</p>
+          ${R.meantForOther(p.effect, b.kind) ? `<p class="ap-warn">The book writes this for ${esc(R.kindWords(R.writtenFor(p.effect)))}, not ${b.kind === 'ointment' ? 'an ointment' : `a ${esc(R.KINDS[b.kind].short.toLowerCase())} potion`}. It isn’t copied into this brew’s effect. Your GM decides what it does here.</p>` : ''}
           <details><summary>What ${esc(p.affinity)} herbs can do in ${b.kind === 'ointment' ? 'an ointment' : `a ${R.KINDS[b.kind].short.toLowerCase()}`}</summary><ul>${(GUIDE[p.affinity]?.[b.kind] || []).map((g) => `<li>${esc(g)}</li>`).join('')}</ul></details></li>`;
       })
       .join('')}</ul>
@@ -859,18 +860,41 @@ export async function render(host, { card, sample, param }) {
   }
 
   // ----- GM: decisions, not paperwork -----
+  // The GM screen arrives filled in, but only with what fits this brew:
+  // - herbs whose printed text is written for another kind of brew are not copied in (the GM sees them, flagged);
+  // - Lost herbs add nothing; the player's aim stays in the request, not on the player's card;
+  // - a save DC only when the copied text calls for a save, or for a throwable flask;
+  // - if the player changes the brew after the GM looked, it is filled in again from the new brew.
+  const brewKey = (b, c) => JSON.stringify([b.kind, [...b.pot].sort(), b.binder, c.h.rows.map((r) => [r.herb, r.band])]);
   function gmPrefill(b, c) {
     const g = b.gm;
-    if (g.prefilled) return;
-    const lost = new Set(c.h.rows.filter((r) => r.band === 'lost').map((r) => r.herb));
-    const parts = c.herbs.filter((p) => !lost.has(p.name)).map((p) => `${p.name}: ${p.effect}`);
+    const key = brewKey(b, c);
+    if (g.prefilled && g.prefillKey === key) return;
+    if (g.prefilled && !g.prefillKey) {
+      // Filled in before this fix: keep whatever the GM already has.
+      g.prefillKey = key;
+      return;
+    }
+    if (g.prefilled) {
+      // The brew changed: start again from the new brew, so nothing from the old pot carries over.
+      Object.assign(g, { name: '', effect: '', saveDC: '', damage: '', radius: '', duration: '' });
+      g.refilled = true;
+    }
+    const parts = usable(b, c).map((p) => `${p.name}: ${p.effect}`);
     g.name = g.name || b.name || brewLabel(b);
-    g.effect = g.effect || [b.hope ? `Aim: ${b.hope}` : '', ...parts].filter(Boolean).join('\n');
-    g.saveDC = g.saveDC || (c.def.saveDC ? String(c.def.saveDC) : '');
+    g.effect = g.effect || parts.join('\n');
+    const wantsSave = b.kind === 'throw' || parts.some((t) => /\bsave\b/i.test(t));
+    g.saveDC = g.saveDC || (wantsSave && c.def.saveDC ? String(c.def.saveDC) : '');
     g.damage = g.damage || (b.kind === 'throw' && c.def.damage ? `${c.def.damage} (if no damage is printed)` : '');
     g.radius = g.radius || c.def.radius;
     g.duration = g.duration || c.def.duration;
     g.prefilled = true;
+    g.prefillKey = key;
+  }
+  // Herbs that still work in this brew and whose printed text suits this kind of brew.
+  function usable(b, c) {
+    const lost = new Set(c.h.rows.filter((r) => r.band === 'lost').map((r) => r.herb));
+    return c.herbs.filter((p) => !lost.has(p.name) && !R.meantForOther(p.effect, b.kind));
   }
   function gmScreen(a, b, c) {
     gmPrefill(b, c);
@@ -890,7 +914,9 @@ export async function render(host, { card, sample, param }) {
     <section class="room-section ap-gm">
       <h2>${gmTag} The brew the player gets</h2>
       ${field('apGName', 'Name', g.name, { bind: 'b.gm.name' })}
-      ${area('apGEffect', 'What it does (the player sees this)', g.effect, { bind: 'b.gm.effect', hint: 'Filled in from the herbs and the player’s aim. Edit it into the final effect.' })}
+      ${g.refilled ? '<p class="ap-warn">The player changed this brew since you last looked, so these boxes were filled in again from the new brew.</p>' : ''}
+      ${b.hope ? `<p><b>The player is aiming for:</b> “${esc(b.hope)}”</p>` : ''}
+      ${area('apGEffect', 'What it does (the player sees this)', g.effect, { bind: 'b.gm.effect', hint: 'Filled in only from herb effects the book writes for this kind of brew. Edit it into the final effect. Nothing is invented for you.' })}
       <div class="ap-row">
         ${field('apGSave', 'Saving throw DC', g.saveDC, { bind: 'b.gm.saveDC', ph: 'None' })}
         ${b.kind === 'throw' ? field('apGDmg', 'Damage', g.damage, { bind: 'b.gm.damage', ph: 'None' }) : ''}
@@ -1331,6 +1357,7 @@ export async function render(host, { card, sample, param }) {
     } else if (act === 'gm-approve') {
       b.status = 'approved';
       b.gm.later = false;
+      b.gm.refilled = false;
       log(a, `The GM approved ${brewLabel(b)}.`);
       notice = 'Approved. The player can start brewing.';
     } else if (act === 'gm-later') {

@@ -138,10 +138,12 @@ test('a brew from satchel to bottle: pot, binder, Harmony, GM screen, hours, che
   await page.getByRole('heading', { name: 'Waiting for your GM' }).waitFor();
   assert.ok(await noSideScroll(page));
 
-  // The GM's screen arrives filled in from the herbs and the player's aim.
+  // The GM's screen arrives filled in from the herbs. The player's aim is shown to the GM, not pasted onto the card.
   await asGM(page);
   await page.getByRole('heading', { name: /The brew the player gets/ }).waitFor();
-  assert.match(await page.locator('#apGEffect').inputValue(), /Aim: Fiery breath[\s\S]*Emberberry: When brewed and drunk/);
+  await page.getByText('The player is aiming for:', { exact: false }).waitFor();
+  assert.match(await page.locator('#apGEffect').inputValue(), /Emberberry: When brewed and drunk/);
+  assert.doesNotMatch(await page.locator('#apGEffect').inputValue(), /Aim:/);
   assert.equal(await page.locator('#apGSave').inputValue(), '12');
   assert.equal(await page.locator('#apGName').inputValue(), 'Dragon’s Cough');
   await page.locator('#apGEffect').fill('As an action, breathe a 15 ft cone of fire (1d6 fire, DC 12 Dex for half). A freezing fog then lightly obscures the cone for 1 round.');
@@ -296,6 +298,55 @@ test('a mishap bottles nothing; stock, binder kind and station limits are checke
   assert.equal(await page.locator('.ap-card').count(), 0, 'nothing bottled');
   await page.locator('.ap-inv-row', { hasText: 'Charpod' }).getByText('× 1').waitFor();
   assert.ok(await noSideScroll(page));
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+// Testing feedback, 3 Dec 2026: an ointment came out with damage meant for a thrown potion.
+// Herb text the book writes for another kind of brew is flagged and not copied; no save DC unless the text needs one;
+// a brew changed after the GM looked is filled in again, so nothing carries over from the old pot.
+test('an ointment only gets herb effects written for ointments; changed brews are refilled', { skip }, async () => {
+  const { ctx, page, errors } = await open();
+  await start(page);
+  await door(page, 'The Satchel');
+  await addHerb(page, 'Fire', 'Sparkspore', 1);
+  await addHerb(page, 'Fire', 'Cinderroot', 1);
+  await addBinder(page, 'Witchhazel Salve', 1);
+  await home(page);
+  await door(page, 'The Brewing Table');
+  await page.getByRole('button', { name: 'Make a new brew' }).click();
+  await page.getByRole('button', { name: /Ointment/ }).click();
+  await next(page);
+  for (const h of ['Sparkspore', 'Cinderroot']) {
+    await page.locator('#apPotHerb').selectOption(h);
+    await page.getByRole('button', { name: 'Add to the pot' }).click();
+  }
+  await next(page);
+  await page.locator('#apBinder').selectOption('Witchhazel Salve');
+  await next(page);
+  // The player is told up front which herb text doesn't fit an ointment.
+  await page.getByText('The book writes this for a thrown potion, not an ointment.', { exact: false }).waitFor();
+  await page.getByRole('button', { name: '6. Send' }).click();
+  await page.getByRole('button', { name: 'Ask my GM' }).click();
+
+  await asGM(page);
+  await page.getByRole('heading', { name: /The brew the player gets/ }).waitFor();
+  const effect = await page.locator('#apGEffect').inputValue();
+  assert.match(effect, /Cinderroot: When brewed into a suitable weapon ointment/);
+  assert.doesNotMatch(effect, /Sparkspore|2d6/, 'thrown-potion damage is not copied into an ointment');
+  assert.equal(await page.locator('#apGSave').inputValue(), '', 'no save DC: nothing in the copied text calls for a save');
+  await shot(page, '16-ointment-gm', '.ap-gm');
+
+  // Sent back, the player takes Cinderroot out; the GM screen refills from the new pot.
+  await page.getByRole('button', { name: 'Send back to the player' }).click();
+  await asPlayer(page);
+  await page.getByRole('button', { name: '2. Pot' }).click();
+  await page.getByRole('button', { name: 'Take Cinderroot out' }).click();
+  await page.getByRole('button', { name: '6. Send' }).click();
+  await page.getByRole('button', { name: 'Ask my GM' }).click();
+  await asGM(page);
+  await page.getByText('The player changed this brew since you last looked', { exact: false }).waitFor();
+  assert.doesNotMatch(await page.locator('#apGEffect').inputValue(), /Cinderroot/, 'nothing carries over from the old pot');
   assert.deepEqual(errors, []);
   await ctx.close();
 });

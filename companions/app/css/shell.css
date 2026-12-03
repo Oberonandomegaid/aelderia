@@ -86,6 +86,7 @@ body[data-scene="journal"]{background:#3a2213}
 .entry-arcane-forge{border-left:6px solid #8a2f1d}
 .entry-apothecaria{border-left:6px solid #2f6b4f}
 .entry-annals{border-left:6px solid #8a6a3a}
+.entry-adventures{border-left:6px solid #3c4a2a}
 .books-first{text-align:center;color:#6b5a43;font-size:14px;margin:22px 0 0}
 @media (min-width:640px){.contents{grid-template-columns:1fr 1fr}.entry{grid-template-columns:1fr}.entry .art-ph{aspect-ratio:16/10}}
 

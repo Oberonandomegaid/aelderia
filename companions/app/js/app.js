@@ -103,6 +103,14 @@ async function renderRoom(id, param) {
     if (location.hash !== startHash) return; // user moved on while loading
     if (mod.styles) useStyles(mod.styles);
     view.innerHTML = '';
+    // GMs: every player's creature, forger or apothecary handed to you, at the top of those rooms.
+    if (!param && ['genesis-egg', 'arcane-forge', 'apothecaria'].includes(id) && cloud.configured() && cloud.hasSavedSession()) {
+      const strip = document.createElement('div');
+      strip.className = 'fm-gm-wrap';
+      strip.hidden = true;
+      view.appendChild(strip);
+      import('./find-me.js').then((fm) => fm.gmPlayers(strip, id)).catch(() => {});
+    }
     const host = document.createElement('div');
     host.className = `room room-${id}${reduceMotion() ? '' : ' enter'}`;
     view.appendChild(host);
@@ -158,6 +166,8 @@ function route() {
 
 window.addEventListener('hashchange', route);
 route();
+// Signed in: linked people see you as "here now" while the app is open.
+if (cloud.configured() && cloud.hasSavedSession()) import('./find-me.js').then((fm) => fm.startHeartbeat()).catch(() => {});
 
 // Offline support and "Add to Home Screen". Skipped on file:// and in tests.
 if ('serviceWorker' in navigator && location.protocol === 'https:') {

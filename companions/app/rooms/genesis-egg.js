@@ -1163,7 +1163,22 @@ export async function render(host, { card, sample, param }) {
     } else writeStore(KEY, rest);
   };
 
+  // Link to my GM: pick a GM whose table you joined (one tap), or show a code for a GM you haven't linked to yet.
   async function showLinkCode() {
+    const box = host.querySelector('#geLinkBox');
+    const fm = await import('../js/find-me.js');
+    await fm.pickGm(box, {
+      rowId: online.row.id,
+      thing: device.eggName(state.egg) || 'your creature',
+      onCode: () => showCodeOnly(),
+      onHanded: async (res) => {
+        await reloadOnline('');
+        notice = `Handed to ${res.gm_name || online.gmName || 'your GM'}. Your GM can now edit this creature.`;
+        draw();
+      },
+    });
+  }
+  async function showCodeOnly() {
     const box = host.querySelector('#geLinkBox');
     try {
       const c = await cloud.makeCode('gm', online.row.id);

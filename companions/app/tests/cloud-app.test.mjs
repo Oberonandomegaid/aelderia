@@ -88,6 +88,7 @@ test('player, GM and friend with real accounts', { skip, timeout: 120000 }, asyn
   await p.goto(`${base}#/room/genesis-egg`);
   await p.getByText('Saved to your account.').waitFor();
   await p.getByRole('button', { name: 'Link to my GM' }).click();
+  await p.getByRole('button', { name: 'Show a code instead' }).click();
   const code = (await p.locator('.code-big').innerText()).trim();
   assert.match(code, /^[A-Z2-9]{6}$/);
   await p.locator('.code-qr svg').waitFor();

@@ -119,6 +119,7 @@ function renderSignIn(view, mode = 'in') {
     } catch (err) {
       return say(msg, err.message, 'error');
     }
+    import('./find-me.js').then((fm) => fm.startHeartbeat()).catch(() => {});
     let back = null;
     try { back = sessionStorage.getItem(RETURN); sessionStorage.removeItem(RETURN); } catch {}
     const code = sessionStorage.getItem(PENDING);
@@ -131,7 +132,7 @@ function renderSignIn(view, mode = 'in') {
 }
 
 async function renderSignedIn(view, user) {
-  let profile, mine, table, friendList;
+  let profile, mine, table, friendList, linked;
   try {
     profile = await cloud.myProfile();
     [mine, friendList, table] = await Promise.all([
@@ -139,6 +140,7 @@ async function renderSignedIn(view, user) {
       cloud.friends(),
       profile.role === 'gm' ? cloud.tableCreatures() : Promise.resolve([]),
     ]);
+    linked = await cloud.myPeople().catch(() => []);
   } catch (e) {
     frame(view, { head: '<h1>Account</h1>', body: `<section class="acct-card"><p class="acct-msg error" role="alert">${esc(e.message)}</p><button class="btn" id="acctRetry">Try again</button></section>` });
     view.querySelector('#acctRetry').onclick = () => renderAccount(view);
@@ -180,7 +182,7 @@ async function renderSignedIn(view, user) {
           <button type="button" data-role="player" aria-pressed="${!gm}">Player</button>
           <button type="button" data-role="gm" aria-pressed="${gm}">GM</button>
         </div>
-        <p class="acct-small">${gm ? 'As a GM you can link players’ creatures by their code, then edit anything on them. Your hidden notes are never shown to players.' : 'Players raise creatures and show their GM a code to link them.'}</p>
+        <p class="acct-small">${gm ? 'As a GM, players at your table hand you their creatures by tapping your name. You can then edit anything on them. Your hidden notes are never shown to players.' : 'Players join their GM’s table once, then hand creatures to the GM by tapping the GM’s name.'}</p>
         <p class="acct-msg" id="acctYouMsg" hidden></p>
         <p class="acct-small">Email: ${esc(user.email || '')} (only you see this)</p>
         <button type="button" class="btn ghost" id="acctOut">Sign out</button>
@@ -209,7 +211,27 @@ async function renderSignedIn(view, user) {
       ${
         gm
           ? `<section class="acct-card"><h2>Your table</h2>
-              ${table.length ? `<ul class="acct-list">${tableHTML}</ul>` : '<p class="acct-small">No creatures linked yet. Ask a player to open their creature and tap “Link to my GM”.</p>'}
+              ${table.length ? `<ul class="acct-list">${tableHTML}</ul>` : '<p class="acct-small">Nothing handed to you yet. Show players your table code once (Library, Annals of History). Then they tap your name to hand you their creatures, forgers and apothecaries.</p>'}
+            </section>`
+          : ''
+      }
+
+      ${
+        !gm
+          ? `<section class="acct-card"><h2>Your GMs</h2>
+              ${(() => {
+                const gms = linked.filter((p) => p.my_gm && p.role === 'gm');
+                if (!gms.length) return '<p class="acct-small">Join your GM’s table once: type or scan their table code above. After that you hand things to them by tapping their name, with no more codes.</p>';
+                return `<ul class="acct-list">${gms
+                  .map(
+                    (g) => `<li class="acct-item fm-person${g.here ? ' fm-here' : ''}"><span class="fm-dot" aria-hidden="true"></span>
+                      <span class="fm-who"><b>${esc(nameOf(g))}</b><small>${g.here ? 'Here now' : 'Your GM'}</small></span>
+                      <button type="button" class="btn small" data-hand-all="${g.id}" data-name="${esc(nameOf(g))}">Hand everything to ${esc(nameOf(g))}</button></li>`
+                  )
+                  .join('')}</ul>
+                  <p class="acct-small">“Hand everything” gives every creature, forger and apothecary that has no GM yet. Or hand them over one at a time with “Link to my GM” inside each one.</p>`;
+              })()}
+              <p class="acct-msg" id="acctHandMsg" hidden></p>
             </section>`
           : ''
       }
@@ -241,6 +263,20 @@ async function renderSignedIn(view, user) {
         }
       </section>`,
   });
+
+  // Your GMs: hand everything with no GM yet to that GM.
+  view.querySelectorAll('[data-hand-all]').forEach((b) =>
+    b.addEventListener('click', async (e) => {
+      const msg = view.querySelector('#acctHandMsg');
+      try {
+        const n = await busy(e.currentTarget, () => cloud.handAllToGm(b.dataset.handAll));
+        say(msg, n ? `Handed ${n} to ${b.dataset.name}.` : 'Everything you have is already with a GM.');
+        setTimeout(() => renderAccount(view), 1200);
+      } catch (err) {
+        say(msg, err.message, 'error');
+      }
+    })
+  );
 
   // You
   const youMsg = view.querySelector('#acctYouMsg');

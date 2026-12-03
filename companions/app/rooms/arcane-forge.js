@@ -991,8 +991,8 @@ export async function render(host, { card, sample, param }) {
 
   function linkHelp() {
     if (!online) return `<p>On this phone: hand it to your GM, who switches to <b>GM</b> view at the top.</p>`;
-    if (online.lock === 'player') return `<p>Your GM, <b>${esc(online.gmName)}</b>, sees this under <b>Your table</b>. Or show them this QR to open it straight away.</p><button type="button" class="btn ghost small" data-act="show-open-qr">Show my GM a QR</button><div id="afQrBox"></div>`;
-    return `<p>Link your GM first. They scan this QR, then they can approve your projects.</p><button type="button" class="btn small" data-act="link-gm">Link to my GM</button><div id="afQrBox"></div>`;
+    if (online.lock === 'player') return `<p>Your GM, <b>${esc(online.gmName)}</b>, finds this in their players’ list at the top of the Arcane Forge. Or show them this QR to open it straight away.</p><button type="button" class="btn ghost small" data-act="show-open-qr">Show my GM a QR</button><div id="afQrBox"></div>`;
+    return `<p>Link your GM first: tap their name, or show them a QR code. Then they can approve your projects.</p><button type="button" class="btn small" data-act="link-gm">Link to my GM</button><div id="afQrBox"></div>`;
   }
 
   // ----- The rolls, one stage at a time, typed in from the real dice -----
@@ -1861,7 +1861,22 @@ export async function render(host, { card, sample, param }) {
     l.dataset.roomCss = l.href;
     document.head.appendChild(l);
   }
+  // Link to my GM: pick a GM whose table you joined (one tap), or show a code for a GM you haven't linked to yet.
   async function showLinkCode() {
+    const box = host.querySelector('#afQrBox');
+    const fm = await import('../js/find-me.js');
+    await fm.pickGm(box, {
+      rowId: online.row.id,
+      thing: state.f.name || 'your forger',
+      onCode: () => showCodeOnly(),
+      onHanded: async (res) => {
+        await reloadOnline('');
+        notice = `Handed to ${res.gm_name || online.gmName || 'your GM'}. Your GM can now approve this project.`;
+        draw();
+      },
+    });
+  }
+  async function showCodeOnly() {
     const box = host.querySelector('#afQrBox');
     try {
       const c = await cloud.makeCode('gm', online.row.id);

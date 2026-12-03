@@ -57,6 +57,7 @@ test('player links a GM by code; GM approves and reveals from their own account'
   await page.getByRole('button', { name: 'Next' }).click();
   await page.getByRole('button', { name: 'Ask my GM' }).click();
   await page.getByRole('button', { name: 'Link to my GM' }).click();
+  await page.getByRole('button', { name: 'Show a code instead' }).click();
   await page.getByRole('heading', { name: 'Link Brannoc Ashgrip to your GM' }).waitFor();
   const code = (await page.locator('.code-big').innerText()).trim();
   assert.match(code, /^[A-Z2-9]{6}$/);

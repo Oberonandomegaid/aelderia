@@ -71,7 +71,7 @@ test('two players trade an item, a material and a brew; everything moves at once
   await page.getByRole('heading', { name: 'Open trades' }).waitFor();
   await shot('01-market');
   await page.getByRole('button', { name: 'Start a trade' }).click();
-  await page.getByRole('button', { name: 'Someone here: show a code' }).click();
+  await page.getByRole('button', { name: 'Show a code' }).click();
   const code = (await page.locator('.code-big').innerText()).trim();
   assert.match(code, /^[A-Z2-9]{6}$/);
 

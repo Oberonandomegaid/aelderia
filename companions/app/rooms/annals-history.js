@@ -5,6 +5,7 @@
 // Loaded only when the Annals room opens.
 
 import * as cloud from '../js/cloud.js';
+import { EVENTS, ERAS, MONTHS } from './annals-timeline.data.js';
 
 const esc = (t) =>
   String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -12,6 +13,7 @@ const SITE_ROOT = new URL('../../../', import.meta.url);
 const PENDING_SCAN = 'ys-pending-scan';
 const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const PLACE = 'ys-history-page';
+const VIEW = 'ys-history-view';
 
 // Gibberish "foreign script" that is the same every time for a page.
 const SYL = ['vor', 'eth', 'ka', 'lun', 'dra', 'im', 'os', 'thal', 've', 'nor', 'qua', 'sil', 'ur', 'ae', 'mor', 'esk', 'ti', 'ran', 'zo', 'hel', 'cyr', 'ob'];
@@ -31,10 +33,12 @@ export function artUrl(path) {
 }
 
 export async function renderHistory(panel, { user, scanCode, onChange } = {}) {
-  const st = { outline: [], pages: {}, at: 0, msg: null, busy: false };
+  // view: 'timeline' (general history with the pages between, by year) or 'page' (one page of the book).
+  const st = { outline: [], pages: {}, owned: new Set(), at: 0, msg: null, busy: false, view: 'timeline' };
   try {
     const saved = sessionStorage.getItem(PLACE);
     if (saved) st.wanted = saved;
+    if (sessionStorage.getItem(VIEW) === 'page' && saved) st.view = 'page';
   } catch {}
 
   async function load() {
@@ -42,6 +46,7 @@ export async function renderHistory(panel, { user, scanCode, onChange } = {}) {
     const open = st.outline.filter((p) => p.unlocked).map((p) => p.id);
     const missing = open.filter((id) => !st.pages[id]);
     if (user && missing.length) for (const p of await cloud.historyPages(missing)) st.pages[p.id] = p;
+    if (user && typeof cloud.myPublications === 'function') st.owned = new Set(await cloud.myPublications().catch(() => []));
     if (st.wanted) {
       const i = st.outline.findIndex((p) => p.id === st.wanted);
       if (i >= 0) st.at = i;
@@ -63,6 +68,7 @@ export async function renderHistory(panel, { user, scanCode, onChange } = {}) {
       await load();
       const i = st.outline.findIndex((p) => p.id === id);
       if (i >= 0) st.at = i;
+      st.view = 'page';
       const page = st.outline[st.at];
       st.msg = page?.scratched
         ? { kind: 'info', text: 'This page was already filled in.' }
@@ -76,16 +82,13 @@ export async function renderHistory(panel, { user, scanCode, onChange } = {}) {
   }
 
   try {
-    await load();
+    if (cloud.configured()) await load();
   } catch (e) {
     panel.innerHTML = `<p class="an-msg error" role="alert">${esc(e.message)}</p><button class="btn" type="button" id="hpRetry">Try again</button>`;
     panel.querySelector('#hpRetry').onclick = () => renderHistory(panel, { user, scanCode, onChange });
     return;
   }
-  if (!st.outline.length) {
-    panel.innerHTML = '<p class="an-soft">The history pages haven’t been added yet.</p>';
-    return;
-  }
+  if (!st.outline.length) st.view = 'timeline';
 
   let pendingCode = scanCode;
   if (!pendingCode && user) {
@@ -118,7 +121,71 @@ export async function renderHistory(panel, { user, scanCode, onChange } = {}) {
       ${o.scratched || reduceMotion() ? '' : '<p class="hp-row"><button type="button" class="btn ghost small" id="hpRevealAll">Reveal the whole page</button></p>'}`;
   }
 
+  // The timeline: what everyone knows, with the adventure pages between, in year order.
+  function timelineItems() {
+    const items = [
+      ...EVENTS.map((e, n) => ({ sort: e.sort, n, kind: 'event', e })),
+      ...st.outline.map((o, i) => ({ sort: o.sort_key ?? 0, n: 1000 + i, kind: 'page', o, i })),
+    ];
+    return items.sort((a, b) => a.sort - b.sort || a.n - b.n);
+  }
+
+  function eventCard(e) {
+    const open = !e.book || st.owned.has(e.book);
+    if (!open) {
+      const g = scribble(e.id);
+      return `<li class="tl-item tl-book"><p class="tl-when">${esc(e.when)}</p>
+        <div class="tl-card tl-blank"><h4 class="hp-gib" aria-hidden="true">${esc(g.title)}</h4>
+        <p>${esc(e.locked || 'A blank book.')}</p></div></li>`;
+    }
+    return `<li class="tl-item${e.book ? ' tl-book' : ''}"><p class="tl-when">${esc(e.when)}</p>
+      <div class="tl-card"><h4>${esc(e.title)}</h4><p>${esc(e.text)}</p>
+      ${e.link ? `<p><a href="${esc(e.link.href)}">${esc(e.link.label)}</a></p>` : ''}</div></li>`;
+  }
+
+  function pageCard(o, i) {
+    const p = st.pages[o.id];
+    const when = o.sort_key >= 9999 ? '' : `<p class="tl-when">${esc(o.year_label)}</p>`;
+    if (o.unlocked && p) {
+      return `<li class="tl-item tl-page">${when}
+        <button type="button" class="tl-card tl-open" data-open="${i}"><h4>${esc(p.title)}</h4>
+        ${p.place ? `<p class="tl-place">${esc(p.place)}</p>` : ''}<p class="tl-go">Read this page ›</p></button></li>`;
+    }
+    const g = scribble(o.id);
+    return `<li class="tl-item tl-page">${when}
+      <button type="button" class="tl-card tl-smudge" data-open="${i}" aria-label="${esc(o.year_label)}, a page not yet written">
+      <h4 class="hp-gib" aria-hidden="true">${esc(g.title)}</h4><p>A page not yet written.</p></button></li>`;
+  }
+
+  function drawTimeline(focusSel) {
+    try { sessionStorage.setItem(VIEW, 'timeline'); } catch {}
+    const filled = st.outline.filter((x) => x.unlocked).length;
+    const items = timelineItems();
+    const eras = ERAS.map((era, k) => {
+      const to = ERAS[k + 1]?.from ?? Infinity;
+      const mine = items.filter((x) => x.sort >= era.from && x.sort < to);
+      if (!mine.length) return '';
+      return `<h3 class="tl-era">${esc(era.title)}</h3>
+        ${era.note ? `<p class="an-soft">${esc(era.note)}</p>` : ''}
+        <ol class="tl">${mine.map((x) => (x.kind === 'event' ? eventCard(x.e) : pageCard(x.o, x.i))).join('')}</ol>`;
+    }).join('');
+    panel.innerHTML = `
+      <section class="room-section hp-book" aria-labelledby="hpH">
+        <h2 id="hpH">The History of Aelderia</h2>
+        <p class="an-soft">Years count from the day the High King united the regions, written THK.${
+          st.outline.length ? ` ${filled} of ${st.outline.length} pages filled in. Finish an adventure and scan the code at the end of its book to fill in its page.` : ''
+        }</p>
+        ${st.msg ? `<p class="an-msg ${st.msg.kind}" ${st.msg.kind === 'error' ? 'role="alert"' : 'role="status"'}>${esc(st.msg.text)}</p>` : ''}
+        <details class="tl-months-box"><summary>The twelve months</summary>
+          <ol class="tl-months">${MONTHS.map((m) => `<li>${esc(m)}</li>`).join('')}</ol></details>
+        ${eras}
+      </section>`;
+    if (focusSel) panel.querySelector(focusSel)?.focus({ preventScroll: true });
+  }
+
   function draw(focusSel) {
+    if (st.view === 'timeline' || !st.outline.length) return drawTimeline(focusSel);
+    try { sessionStorage.setItem(VIEW, 'page'); } catch {}
     const o = st.outline[st.at];
     const p = st.pages[o.id];
     const filled = st.outline.filter((x) => x.unlocked).length;
@@ -127,7 +194,8 @@ export async function renderHistory(panel, { user, scanCode, onChange } = {}) {
     try { sessionStorage.setItem(PLACE, o.id); } catch {}
     panel.innerHTML = `
       <section class="room-section hp-book" aria-labelledby="hpH">
-        <h2 id="hpH">The History of Aelderia</h2>
+        <p class="hp-row"><button type="button" class="btn ghost small" data-timeline>‹ The timeline</button></p>
+        <h2 id="hpH" tabindex="-1">The History of Aelderia</h2>
         <p class="an-soft">${filled} of ${st.outline.length} pages filled in. Finish an adventure and scan the code at the end of its book to fill in its page.</p>
         <nav class="hp-contents" aria-label="Pages">
           ${st.outline
@@ -264,6 +332,22 @@ export async function renderHistory(panel, { user, scanCode, onChange } = {}) {
   }
 
   panel.addEventListener('click', (e) => {
+    const open = e.target.closest('[data-open]');
+    if (open) {
+      st.at = Number(open.dataset.open);
+      st.view = 'page';
+      st.msg = null;
+      draw('#hpH');
+      panel.scrollIntoView?.({ block: 'start' });
+      return;
+    }
+    if (e.target.closest('[data-timeline]')) {
+      const i = st.at;
+      st.view = 'timeline';
+      st.msg = null;
+      draw(`[data-open="${i}"]`);
+      return;
+    }
     const go = e.target.closest('[data-go]');
     if (go && !go.disabled) {
       const i = Number(go.dataset.go);

@@ -258,3 +258,40 @@ body[data-scene~="arcane-forge"]{background:#1a1412}
 .af-bonus{border:1px dashed var(--af-line);border-radius:8px;padding:0 10px 4px;margin-bottom:8px}
 .af-aside{margin-top:18px;padding-top:10px;border-top:1px dashed var(--af-line)}
 .af-shelf{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--af-line)}
+
+/* The Market: trading with other players (rooms/arcane-forge.market.js). Plain for now; the graphics pass comes later. */
+.mk-join{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;margin:14px 0 4px}
+.mk-join .af-field{flex:1 1 180px;margin:0}
+.mk-join input{text-transform:uppercase;letter-spacing:.12em}
+.mk-gold{margin-top:12px;font-size:14px}
+.mk-list,.mk-picks,.mk-friends{list-style:none;margin:8px 0;padding:0;display:grid;gap:8px}
+.mk-row{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;min-height:56px;padding:12px;border-radius:10px;border:1px solid #8a7462;background:linear-gradient(160deg,#3a2a22,#241a16);color:var(--af-ink);text-align:left;font:15px var(--sans);cursor:pointer}
+.mk-row-who{font-weight:700;color:var(--af-gold)}
+.mk-row-sum{color:var(--af-ink)}
+.mk-row-st{font-size:13px;color:var(--af-soft)}
+.mk-row-st.ok{color:#bfe8a8}
+.mk-sides{display:grid;gap:14px;margin:12px 0}
+@media (min-width:720px){.mk-sides{grid-template-columns:1fr 1fr}}
+.mk-side{border:1px dashed var(--af-line);border-radius:12px;padding:10px 12px}
+.mk-side h3{margin-top:4px!important}
+.mk-thing{background:#f6eedb;color:#2a1a10;border-radius:10px;border:2px solid var(--af-gold);padding:10px 12px;margin:8px 0}
+.mk-thing .card-kind{margin:0;font:700 12px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:#7a5a3a}
+.mk-thing h4{margin:2px 0 6px;font-size:18px}
+.mk-thing .card-fields{margin:0}
+.mk-words{margin:6px 0 0;font-size:15px;white-space:pre-line}
+.mk-potions{border-color:#7ac08a}.mk-herbs,.mk-binders{border-color:#8aa892}.mk-materials{border-color:#a08a6a}
+.mk-agree{list-style:none;padding:0;margin:10px 0;display:flex;flex-wrap:wrap;gap:8px}
+.mk-agree li{padding:6px 12px;border-radius:999px;border:1px solid #8a7462;color:var(--af-soft);font-size:15px}
+.mk-agree li.ok{border-color:#8fd08a;color:#bfe8a8;background:#8fd08a1a}
+.mk-waiting{font-weight:700;color:var(--af-gold)}
+.mk-cancel{margin-top:14px}
+.btn.armed{border-color:#e86a5a!important;color:#ffb4a8!important}
+.mk-pick{padding:8px 10px;border-radius:10px;border:1px solid var(--af-line)}
+.mk-pick.on{border-color:var(--af-gold);background:#e7cf9812}
+.mk-pick small{display:block;margin-left:30px}
+.mk-free{font-size:13px;color:var(--af-soft)}
+.mk-qty{max-width:160px;margin:6px 0 0 30px}
+.mk-done{border:2px solid #8fd08a;border-radius:12px;padding:12px;background:#8fd08a14;margin:10px 0}
+.mk-done-title{font-weight:700;font-size:18px;color:#bfe8a8;margin:0 0 6px}
+.mk-code{margin-bottom:12px}
+.af-give{margin-top:8px}

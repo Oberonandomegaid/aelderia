@@ -24,7 +24,8 @@ test('account, QR links, friend creatures and a chosen creature parse', () => {
   assert.deepEqual(parseRoute('#/link/<script>'), { view: 'missing' });
   assert.deepEqual(parseRoute('#/scan/k7m2qxpa'), { view: 'room', roomId: 'annals', param: 'scan:K7M2QXPA' });
   assert.deepEqual(parseRoute('#/scan/<b>'), { view: 'missing' });
-  assert.deepEqual(parseRoute('#/shrine/k7m2-qxpa'), { view: 'room', roomId: 'hallowed-halls', param: 'shrine:K7M2QXPA' });
+  assert.deepEqual(parseRoute('#/shrine/saint%20ember'), { view: 'room', roomId: 'hallowed-halls', param: 'shrine:SAINTEMBER' });
+  assert.deepEqual(parseRoute('#/shrine/Old-Moss'), { view: 'room', roomId: 'hallowed-halls', param: 'shrine:OLDMOSS' });
   assert.deepEqual(parseRoute('#/shrine/<b>'), { view: 'missing' });
 });
 

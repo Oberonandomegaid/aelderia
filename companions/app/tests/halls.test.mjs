@@ -1,5 +1,6 @@
 // The Hallowed Halls of the Pantheon on a phone: the prayer floor of the four forces, open shrines readable by
-// anyone, dark shrines and ring stones lit by the GM's code (typed or from a QR link), and device-only offerings.
+// anyone, dark shrines and ring stones lit by typing the god's name (or a #/shrine/<name> link), GMs' own gods, and
+// device-only offerings.
 // Uses tests/fake-cloud.js in place of the account service, with marked test shrines.
 // For screenshots of the real shrines, point YS_SHRINES_JSON at the private shrines file and set YS_SHOTS.
 import { test, before, after } from 'node:test';
@@ -24,7 +25,7 @@ const NAMES = {
   ringLabel: REAL ? T.ring.label : 'Order',
   god: REAL ? T.god.name : 'Test Pedestal God',
 };
-const CODES = { ring: REAL ? T.ring.code : 'TRINGAA2', god: REAL ? T.god.code : 'TGODAAA2' };
+const CODES = { ring: NAMES.ring, god: NAMES.god };
 const ALL = REAL || [{ kind: 'centre' }, {}, {}, {}];
 
 let server, browser, base;
@@ -72,31 +73,31 @@ test('signed out: the floor shows every shrine; only the open ones can be read; 
   // A dark ring stone.
   await page.locator('.hh-shrine.hh-force').first().click();
   await card(page).getByRole('heading', { name: new RegExp(`The ring of ${NAMES.ringLabel}`) }).waitFor();
-  await card(page).getByText(/Your GM will give you its code/).waitFor();
+  await card(page).getByText(/Learn the name of the god who holds it/).waitFor();
   assert.ok(await noSideScroll(page));
   assert.deepEqual(errors, []);
   await ctx.close();
 });
 
-test('signed in: a typed code lights a ring stone, a QR link lights a shrine, and nobody else is lit', { skip }, async () => {
+test('signed in: typing a god’s name lights a ring stone, a name link lights a shrine, and nobody else is lit', { skip }, async () => {
   const { ctx, page, errors } = await phone();
   await signIn(page);
   await page.goto(`${base}#/room/hallowed-halls`);
   await cardName(page, NAMES.centre).waitFor();
-  await page.locator('#hhCode').fill('wrong-999');
-  await page.getByRole('button', { name: 'Light it' }).click();
-  await page.getByRole('alert').getByText('That code doesn’t match a shrine in the Halls.').waitFor();
-  await page.locator('#hhCode').fill(CODES.ring.toLowerCase());
-  await page.getByRole('button', { name: 'Light it' }).click();
-  await page.getByRole('status').getByText(`${NAMES.ring}’s shrine is lit.`).waitFor();
+  await page.locator('#hhCode').fill('Nobody Atall');
+  await page.getByRole('button', { name: 'Discover', exact: true }).click();
+  await page.getByRole('alert').getByText('No god of that name is known in the Halls.').waitFor();
+  await page.locator('#hhCode').fill(` ${CODES.ring.toLowerCase()} `);
+  await page.getByRole('button', { name: 'Discover', exact: true }).click();
+  await page.getByRole('status').getByText(`You have discovered ${NAMES.ring}. Their shrine is lit.`).waitFor();
   await cardName(page, NAMES.ring).waitFor();
   assert.equal(await page.locator('.hh-shrine.lit.hh-force').count(), 1);
   await shot(page, '03-ring-lit', { fullPage: true });
   // A QR link from the GM.
-  await page.goto(`${base}#/shrine/${CODES.god}`);
+  await page.goto(`${base}#/shrine/${encodeURIComponent(CODES.god)}`);
   await cardName(page, NAMES.god).waitFor();
   await page.waitForURL(/#\/room\/hallowed-halls$/);
-  assert.equal(await page.getByRole('button', { name: NAMES.god, exact: true }).count(), 1, 'listed under lit shrines');
+  assert.equal(await page.getByRole('button', { name: NAMES.god, exact: true }).count(), 1, 'listed under gods you know');
   await shot(page, '04-shrine-lit', { fullPage: true });
   // Offerings: just for show, on this device.
   await card(page).getByRole('button', { name: 'Light a candle' }).click();
@@ -117,14 +118,14 @@ test('signed in: a typed code lights a ring stone, a QR link lights a shrine, an
   await ctx.close();
 });
 
-test('a QR link while signed out waits for sign-in, then lights the shrine', { skip }, async () => {
+test('a name link while signed out waits for sign-in, then lights the shrine', { skip }, async () => {
   const { ctx, page, errors } = await phone();
-  await page.goto(`${base}#/shrine/${CODES.god}`);
-  await page.getByText('Sign in and that shrine lights up straight after.').waitFor();
+  await page.goto(`${base}#/shrine/${encodeURIComponent(CODES.god)}`);
+  await page.getByText('Sign in and that god is discovered straight after.').waitFor();
   await signIn(page);
   await page.reload();
   await cardName(page, NAMES.god).waitFor();
-  await page.getByRole('status').getByText(`${NAMES.god}’s shrine is lit.`).waitFor();
+  await page.getByRole('status').getByText(`You have discovered ${NAMES.god}. Their shrine is lit.`).waitFor();
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -137,5 +138,75 @@ test('keyboard: shrines can be reached and opened without a mouse', { skip }, as
   await page.keyboard.press('Enter');
   await cardName(page, NAMES.void).waitFor();
   await shot(page, '06-tablet', { fullPage: true });
+  await ctx.close();
+});
+
+test('a GM makes a god, places it on the floor, and only players at their table who type its name discover it', { skip }, async () => {
+  const { ctx, page, errors } = await phone();
+  const ids = await page.evaluate(async () => {
+    const c = await import('./js/cloud.js');
+    const gm = YSFake.addUser('GM One', 'gm');
+    const p1 = YSFake.addUser('At the table', 'player');
+    const p2 = YSFake.addUser('Elsewhere', 'player');
+    YSFake.signInAs(gm);
+    const { code } = await c.makeCode('table');
+    YSFake.signInAs(p1);
+    await c.redeemCode(code);
+    YSFake.signInAs(gm);
+    return { gm, p1, p2 };
+  });
+  await page.goto(`${base}#/room/hallowed-halls`);
+  await page.getByRole('heading', { name: 'Your gods (GM)' }).waitFor();
+  await page.getByRole('button', { name: 'Make a god' }).click();
+  await page.locator('#hhGName').fill(NAMES.god);
+  await page.locator('#hhGSphere').fill('Test: lost travellers');
+  await page.getByRole('button', { name: 'Add to the Pantheon' }).click();
+  await page.getByRole('alert').getByText('Place it on the floor first.').waitFor();
+  // Placing: tap the floor near the bottom right (Chaos and Entropy).
+  await page.getByRole('button', { name: 'Place it on the floor' }).click();
+  const box = await page.locator('.hh-floor').boundingBox();
+  await page.mouse.click(box.x + box.width * 0.66, box.y + box.height * 0.66);
+  await page.getByText(/Placed: In Chaos and Entropy/).waitFor();
+  await page.getByRole('button', { name: 'Add to the Pantheon' }).click();
+  await page.getByText('That name belongs to one of the gods of the Pantheon already. Choose another.').waitFor();
+  await page.locator('#hhGName').fill('Saint Ember');
+  await page.locator('#hhGDesc').fill('Test description of a GM’s god.');
+  await page.locator('.hh-glyphs label').nth(0).click();
+  await page.getByText('Tall shrine').click();
+  await shot(page, '07-gm-make', { fullPage: true });
+  await page.getByRole('button', { name: 'Add to the Pantheon' }).click();
+  await page.getByText(/Saint Ember stands in the Halls/).waitFor();
+  await cardName(page, 'Saint Ember').waitFor();
+  assert.equal(await page.locator('.hh-shrine.hh-custom.hh-mine.hh-style-tall').count(), 1);
+  await shot(page, '08-gm-god', { fullPage: true });
+  // The player at the table: hidden until they type the name.
+  await page.evaluate((id) => YSFake.signInAs(id), ids.p1);
+  await page.reload();
+  await page.locator('.hh-floor').waitFor();
+  assert.equal(await page.locator('.hh-custom').count(), 0);
+  assert.equal(await page.getByRole('heading', { name: 'Your gods (GM)' }).count(), 0, 'players get no GM tools');
+  await page.locator('#hhCode').fill('saint ember');
+  await page.getByRole('button', { name: 'Discover', exact: true }).click();
+  await page.getByText('You have discovered Saint Ember. Their shrine is lit.').waitFor();
+  await card(page).getByText('Placed by your GM').waitFor();
+  await card(page).getByText('Test description of a GM’s god.').waitFor();
+  await shot(page, '09-player-finds-gm-god', { fullPage: true });
+  // A player at another table cannot.
+  await page.evaluate((id) => YSFake.signInAs(id), ids.p2);
+  await page.reload();
+  await page.locator('#hhCode').fill('Saint Ember');
+  await page.getByRole('button', { name: 'Discover', exact: true }).click();
+  await page.getByRole('alert').getByText('No god of that name is known in the Halls.').waitFor();
+  // The GM puts it away: gone for the player, nothing lost.
+  await page.evaluate((id) => YSFake.signInAs(id), ids.gm);
+  await page.reload();
+  await page.getByRole('button', { name: 'Put away' }).click();
+  await page.getByText('Put away. Players no longer see it; nothing is lost.').waitFor();
+  await page.evaluate((id) => YSFake.signInAs(id), ids.p1);
+  await page.reload();
+  await page.locator('.hh-floor').waitFor();
+  assert.equal(await page.locator('.hh-custom').count(), 0);
+  assert.ok(await noSideScroll(page));
+  assert.deepEqual(errors, []);
   await ctx.close();
 });

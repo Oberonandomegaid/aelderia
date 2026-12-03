@@ -389,3 +389,22 @@ export async function unlockShrine(code) {
   const sb = await client();
   return run(sb.rpc('unlock_shrine', { p_code: String(code) }));
 }
+
+// GMs' own gods. A GM sees all of theirs; a player sees the ones they discovered by name at their GM's table.
+export async function customShrines() {
+  const sb = await client();
+  return run(sb.from('custom_shrines').select('id, gm, name, style, x, y, symbol, words, archived, created_at').order('created_at'));
+}
+
+export async function saveCustomShrine({ id, name, style, x, y, symbol, words }) {
+  const sb = await client();
+  const row = { name: String(name).trim().slice(0, 40), style, x: Math.round(x), y: Math.round(y), symbol: String(symbol || '').slice(0, 4), words };
+  const q = id ? sb.from('custom_shrines').update(row).eq('id', id) : sb.from('custom_shrines').insert(row);
+  const rows = await run(q.select('id, gm, name, style, x, y, symbol, words, archived, created_at'));
+  return rows[0];
+}
+
+export async function archiveCustomShrine(id, archived = true) {
+  const sb = await client();
+  await run(sb.from('custom_shrines').update({ archived }).eq('id', id));
+}

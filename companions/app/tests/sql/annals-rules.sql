@@ -127,24 +127,51 @@ insert into shrines (id, sort_key, kind, label, x, y, open, name, title, words) 
   ('s-centre', 1, 'centre', '', 500, 500, true, 'Open god', 'Open title', '{"sphere":"open words"}'),
   ('s-ring', 2, 'force', 'Order', 500, 110, false, 'Ring secret', 'Ring title', '{"sphere":"ring words"}'),
   ('s-god', 3, 'god', '', 420, 300, false, 'Locked god', 'Locked title', '{"sphere":"locked words"}');
-insert into shrine_codes (shrine_id, code) values ('s-ring', 'RING2222'), ('s-god', 'GODS3333');
+insert into shrine_codes (shrine_id, code) values ('s-ring', 'RINGGOD'), ('s-god', 'LOCKEDGOD');
 set role anon;
 select set_config('request.jwt.claims', '{}', false);
 do $$ begin if (select count(*) from shrine_outline()) <> 3 or (select count(*) from shrine_outline() where lit) <> 1 then raise exception 'FAIL anon shrine outline'; end if; raise notice 'ok: anyone sees where the shrines stand; only the open one is lit'; end $$;
 do $$ begin if (select string_agg(name, ',') from shrines) <> 'Open god' then raise exception 'FAIL anon shrine words'; end if; raise notice 'ok: signed out reads only the open shrine'; end $$;
 do $$ begin if (select label from shrine_outline() where id = 's-ring') <> 'Order' then raise exception 'FAIL ring label'; end if; raise notice 'ok: a ring stone shows its force, not its name'; end $$;
-do $$ begin perform unlock_shrine('RING2222'); raise exception 'FAIL anon shrine unlock'; exception when insufficient_privilege then raise notice 'ok: signed out cannot light a shrine'; end $$;
+do $$ begin perform unlock_shrine('RINGGOD'); raise exception 'FAIL anon shrine unlock'; exception when insufficient_privilege then raise notice 'ok: signed out cannot light a shrine'; end $$;
 do $$ begin perform 1 from shrine_codes; raise exception 'FAIL anon shrine codes'; exception when insufficient_privilege then raise notice 'ok: shrine codes hidden (signed out)'; end $$;
 set role authenticated;
 select pg_temp.as_('00000000-0000-0000-0000-00000000000b');
 do $$ begin perform 1 from shrine_codes; raise exception 'FAIL shrine codes readable'; exception when insufficient_privilege then raise notice 'ok: shrine codes never readable'; end $$;
-do $$ begin perform unlock_shrine('NOPE9999'); raise exception 'FAIL'; exception when raise_exception then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: wrong shrine code refused'; end $$;
-do $$ begin if unlock_shrine(' gods-3333 ') <> 's-god' then raise exception 'FAIL shrine unlock'; end if; raise notice 'ok: a code lights its shrine'; end $$;
+do $$ begin perform unlock_shrine('Nobody'); raise exception 'FAIL'; exception when raise_exception then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: wrong shrine code refused'; end $$;
+do $$ begin if unlock_shrine(' locked god ') <> 's-god' then raise exception 'FAIL shrine unlock'; end if; raise notice 'ok: typing the god''s name (any case, spaces) lights its shrine'; end $$;
 do $$ begin if (select string_agg(name, ',' order by sort_key) from shrines) <> 'Open god,Locked god' then raise exception 'FAIL lit shrines'; end if; raise notice 'ok: I read the open shrine and the one I lit, not the ring'; end $$;
 do $$ begin insert into shrine_unlocks (shrine_id, player) values ('s-ring', auth.uid()); raise exception 'FAIL self shrine unlock'; exception when insufficient_privilege then raise notice 'ok: cannot light a shrine without its code'; end $$;
 do $$ begin update shrines set open = true where id = 's-ring'; raise exception 'FAIL opened shrine'; exception when insufficient_privilege then raise notice 'ok: players cannot open shrines'; end $$;
 select pg_temp.as_('00000000-0000-0000-0000-00000000000c');
 do $$ begin if (select count(*) from shrines) <> 1 or (select count(*) from shrine_outline() where lit) <> 1 then raise exception 'FAIL other player sees lit shrine'; end if; raise notice 'ok: one player''s lit shrine stays dark for others'; end $$;
+reset role;
+
+-- GMs' own gods: only the GM, and players at that GM's table who type the name.
+set role authenticated;
+select pg_temp.as_('00000000-0000-0000-0000-00000000000b');
+do $$ begin insert into custom_shrines (name, x, y) values ('Player God', 500, 500); raise exception 'FAIL player made god'; exception when raise_exception then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: players cannot make gods'; end $$;
+select pg_temp.as_('00000000-0000-0000-0000-00000000000a');
+do $$ begin insert into custom_shrines (name, x, y) values ('Locked-God', 500, 500); raise exception 'FAIL reused name'; exception when raise_exception then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: a book god''s name cannot be reused'; end $$;
+insert into custom_shrines (name, x, y, symbol, words) values ('Saint Ember', 300, 800, '✦', '{"sphere":"hearth fires"}');
+do $$ begin insert into custom_shrines (name, x, y) values ('saint-ember', 310, 810); raise exception 'FAIL duplicate'; exception when unique_violation then raise notice 'ok: one god per name for each GM'; end $$;
+do $$ begin if (select name_key from custom_shrines) <> 'SAINTEMBER' then raise exception 'FAIL key'; end if; raise notice 'ok: name key worked out by the database'; end $$;
+-- B sits at A's table (from the Annals tests above? make sure)
+reset role;
+insert into table_members (gm, player) values ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b') on conflict do nothing;
+set role authenticated;
+select pg_temp.as_('00000000-0000-0000-0000-00000000000b');
+do $$ begin if (select count(*) from custom_shrines) <> 0 then raise exception 'FAIL sees undiscovered'; end if; raise notice 'ok: a GM''s god is hidden until discovered'; end $$;
+do $$ begin update custom_shrines set name = 'Hijack'; if exists (select 1 from custom_shrines where name = 'Hijack') then raise exception 'FAIL edit'; end if; raise notice 'ok: players cannot edit a GM''s god'; end $$;
+do $$ begin insert into custom_shrine_unlocks (shrine_id, player) select id, auth.uid() from custom_shrines; raise exception 'FAIL self'; exception when insufficient_privilege then raise notice 'ok: cannot discover without the name'; end $$;
+do $$ begin perform unlock_shrine('saint ember'); if (select count(*) from custom_shrines) <> 1 then raise exception 'FAIL discover'; end if; raise notice 'ok: a player at the table discovers the GM''s god by name'; end $$;
+select pg_temp.as_('00000000-0000-0000-0000-00000000000c');
+do $$ begin perform unlock_shrine('Saint Ember'); raise exception 'FAIL outsider'; exception when raise_exception then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: a player at another table cannot discover it'; end $$;
+do $$ begin if (select count(*) from custom_shrines) <> 0 then raise exception 'FAIL outsider sees'; end if; raise notice 'ok: outsiders see none of it'; end $$;
+select pg_temp.as_('00000000-0000-0000-0000-00000000000a');
+update custom_shrines set archived = true;
+select pg_temp.as_('00000000-0000-0000-0000-00000000000b');
+do $$ begin if (select count(*) from custom_shrines) <> 0 then raise exception 'FAIL archived seen'; end if; raise notice 'ok: a god the GM puts away disappears from players'; end $$;
 reset role;
 
 select 'ALL ANNALS RULES OK' as done;

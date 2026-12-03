@@ -70,9 +70,14 @@ export function parseRoute(hash) {
   // A book's code (printed as a QR with each publication): opens the Library's Publications and unlocks it.
   m = path.match(/^\/book\/([A-Za-z0-9-]{6,14})$/);
   if (m) return { view: 'room', roomId: 'annals', param: `book:${m[1].toUpperCase().replace(/-/g, '')}` };
-  // A shrine's code from the GM: opens the Hallowed Halls and lights that god's shrine.
-  m = path.match(/^\/shrine\/([A-Za-z0-9-]{6,14})$/);
-  if (m) return { view: 'room', roomId: 'hallowed-halls', param: `shrine:${m[1].toUpperCase().replace(/-/g, '')}` };
+  // A god's name (the name is the code): opens the Hallowed Halls and discovers that god.
+  m = path.match(/^\/shrine\/([A-Za-z0-9%' -]{2,90})$/);
+  if (m) {
+    let name = m[1];
+    try { name = decodeURIComponent(name); } catch { return { view: 'missing' }; }
+    const key = name.replace(/[^A-Za-z]/g, '').toUpperCase();
+    return key.length >= 2 ? { view: 'room', roomId: 'hallowed-halls', param: `shrine:${key}` } : { view: 'missing' };
+  }
   // A code shown as a QR: links a creature to a GM, or adds a friend.
   m = path.match(/^\/link\/([A-Za-z0-9]{4,12})$/);
   if (m) return { view: 'link', code: m[1].toUpperCase() };

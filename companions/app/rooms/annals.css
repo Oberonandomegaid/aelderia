@@ -143,5 +143,14 @@ button.tl-card{cursor:pointer;min-height:44px}
 .tl-era{font:italic 700 24px var(--serif);color:#4a2c18;margin:22px 0 10px}
 .tl-months-box{margin:10px 0 4px;background:#fffaf0;border:1px solid #d9c79f;border-radius:10px;padding:8px 12px}
 .tl-months-box summary{font-weight:700;cursor:pointer;min-height:32px}
-.tl-months{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px;padding:0;list-style:none}
-.tl-months li{padding:2px 9px;border-radius:999px;background:#c9a14a33;font:700 13px var(--sans);color:#6b4429}
+/* The month wheel (rooms/annals-wheel.js) */
+.wheel{margin:10px auto 4px;max-width:340px}
+.wheel svg{display:block;width:100%;height:auto}
+.wh-rim{fill:#4a2c18}
+.wh-a{fill:#fbf1d8;stroke:#8a6a3a;stroke-width:1}
+.wh-b{fill:#ecd9ad;stroke:#8a6a3a;stroke-width:1}
+.wh-name{font:700 12.5px var(--sans,system-ui);fill:#4a2c18;text-anchor:middle;dominant-baseline:central}
+.wh-num{font:700 10px var(--sans,system-ui);fill:#f3e4bf;text-anchor:middle;dominant-baseline:central}
+.wh-hub{fill:#4a2c18}
+.wh-hub-t{font:italic 700 17px var(--serif,Georgia);fill:#f3e4bf;text-anchor:middle}
+.wh-hub-s{font:600 10px var(--sans,system-ui);fill:#e8d6ad;text-anchor:middle}

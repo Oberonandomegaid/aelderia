@@ -6,6 +6,7 @@
 
 import * as cloud from '../js/cloud.js';
 import { EVENTS, ERAS, MONTHS } from './annals-timeline.data.js';
+import { monthWheel } from './annals-wheel.js';
 
 const esc = (t) =>
   String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -125,7 +126,8 @@ export async function renderHistory(panel, { user, scanCode, onChange } = {}) {
   function timelineItems() {
     const items = [
       ...EVENTS.map((e, n) => ({ sort: e.sort, n, kind: 'event', e })),
-      ...st.outline.map((o, i) => ({ sort: o.sort_key ?? 0, n: 1000 + i, kind: 'page', o, i })),
+      // A one-shot only joins the timeline once it has been played (its page filled in).
+      ...st.outline.map((o, i) => ({ sort: o.sort_key ?? 0, n: 1000 + i, kind: 'page', o, i })).filter((x) => x.o.unlocked && st.pages[x.o.id]),
     ];
     return items.sort((a, b) => a.sort - b.sort || a.n - b.n);
   }
@@ -151,10 +153,7 @@ export async function renderHistory(panel, { user, scanCode, onChange } = {}) {
         <button type="button" class="tl-card tl-open" data-open="${i}"><h4>${esc(p.title)}</h4>
         ${p.place ? `<p class="tl-place">${esc(p.place)}</p>` : ''}<p class="tl-go">Read this page ›</p></button></li>`;
     }
-    const g = scribble(o.id);
-    return `<li class="tl-item tl-page">${when}
-      <button type="button" class="tl-card tl-smudge" data-open="${i}" aria-label="${esc(o.year_label)}, a page not yet written">
-      <h4 class="hp-gib" aria-hidden="true">${esc(g.title)}</h4><p>A page not yet written.</p></button></li>`;
+    return '';
   }
 
   function drawTimeline(focusSel) {
@@ -173,11 +172,11 @@ export async function renderHistory(panel, { user, scanCode, onChange } = {}) {
       <section class="room-section hp-book" aria-labelledby="hpH">
         <h2 id="hpH">The History of Aelderia</h2>
         <p class="an-soft">Years count from the day the High King united the regions, written THK.${
-          st.outline.length ? ` ${filled} of ${st.outline.length} pages filled in. Finish an adventure and scan the code at the end of its book to fill in its page.` : ''
+          st.outline.length ? ` Adventures you have played appear here in gold. ${filled} of ${st.outline.length} pages filled in.` : ''
         }</p>
+        ${st.outline.length ? `<p class="hp-row"><button type="button" class="btn ghost small" data-open="${st.at}">Open the book of pages</button></p>` : ''}
         ${st.msg ? `<p class="an-msg ${st.msg.kind}" ${st.msg.kind === 'error' ? 'role="alert"' : 'role="status"'}>${esc(st.msg.text)}</p>` : ''}
-        <details class="tl-months-box"><summary>The twelve months</summary>
-          <ol class="tl-months">${MONTHS.map((m) => `<li>${esc(m)}</li>`).join('')}</ol></details>
+        <details class="tl-months-box" open><summary>The twelve months</summary>${monthWheel(MONTHS)}</details>
         ${eras}
       </section>`;
     if (focusSel) panel.querySelector(focusSel)?.focus({ preventScroll: true });

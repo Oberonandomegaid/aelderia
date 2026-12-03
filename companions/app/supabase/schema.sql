@@ -757,3 +757,423 @@ $$;
 revoke all on function public.shrine_outline(), public.unlock_shrine(text) from public;
 grant execute on function public.shrine_outline() to anon, authenticated;
 grant execute on function public.unlock_shrine(text) to authenticated;
+
+-- ---------- The Market: player-to-player trades (3 Dec 2026) ----------
+-- Players swap or give finished Forge items, Forge materials, Apothecaria brews, herbs and binders.
+-- No gold, prices or wallets anywhere: people agree any payment at the table. The app only moves ownership.
+--   * A trade has two sides. The person who starts it is "a"; the other person ("b") joins by scanning a code,
+--     or is picked from a's friends (or someone at the same GM's table).
+--   * Each side lists what that person gives. The database copies each thing from the giver's own record, so
+--     both people see exactly what will move. Any change clears both agreements.
+--   * When both agree, everything moves in one go. If anything has gone, been used or changed, nothing moves.
+--   * Only the two people and their GMs can see a trade. The code to join is readable only through trade_code().
+--   * Trades are never deleted: cancelled and finished ones are each person's private history.
+create table if not exists public.trades (
+  id uuid primary key default gen_random_uuid(),
+  code text unique check (code is null or code ~ '^[A-Z2-9]{6}$'),
+  a uuid not null references public.profiles (id) on delete cascade,
+  b uuid references public.profiles (id) on delete cascade,
+  a_name text not null default '',
+  b_name text not null default '',
+  a_things jsonb not null default '[]'::jsonb,
+  b_things jsonb not null default '[]'::jsonb,
+  a_ok boolean not null default false,
+  b_ok boolean not null default false,
+  version integer not null default 1,
+  status text not null default 'open' check (status in ('open', 'done', 'cancelled')),
+  problem text not null default '',
+  gms uuid[] not null default '{}',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  expires_at timestamptz not null default now() + interval '24 hours',
+  done_at timestamptz,
+  check (b is null or b <> a)
+);
+create index if not exists trades_a_idx on public.trades (a);
+create index if not exists trades_b_idx on public.trades (b);
+alter table public.trades enable row level security;
+drop policy if exists "trades: the two people and their GMs" on public.trades;
+create policy "trades: the two people and their GMs" on public.trades for select to authenticated
+  using (a = auth.uid() or b = auth.uid() or auth.uid() = any (gms)
+         or public.at_table(auth.uid(), a) or (b is not null and public.at_table(auth.uid(), b)));
+revoke all on public.trades from anon, authenticated;
+grant select (id, a, b, a_name, b_name, a_things, b_things, a_ok, b_ok, version, status, problem, gms, created_at, updated_at, expires_at, done_at)
+  on public.trades to authenticated;
+
+-- Which room keeps each kind of thing.
+create or replace function public.trade_room(lst text) returns text
+language sql immutable set search_path = '' as $$
+  select case when lst in ('items', 'materials') then 'arcane-forge' when lst in ('potions', 'herbs', 'binders') then 'apothecaria' end;
+$$;
+
+create or replace function public.trade_num(v jsonb) returns numeric
+language sql immutable set search_path = '' as $$
+  select case when jsonb_typeof(v) = 'number' then v::text::numeric
+              when jsonb_typeof(v) = 'string' and (v #>> '{}') ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$' then (v #>> '{}')::numeric
+              else 0 end;
+$$;
+
+-- What can still be traded from one row: the same rules the rooms use, so nothing set aside for a project
+-- or a brew can leave. Materials: held minus what open Forge projects use. Herbs and binders: by name,
+-- held minus what draft, with-GM and approved brews have set aside.
+create or replace function public.trade_free(d jsonb, lst text, e jsonb) returns numeric
+language plpgsql immutable set search_path = '' as $$
+declare
+  q numeric := public.trade_num(e -> 'qty');
+  nm text;
+  held numeric;
+  aside numeric;
+begin
+  if lst = 'materials' then
+    select coalesce(sum(public.trade_num(p -> 'use' -> (e ->> 'id'))), 0) into aside
+      from jsonb_array_elements(coalesce(d -> 'projects', '[]'::jsonb)) p;
+    return greatest(0, q - aside);
+  elsif lst in ('herbs', 'binders') then
+    nm := case when lst = 'herbs' then e ->> 'plant' else e ->> 'binder' end;
+    select coalesce(sum(public.trade_num(r -> 'qty')), 0) into held
+      from jsonb_array_elements(coalesce(d -> lst, '[]'::jsonb)) r
+      where (case when lst = 'herbs' then r ->> 'plant' else r ->> 'binder' end) = nm
+        and coalesce(r ->> 'gone', 'false') <> 'true' and public.trade_num(r -> 'qty') > 0;
+    if lst = 'herbs' then
+      select coalesce(sum((select count(*) from jsonb_array_elements_text(coalesce(b -> 'pot', '[]'::jsonb)) h where h = nm)), 0) into aside
+        from jsonb_array_elements(coalesce(d -> 'brews', '[]'::jsonb)) b where b ->> 'status' in ('draft', 'withGM', 'approved');
+    else
+      select count(*) into aside
+        from jsonb_array_elements(coalesce(d -> 'brews', '[]'::jsonb)) b where b ->> 'status' in ('draft', 'withGM', 'approved') and b ->> 'binder' = nm;
+    end if;
+    return greatest(0, least(q, held - aside));
+  end if;
+  return 1;
+end;
+$$;
+
+-- The parts of a thing that may change without spoiling an agreed trade (being attuned, a GM's card turned over).
+create or replace function public.trade_strip(e jsonb) returns jsonb
+language sql immutable set search_path = '' as $$
+  select e - 'attuned' - 'secret' - 'secretSeen';
+$$;
+
+-- Check one thing someone wants to give, against their record d. Returns the snapshot to store in the trade.
+create or replace function public.trade_thing(d jsonb, cid uuid, t jsonb) returns jsonb
+language plpgsql immutable set search_path = '' as $$
+declare
+  lst text := t ->> 'list';
+  e jsonb;
+  q numeric;
+  free numeric;
+  nm text;
+begin
+  select x into e from jsonb_array_elements(coalesce(d -> lst, '[]'::jsonb)) x where x ->> 'id' = t ->> 'id' limit 1;
+  if e is null or coalesce(e ->> 'gone', 'false') = 'true' then
+    raise exception 'Something in this trade is no longer there.';
+  end if;
+  nm := coalesce(e ->> 'name', e ->> 'plant', e ->> 'binder', e ->> 'origin', 'Something');
+  if lst in ('items', 'potions') then
+    q := 1;
+    if lst = 'items' and exists (select 1 from jsonb_array_elements(coalesce(d -> 'projects', '[]'::jsonb)) p where p ->> 'baseId' = e ->> 'id') then
+      raise exception '% is part of a project in the Forge. Finish or set aside that project first.', nm;
+    end if;
+  else
+    q := public.trade_num(t -> 'qty');
+    if q <= 0 then raise exception 'Choose how many of % to trade.', nm; end if;
+    if lst <> 'materials' and q <> trunc(q) then raise exception 'Trade whole handfuls or binders.'; end if;
+    free := public.trade_free(d, lst, e);
+    if q > free then
+      raise exception 'Only % of % can be traded. The rest is set aside or already gone.', free, nm;
+    end if;
+  end if;
+  return jsonb_build_object('creature', cid, 'room', public.trade_room(lst), 'list', lst, 'id', e ->> 'id', 'qty', q, 'thing', e);
+end;
+$$;
+
+create or replace function public.trade_new_code() returns text
+language plpgsql volatile set search_path = '' as $$
+declare
+  alphabet constant text := 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  c text;
+  i int;
+begin
+  loop
+    c := '';
+    for i in 1..6 loop
+      c := c || substr(alphabet, 1 + floor(random() * length(alphabet))::int, 1);
+    end loop;
+    exit when not exists (select 1 from public.trades t where t.code = c);
+  end loop;
+  return c;
+end;
+$$;
+
+-- Start a trade. With p_with (a friend, or someone at the same GM's table) it goes straight to them;
+-- without, it gets a code to show as a QR. Returns the trade's id and code.
+create or replace function public.trade_start(p_with uuid default null) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  me uuid := auth.uid();
+  t public.trades;
+begin
+  if me is null then raise exception 'Sign in first.'; end if;
+  if (select count(*) from public.trades x where x.a = me and x.status = 'open' and x.expires_at > now()) >= 10 then
+    raise exception 'You have 10 open trades. Finish or cancel one first.';
+  end if;
+  if p_with is not null then
+    if p_with = me then raise exception 'You can''t trade with yourself.'; end if;
+    if not (public.is_friend(me, p_with) or public.shares_table(me, p_with)
+            or exists (select 1 from public.table_members m1 join public.table_members m2 on m1.gm = m2.gm where m1.player = me and m2.player = p_with)) then
+      raise exception 'You can only send a trade to a friend, or someone at your GM''s table. Show them the code instead.';
+    end if;
+  end if;
+  insert into public.trades (code, a, b, a_name, b_name)
+    values (case when p_with is null then public.trade_new_code() end, me, p_with,
+            coalesce((select display_name from public.profiles where id = me), ''),
+            coalesce((select display_name from public.profiles where id = p_with), ''))
+    returning * into t;
+  return jsonb_build_object('id', t.id, 'code', t.code);
+end;
+$$;
+
+-- The code for a trade you started, while nobody has joined it yet.
+create or replace function public.trade_code(p_trade uuid) returns text
+language sql stable security definer set search_path = '' as $$
+  select t.code from public.trades t
+  where t.id = p_trade and t.a = auth.uid() and t.b is null and t.status = 'open' and t.expires_at > now();
+$$;
+
+-- Scan or type a trade's code: you become the other side of that trade.
+create or replace function public.trade_join(p_code text) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare
+  me uuid := auth.uid();
+  t public.trades;
+begin
+  if me is null then raise exception 'Sign in first.'; end if;
+  select * into t from public.trades where code = upper(regexp_replace(coalesce(p_code, ''), '[^A-Za-z0-9]', '', 'g')) for update;
+  if not found then raise exception 'That trade code doesn''t match a trade.'; end if;
+  if t.b = me then return t.id; end if;
+  if t.a = me then raise exception 'That is your own trade. Show the code to the other player.'; end if;
+  if t.status <> 'open' or t.expires_at <= now() or t.b is not null then
+    raise exception 'That trade has finished, been cancelled or already has two people.';
+  end if;
+  update public.trades set b = me, b_name = coalesce((select display_name from public.profiles where id = me), ''), code = null,
+    version = version + 1, updated_at = now() where id = t.id;
+  return t.id;
+end;
+$$;
+
+-- Lock a trade you are part of, and check it is still open.
+create or replace function public.trade_mine(p_trade uuid) returns public.trades
+language plpgsql security definer set search_path = '' as $$
+declare
+  t public.trades;
+begin
+  if auth.uid() is null then raise exception 'Sign in first.'; end if;
+  select * into t from public.trades where id = p_trade and auth.uid() in (a, b) for update;
+  if not found then raise exception 'That trade isn''t yours.'; end if;
+  if t.status = 'done' then raise exception 'That trade is already done.'; end if;
+  if t.status = 'cancelled' then raise exception 'That trade was cancelled.'; end if;
+  if t.expires_at <= now() then raise exception 'That trade ran out of time. Start a new one.'; end if;
+  return t;
+end;
+$$;
+
+-- Set what you give: [{creature, list, id, qty}]. Each thing is checked and copied from your own record.
+-- Any change clears both agreements.
+create or replace function public.trade_set(p_trade uuid, p_things jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  me uuid := auth.uid();
+  t public.trades := public.trade_mine(p_trade);
+  x jsonb;
+  d jsonb;
+  cid uuid;
+  out jsonb := '[]'::jsonb;
+  seen text[] := '{}';
+  k text;
+begin
+  if jsonb_typeof(coalesce(p_things, '[]'::jsonb)) <> 'array' or jsonb_array_length(coalesce(p_things, '[]'::jsonb)) > 20 then
+    raise exception 'A trade can hold up to 20 things from each person.';
+  end if;
+  for x in select * from jsonb_array_elements(coalesce(p_things, '[]'::jsonb)) loop
+    if public.trade_room(x ->> 'list') is null then raise exception 'That can''t be traded.'; end if;
+    k := (x ->> 'creature') || ':' || (x ->> 'list') || ':' || (x ->> 'id');
+    if k = any (seen) then raise exception 'The same thing is in the trade twice.'; end if;
+    seen := seen || k;
+    begin
+      cid := (x ->> 'creature')::uuid;
+    exception when others then
+      raise exception 'That isn''t yours to trade.';
+    end;
+    select c.data into d from public.creatures c
+      where c.id = cid and c.owner = me and c.room = public.trade_room(x ->> 'list') and not c.archived;
+    if d is null then raise exception 'That isn''t yours to trade.'; end if;
+    out := out || jsonb_build_array(public.trade_thing(d, cid, x));
+  end loop;
+  if me = t.a then
+    update public.trades set a_things = out, a_ok = false, b_ok = false, problem = '', version = version + 1, updated_at = now() where id = t.id;
+  else
+    update public.trades set b_things = out, a_ok = false, b_ok = false, problem = '', version = version + 1, updated_at = now() where id = t.id;
+  end if;
+end;
+$$;
+
+-- Move everything in a trade. Returns '' when done, or why nothing moved. Writes nothing unless all is well.
+create or replace function public.trade_commit(t public.trades) returns text
+language plpgsql security definer set search_path = '' as $$
+declare
+  work jsonb := '{}'::jsonb;   -- creature id -> data, changed in memory first
+  changed text[] := '{}';
+  gm_ids uuid[] := '{}';
+  side int;
+  giver uuid;
+  taker uuid;
+  giver_name text;
+  taker_name text;
+  things jsonb;
+  x jsonb;
+  d jsonb;
+  e jsonb;
+  lst text;
+  idx int;
+  q numeric;
+  nm text;
+  dest uuid;
+  r record;
+  stamp text := to_char(now() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"');
+  incoming jsonb;
+begin
+  -- Lock every record either person keeps in the two rooms, in a fixed order.
+  for r in select c.id, c.data, c.gm from public.creatures c
+           where c.owner in (t.a, t.b) and c.room in ('arcane-forge', 'apothecaria') and not c.archived
+           order by c.id for update loop
+    work := work || jsonb_build_object(r.id::text, r.data);
+  end loop;
+
+  for side in 1..2 loop
+    if side = 1 then giver := t.a; taker := t.b; things := t.a_things; giver_name := t.a_name; taker_name := t.b_name;
+    else giver := t.b; taker := t.a; things := t.b_things; giver_name := t.b_name; taker_name := t.a_name; end if;
+    incoming := '[]'::jsonb;
+    for x in select * from jsonb_array_elements(things) loop
+      lst := x ->> 'list';
+      nm := coalesce(x -> 'thing' ->> 'name', x -> 'thing' ->> 'plant', x -> 'thing' ->> 'binder', x -> 'thing' ->> 'origin', 'Something');
+      if not exists (select 1 from public.creatures c where c.id = (x ->> 'creature')::uuid and c.owner = giver and not c.archived) then
+        return format('%s is no longer in %s''s %s.', nm, giver_name, case when x ->> 'room' = 'apothecaria' then 'satchel' else 'forge' end);
+      end if;
+      d := work -> (x ->> 'creature');
+      select v, (ord - 1)::int into e, idx from jsonb_array_elements(coalesce(d -> lst, '[]'::jsonb)) with ordinality s(v, ord)
+        where v ->> 'id' = x ->> 'id' limit 1;
+      if e is null or coalesce(e ->> 'gone', 'false') = 'true' then
+        return format('%s has gone from %s''s things since it was offered. Nothing moved.', nm, giver_name);
+      end if;
+      if lst in ('items', 'potions') then
+        if public.trade_strip(e) is distinct from public.trade_strip(x -> 'thing') then
+          return format('%s has changed since it was offered. Look again, then both agree again. Nothing moved.', nm);
+        end if;
+        if lst = 'items' and exists (select 1 from jsonb_array_elements(coalesce(d -> 'projects', '[]'::jsonb)) p where p ->> 'baseId' = e ->> 'id') then
+          return format('%s is now part of a project in the Forge. Nothing moved.', nm);
+        end if;
+        -- Take it out of the giver's things (a copy goes in their record of traded things).
+        d := jsonb_set(d, array[lst], (d -> lst) - idx);
+        if lst = 'items' and jsonb_typeof(d -> 'equip') = 'object' then
+          d := jsonb_set(d, '{equip}', (select coalesce(jsonb_object_agg(k, case when v = to_jsonb(e ->> 'id') then '""'::jsonb else v end), '{}'::jsonb) from jsonb_each(d -> 'equip') j(k, v)));
+        end if;
+        d := jsonb_set(d, '{traded}', coalesce(d -> 'traded', '[]'::jsonb) || jsonb_build_array(jsonb_build_object('at', stamp, 'trade', t.id, 'to', taker_name, 'list', lst, 'thing', e)));
+        incoming := incoming || jsonb_build_array(jsonb_build_object('list', lst, 'thing',
+          (e - 'secret' - 'secretSeen' - 'tradedAway') || jsonb_build_object('attuned', false, 'came', jsonb_build_object('from', giver_name, 'at', stamp, 'trade', t.id))));
+      else
+        q := public.trade_num(x -> 'qty');
+        if q > public.trade_free(d, lst, e) then
+          return format('There isn''t enough %s left to trade now. Nothing moved.', nm);
+        end if;
+        d := jsonb_set(d, array[lst, idx::text], e || jsonb_build_object(
+          'qty', public.trade_num(e -> 'qty') - q,
+          'gone', (public.trade_num(e -> 'qty') - q) <= 0,
+          'history', coalesce(e -> 'history', '[]'::jsonb) || jsonb_build_array(jsonb_build_object('at', stamp, 'change', -q, 'why', 'traded to ' || taker_name))));
+        incoming := incoming || jsonb_build_array(jsonb_build_object('list', lst, 'thing',
+          e || jsonb_build_object('id', substr(md5(random()::text || clock_timestamp()::text), 1, 7), 'qty', q, 'gone', false, 'source', 'traded',
+            'came', jsonb_build_object('from', giver_name, 'at', stamp, 'trade', t.id),
+            'history', jsonb_build_array(jsonb_build_object('at', stamp, 'change', q, 'why', 'traded from ' || giver_name)))));
+      end if;
+      work := jsonb_set(work, array[x ->> 'creature'], d);
+      if not (x ->> 'creature') = any (changed) then changed := changed || (x ->> 'creature'); end if;
+    end loop;
+
+    -- Give the taker everything, in the forger or apothecary they use (the newest), making one if they have none.
+    for x in select * from jsonb_array_elements(incoming) loop
+      lst := x ->> 'list';
+      select c.id into dest from public.creatures c
+        where c.owner = taker and c.room = public.trade_room(lst) and not c.archived
+        order by c.updated_at desc, c.id limit 1;
+      if dest is null then
+        insert into public.creatures (owner, room, name, data)
+          values (taker, public.trade_room(lst), left(taker_name, 80),
+                  case when public.trade_room(lst) = 'arcane-forge'
+                       then jsonb_build_object('v', 2, 'name', taker_name, 'items', '[]'::jsonb, 'materials', '[]'::jsonb)
+                       else jsonb_build_object('v', 1, 'name', taker_name, 'herbs', '[]'::jsonb, 'binders', '[]'::jsonb, 'potions', '[]'::jsonb) end)
+          returning id, data into dest, d;
+        work := work || jsonb_build_object(dest::text, d);
+      end if;
+      d := work -> dest::text;
+      e := x -> 'thing';
+      -- If this very item once belonged here, its old copy makes way.
+      d := jsonb_set(d, array[lst], coalesce((select jsonb_agg(v) from jsonb_array_elements(coalesce(d -> lst, '[]'::jsonb)) v where v ->> 'id' is distinct from e ->> 'id'), '[]'::jsonb) || jsonb_build_array(e));
+      work := jsonb_set(work, array[dest::text], d);
+      if not dest::text = any (changed) then changed := changed || dest::text; end if;
+    end loop;
+  end loop;
+
+  for r in select c.id, c.gm from public.creatures c where c.id::text = any (changed) loop
+    update public.creatures set data = work -> r.id::text where id = r.id;
+    if r.gm is not null and not r.gm = any (gm_ids) then gm_ids := gm_ids || r.gm; end if;
+  end loop;
+  update public.trades set gms = gm_ids where id = t.id;
+  return '';
+end;
+$$;
+
+-- Agree to the trade exactly as you saw it (p_version). When both have agreed, everything moves at once.
+-- Returns {status, problem}.
+create or replace function public.trade_agree(p_trade uuid, p_version integer) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  me uuid := auth.uid();
+  t public.trades := public.trade_mine(p_trade);
+  why text;
+begin
+  if t.b is null then raise exception 'Nobody has joined this trade yet.'; end if;
+  if t.version <> p_version then raise exception 'The trade just changed. Look again before you agree.'; end if;
+  if jsonb_array_length(t.a_things) + jsonb_array_length(t.b_things) = 0 then raise exception 'Put something in the trade first.'; end if;
+  if me = t.a then t.a_ok := true; else t.b_ok := true; end if;
+  update public.trades set a_ok = t.a_ok, b_ok = t.b_ok, updated_at = now() where id = t.id;
+  if not (t.a_ok and t.b_ok) then
+    return jsonb_build_object('status', 'open', 'problem', '');
+  end if;
+  why := public.trade_commit(t);
+  if why = '' then
+    update public.trades set status = 'done', done_at = now(), problem = '', code = null, updated_at = now() where id = t.id;
+    return jsonb_build_object('status', 'done', 'problem', '');
+  end if;
+  update public.trades set a_ok = false, b_ok = false, problem = why, version = version + 1, updated_at = now() where id = t.id;
+  return jsonb_build_object('status', 'open', 'problem', why);
+end;
+$$;
+
+-- Either person calls the trade off. Nothing moves; the trade stays in both histories.
+create or replace function public.trade_cancel(p_trade uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  t public.trades;
+begin
+  if auth.uid() is null then raise exception 'Sign in first.'; end if;
+  select * into t from public.trades where id = p_trade and auth.uid() in (a, b) for update;
+  if not found then raise exception 'That trade isn''t yours.'; end if;
+  if t.status = 'done' then raise exception 'That trade is already done.'; end if;
+  update public.trades set status = 'cancelled', code = null, a_ok = false, b_ok = false, updated_at = now() where id = t.id and status = 'open';
+end;
+$$;
+
+revoke all on function public.trade_room(text), public.trade_num(jsonb), public.trade_free(jsonb, text, jsonb), public.trade_strip(jsonb),
+  public.trade_thing(jsonb, uuid, jsonb), public.trade_new_code(), public.trade_mine(uuid), public.trade_commit(public.trades) from public, anon, authenticated;
+revoke all on function public.trade_start(uuid), public.trade_code(uuid), public.trade_join(text), public.trade_set(uuid, jsonb),
+  public.trade_agree(uuid, integer), public.trade_cancel(uuid) from public, anon;
+grant execute on function public.trade_start(uuid), public.trade_code(uuid), public.trade_join(text), public.trade_set(uuid, jsonb),
+  public.trade_agree(uuid, integer), public.trade_cancel(uuid) to authenticated;

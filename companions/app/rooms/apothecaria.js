@@ -474,7 +474,7 @@ export async function render(host, { card, sample, param }) {
       return `<li class="ap-inv-row">
         <div><b>${esc(name)}</b> ${type === 'herb' ? affPill(info?.affinity) : pill(R.KINDS[info?.kind]?.short || '')} ${pill(info?.rarity || '')}
           <span class="ap-qty">× ${num(r.qty)}</span>
-          <span class="ap-src ${r.gmOk ? 'ok' : ''}">${r.source === 'bought' ? 'Bought' : r.source === 'gift' ? 'Given' : 'Found'} · ${r.gmOk ? 'GM-confirmed' : 'Player-entered'}</span>
+          <span class="ap-src ${r.gmOk ? 'ok' : ''}">${r.source === 'traded' ? `Traded${r.came?.from ? ` from ${esc(r.came.from)}` : ''}` : r.source === 'bought' ? 'Bought' : r.source === 'gift' ? 'Given' : 'Found'} · ${r.gmOk ? 'GM-confirmed' : 'Player-entered'}</span>
           ${aside ? `<br><span class="ap-soft">${aside} set aside for a brew</span>` : ''}
           ${r.note ? `<br><span class="ap-soft">${esc(r.note)}</span>` : ''}</div>
         <details class="ap-add"><summary>Details</summary>
@@ -488,6 +488,7 @@ export async function render(host, { card, sample, param }) {
       </li>`;
     };
     return `${crumb()}
+    ${state.lock === 'gm' ? '' : '<p class="ap-trade"><a class="btn ghost small" href="#/market">⇄ Trade with another player</a> <span class="ap-soft">Swap or give brews, herbs and binders in the Market.</span></p>'}
     <section class="room-section" id="apBrews">
       <h2>Brews</h2>
       ${potions.length ? potions.map((p) => potionCard(a, p, { editable: true })).join('') : '<p class="ap-soft">No finished brews yet. Make one at the Brewing Table.</p>'}

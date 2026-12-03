@@ -1,6 +1,6 @@
 // Offline support. Network first, so updates show straight away;
 // falls back to the saved copy when there is no signal.
-const CACHE = 'your-story-v13';
+const CACHE = 'your-story-v14';
 const SHELL = ['./', './index.html', './css/shell.css', './js/app.js', './js/router.js', './js/card.js', './js/mock-data.js', './js/cloud.js', './js/config.js', './manifest.webmanifest', './icons/icon.svg'];
 
 self.addEventListener('install', (e) => {

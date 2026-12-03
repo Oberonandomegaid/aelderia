@@ -1,6 +1,6 @@
 // Arcane Forge room. Follows the Arcane Forge book (2024 wording), rules in ./arcane-forge.rules.js.
 // The front door has four places: The Forge (make something, one step at a time), The Armoury
-// (finished items and what you wear), The Market (swapping items: coming later) and Inventory
+// (finished items and what you wear), The Market (trading with other players: rooms/arcane-forge.market.js) and Inventory
 // (materials you hold, typed in by hand). The player proposes, the app does the arithmetic and the
 // GM decides: the GM screen arrives filled in from the player's request.
 // Signed out it saves in this browser. Signed in it saves to the account as a record in the
@@ -11,6 +11,7 @@
 import * as R from './arcane-forge.rules.js';
 import * as D from './arcane-forge.design.js';
 import * as cloud from '../js/cloud.js';
+import { createMarket } from './arcane-forge.market.js';
 
 export const styles = new URL('./arcane-forge.css', import.meta.url).href;
 
@@ -290,11 +291,19 @@ function statusOf(p) {
 
 // ---------- The room ----------
 export async function render(host, { card, sample, param }) {
+  // '#/market' and '#/trade/<code>' open the Market in your own forge.
+  let marketCode = '';
+  let openMarket = false;
+  if (param === 'market' || /^trade:/.test(param || '')) {
+    openMarket = true;
+    marketCode = param.startsWith('trade:') ? param.slice(6) : '';
+    param = undefined;
+  }
   const store = readStore(KEY, {});
   const state = {
     f: store.f ? upgrade(store.f) : null,
     hidden: { ...blankHidden(), ...(store.hidden || {}) },
-    view: 'home', // always open at the front door
+    view: openMarket ? 'market' : 'home', // always open at the front door (or the Market from a trade code)
     projId: '',
     armTab: 'armoury',
     role: readStore(ROLE_KEY, 'player') === 'gm' ? 'gm' : 'player',
@@ -498,7 +507,7 @@ export async function render(host, { card, sample, param }) {
       <nav class="af-doors" aria-label="Arcane Forge">
         ${door('forge', 'The Forge', forgeSub, '⚒')}
         ${door('armoury', 'The Armoury', `${live.length} item${live.length === 1 ? '' : 's'} · equipment`, '⚔')}
-        ${door('market', 'The Market', 'Swap, sell or gift items. Coming soon', '⇄')}
+        ${door('market', 'The Market', 'Swap or give items with other players', '⇄')}
         ${door('inventory', 'Inventory', `${mats.length} material${mats.length === 1 ? '' : 's'} held`, '◈')}
       </nav>`;
   }
@@ -621,6 +630,7 @@ export async function render(host, { card, sample, param }) {
         <div class="af-inv-main"><b>${esc(D.matName(m))}</b> ${pill(m.rarity)}
           <span class="af-inv-qty">${fmt(num(m.qty))} ${D.unitLabel(m, num(m.qty))}</span>
           ${res ? `<span class="af-soft">· ${fmt(res)} set aside for ${esc(users.join(', '))}</span>` : ''}
+          ${m.came?.from ? `<span class="af-soft">· traded from ${esc(m.came.from)}</span>` : ''}
           <span class="af-src ${m.gmOk ? 'ok' : ''}">${m.gmOk ? 'GM-confirmed' : 'Player-entered'}</span>
           ${m.note ? `<br><span class="af-soft">${esc(m.note)}</span>` : ''}</div>
         <details class="af-add"><summary>Edit</summary>
@@ -1174,6 +1184,7 @@ export async function render(host, { card, sample, param }) {
       it.madeBy ? ['Made by', it.madeBy] : null,
       it.mark ? ['Maker’s mark', it.mark] : null,
       it.from ? ['Made from', it.from] : null,
+      it.came?.from ? ['Came from', `${it.came.from} (traded)`] : null,
     ].filter(Boolean);
     return `<article class="af-item-card af-r-${rarityClass(it.rarity)}" id="afCard-${esc(it.id)}">
       <div class="af-item-pic">${shapeSVG(it.shape, it.look?.metal, it.look?.accent, it.name)}<span class="af-ph-note">Placeholder picture</span></div>
@@ -1203,8 +1214,13 @@ export async function render(host, { card, sample, param }) {
                   : ''
               }
               <div class="card-actions"><button type="button" class="btn small" data-act="pdf" data-id="${esc(it.id)}">Download PDF</button>
+              <button type="button" class="btn ghost small" data-act="go" data-view="market">Trade</button>
               <button type="button" class="btn ghost small" data-act="item-gone" data-id="${esc(it.id)}">Put away</button>
-              <span class="af-soft" id="afPdfMsg-${esc(it.id)}" aria-live="polite"></span></div>`
+              <span class="af-soft" id="afPdfMsg-${esc(it.id)}" aria-live="polite"></span></div>
+              <details class="af-add af-give" ${state.armGive === it.id ? 'open' : ''}><summary>Give away as a PDF</summary>
+                <p class="af-soft">For a player without the app. You get the item’s PDF to send them, and the item leaves your Armoury for good. This is on trust.</p>
+                <button type="button" class="btn ghost small ${state.armGive === it.id ? 'armed' : ''}" data-act="give-pdf" data-id="${esc(it.id)}">${state.armGive === it.id ? 'Tap again: download and give it away' : 'Give it away'}</button>
+              </details>`
             : ''
         }
       </div>
@@ -1292,14 +1308,24 @@ export async function render(host, { card, sample, param }) {
     </section>`;
   }
 
+  // ----- The Market: its own module, mounted into this space after each redraw -----
+  const market = createMarket({
+    upgradeForge: upgrade,
+    // After a trade, show the forger as it now is (the database moved things in and out).
+    refresh: async () => {
+      if (online?.me) {
+        if (!online.row) {
+          const fresh = await loadOnline(online.me, param).catch(() => null);
+          if (fresh) Object.assign(online, fresh);
+          applyOnline(state, online);
+          return draw();
+        }
+        if (online.row.owner === online.me.id) await reloadOnline('');
+      }
+    },
+  });
   function marketPage() {
-    return `${crumb()}
-    <section class="room-section">
-      <h2>The Market</h2>
-      <p><b>Coming soon.</b> Here you’ll swap, sell or gift a finished item to another player or your GM. Both of you confirm, the one item changes hands, and no gold is tracked in the app.</p>
-      <p class="af-soft">For now, open an item in the Armoury and download its PDF to share it.</p>
-      <button type="button" class="btn ghost" data-act="go" data-view="armoury">Go to the Armoury</button>
-    </section>`;
+    return `${crumb()}<div id="afMarket" class="mk"></div>`;
   }
 
   // ----- The reveal: the reward moment -----
@@ -1339,7 +1365,7 @@ export async function render(host, { card, sample, param }) {
     const f = state.f;
     const y = window.scrollY;
     const view = VIEWS[state.view] ? state.view : 'home';
-    const body = !f ? startHTML() + exampleHTML() : VIEWS[view](f);
+    const body = view === 'market' && !state.reveal ? marketPage() : !f ? startHTML() + exampleHTML() : VIEWS[view](f);
     const small = f && view !== 'home';
     host.innerHTML = `
       <header class="room-hero ${small ? 'af-hero-small' : ''}">
@@ -1347,7 +1373,7 @@ export async function render(host, { card, sample, param }) {
         <h1>Arcane Forge</h1>
         <p>${f ? `${esc(f.name || 'Your forger')} · ${esc(f.rank)} · ${f.xp} XP` : 'Make it, risk it, wear it.'}</p>
       </header>
-      ${roleBar()}
+      ${view === 'market' ? '' : roleBar()}
       <div class="room-body">
         ${notice ? `<p class="af-banner" role="status">${esc(notice)}</p>` : ''}
         ${body}
@@ -1356,6 +1382,12 @@ export async function render(host, { card, sample, param }) {
       ${f && state.reveal ? revealHTML(f) : ''}`;
     window.scrollTo(0, y);
     wireForms();
+    const mk = host.querySelector('#afMarket');
+    if (mk) {
+      ensureAccountCss();
+      market.mount(mk, marketCode);
+      marketCode = '';
+    } else market.stop();
     if (state.reveal) host.querySelector('.af-rv-actions .btn:last-child')?.focus({ preventScroll: true });
   }
 
@@ -1530,7 +1562,9 @@ export async function render(host, { card, sample, param }) {
     const b = e.target.closest('[data-act]');
     if (!b || b.disabled) return;
     const act = b.dataset.act;
+    if (act.startsWith('mk-')) return; // the Market handles its own buttons
     if (act !== 'proj-drop') state.confirmDrop = '';
+    if (act !== 'give-pdf') state.armGive = '';
     const f = state.f;
     const p = f ? curProject() : null;
     const q = (id) => host.querySelector(`#${id}`);
@@ -1764,6 +1798,23 @@ export async function render(host, { card, sample, param }) {
       return;
     } else if (act === 'up' || act === 'down') {
       moveItem(b.dataset.id, act === 'up' ? -1 : 1);
+    } else if (act === 'give-pdf') {
+      const it = f.items.find((i) => i.id === b.dataset.id && !i.gone);
+      if (!it) return draw();
+      if (state.armGive !== it.id) {
+        state.armGive = it.id;
+        return draw();
+      }
+      state.armGive = '';
+      const out = host.querySelector(`#afPdfMsg-${CSS.escape(it.id)}`) || document.createElement('span');
+      await downloadPDF(f, it, out);
+      if (!/downloaded/.test(out.textContent)) return;
+      it.gone = true;
+      it.attuned = false;
+      it.givenAway = { at: new Date().toISOString() };
+      for (const k of Object.keys(f.equip)) if (f.equip[k] === it.id) f.equip[k] = '';
+      state.openItem = '';
+      notice = `${it.name} was given away. Its PDF is in your downloads.`;
     } else if (act === 'item-gone') {
       const it = f.items.find((i) => i.id === b.dataset.id);
       if (it) {

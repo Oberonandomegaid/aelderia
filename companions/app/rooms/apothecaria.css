@@ -177,3 +177,4 @@ body[data-scene~="apothecaria"]{background:#132019}
 .ap-print-foot{text-align:center;font-size:11px;color:#5c4a2a;margin-top:8px}
 
 @media (max-width:360px){.ap-card{grid-template-columns:1fr}.ap-card-pic{flex-direction:row;justify-content:center}}
+.ap-trade{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 12px}

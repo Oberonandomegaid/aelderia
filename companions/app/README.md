@@ -29,7 +29,7 @@ Every book still works without the app.
 - **The History of Aelderia** (first tab of the Annals): a book of blurred pages, one per adventure, in date order (undated ones at the end). Each page shows only its year, a smudge of colour and gibberish script until it is filled in. Scanning the QR code at the end of that adventure (it opens `#/scan/<code>`), or typing the code, fills the page in for that signed-in player; they rub the old ink away with a finger (or press "Reveal the whole page"; with reduced motion it simply appears).
   - The pages' words and their codes are **not in this repository**, which is public. They live in the database, loaded from a private file kept with the project. The app only ever gets a page's words after its code is scanned.
 - **Arcane Forge is the third real room**, using the 2024 Arcane Forge rules (`rooms/arcane-forge.rules.js`, from `companions/arcane-forge/homebrewery-source.md`, 31 October 2026 edition). Reworked 2 Dec 2026 to the owner's UX handover: the flow changed, the rules didn't.
-  - **Front door, four places:** The Forge, The Armoury (with Equipment), The Market (coming soon: item swaps need a database change) and Inventory. "Your forger" holds rank, XP, trade, blueprints, specialist organic training, recipes, past projects and the GM settings.
+  - **Front door, four places:** The Forge, The Armoury (with Equipment), The Market (trading with other players, see below) and Inventory. "Your forger" holds rank, XP, trade, blueprints, specialist organic training, recipes, past projects and the GM settings.
   - **Inventory:** materials typed in by hand (category, rarity, optional origin, quantity in pieces or CU, note). Player-entered or GM-confirmed. Materials picked for a project are set aside so they can't be spent twice; each record keeps a short history. Old bag records are converted on load.
   - **The Forge, one step at a time:** What (weapon / armour / trinket, then the item) → Materials (category → rarity actually held → variant → quantity, from the inventory) → Hope (free text, hoped-for rarity or plain) → Check and send. Projects save as drafts and show their state: Draft saved / Ready to ask GM / Awaiting GM approval / Ready to forge. One project underway at a time (book rule).
   - **Plain items:** a GM setting lets players make plain items without asking. Plain items roll as Common, or the GM can choose no roll for routine work.
@@ -119,3 +119,16 @@ YS_TEST_SUPABASE_URL=... YS_TEST_SUPABASE_KEY=... npm test
 `cloud-rules.test.mjs` proves the database rules (players never get GM notes or unrevealed secrets, friends read only, strangers nothing, codes single use). `cloud-app.test.mjs` runs a player, a GM and a friend in three phone browsers from sign-up to a turned-over secret.
 
 The rest checks the Genesis Eggs maths against the book's examples, a full egg-to-creature run on a phone, the page routes, that rooms load only when opened, the way back to Your Story, GM notes staying hidden from players, and that nothing scrolls sideways on a phone.
+
+## The Market (3 Dec 2026)
+
+Player-to-player trading, inside the Arcane Forge (`rooms/arcane-forge.market.js`). Open it from the Forge's front door, from **Trade** on an Armoury card, from **Trade with another player** in the Apothecaria's Satchel, or at `#/market`.
+
+- Start a trade: show a code as a QR (`#/trade/<code>`, works once, 24 hours), or send it to a friend.
+- Each person puts in what they give: finished items, Forge materials, brews, herbs and binders. Anything set aside for a Forge project or a brew can't be offered.
+- Both see exactly the same trade. Any change clears both agreements. When both agree, everything moves in one go; if anything has gone or changed, nothing moves.
+- Attunement ends and worn items come off when they move. GM hidden notes stay with the GM.
+- The GM sees trades at their table, read only. Each person keeps a private history. No gold anywhere.
+- **Give away as a PDF** (on an Armoury card) hands an item to someone without the app: the PDF downloads and the item leaves the Armoury.
+- The checking and moving is done by the database: `trade_*` functions at the end of `supabase/schema.sql`. Re-run `schema.sql` in the Supabase SQL Editor after merging. Rules test: `tests/market-rules.test.mjs` (needs `YS_TEST_PG`).
+

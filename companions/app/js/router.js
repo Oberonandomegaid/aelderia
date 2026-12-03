@@ -53,7 +53,8 @@ export function findRoom(id) {
 }
 
 // '#/' or '' -> cover; '#/journal' -> contents; '#/room/<id>' -> a room ('#/room/<id>/<creature>' opens one creature);
-// '#/scan/<code>' -> fill in a history page; '#/account' -> account, friends and your table; '#/link/<code>' -> use a QR code; '#/creature/<id>' -> a friend's creature.
+// '#/scan/<code>' -> fill in a history page; '#/account' -> account, friends and your table; '#/link/<code>' -> use a QR code;
+// '#/market' -> the Market; '#/trade/<code>' -> join another player's trade; '#/creature/<id>' -> a friend's creature.
 export function parseRoute(hash) {
   const path = String(hash || '').replace(/^#/, '').replace(/\/+$/, '');
   if (path === '' || path === '/') return { view: 'cover' };
@@ -78,6 +79,10 @@ export function parseRoute(hash) {
     const key = name.replace(/[^A-Za-z]/g, '').toUpperCase();
     return key.length >= 2 ? { view: 'room', roomId: 'hallowed-halls', param: `shrine:${key}` } : { view: 'missing' };
   }
+  // The Market (in the Arcane Forge), and a trade code shown as a QR by another player.
+  if (path === '/market') return { view: 'room', roomId: 'arcane-forge', param: 'market' };
+  m = path.match(/^\/trade\/([A-Za-z0-9]{4,12})$/);
+  if (m) return { view: 'room', roomId: 'arcane-forge', param: `trade:${m[1].toUpperCase()}` };
   // A code shown as a QR: links a creature to a GM, or adds a friend.
   m = path.match(/^\/link\/([A-Za-z0-9]{4,12})$/);
   if (m) return { view: 'link', code: m[1].toUpperCase() };

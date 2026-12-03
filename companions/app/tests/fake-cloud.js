@@ -32,6 +32,20 @@ globalThis.YSFake = {
     save(db);
     return id;
   },
+  seed(owner, room, name, data, gm = null) {
+    const db = load();
+    db.creatures ||= [];
+    const c = { id: uid(), owner, gm, room, name, data, archived: false, rev: 1, updated_at: now() };
+    db.creatures.push(c);
+    save(db);
+    return c.id;
+  },
+  befriend(a, b) {
+    const db = load();
+    db.friends ||= [];
+    db.friends.push([a, b]);
+    save(db);
+  },
   signInAs(id) {
     const db = load();
     db.me = id;
@@ -247,7 +261,10 @@ export async function saveNotes(creatureId, hidden) {
   else db.notes.push({ creature_id: creatureId, author: u.id, hidden });
   save(db);
 }
-export async function friends() { return []; }
+export async function friends() {
+  const [db, u] = me();
+  return (db.friends || []).filter((f) => f.includes(u.id)).map((f) => ({ ...db.users[f[0] === u.id ? f[1] : f[0]] }));
+}
 export async function updateProfile(fields) {
   const [db, u] = me();
   Object.assign(db.users[u.id], fields);
@@ -353,3 +370,173 @@ export async function archiveCustomShrine(id, archived = true) {
   if (c) c.archived = archived;
   save(db);
 }
+
+// ---------- The Market (copies the trade_* functions in schema.sql) ----------
+const ROOM_OF = { items: 'arcane-forge', materials: 'arcane-forge', potions: 'apothecaria', herbs: 'apothecaria', binders: 'apothecaria' };
+const tnum = (v) => (v === '' || v == null || Number.isNaN(Number(v)) ? 0 : Number(v));
+const strip = ({ attuned, secret, secretSeen, ...e }) => JSON.stringify(e, Object.keys(e).sort());
+const thingName = (e) => e.name || e.plant || e.binder || e.origin || 'Something';
+function tradeFree(d, list, e) {
+  const q = tnum(e.qty);
+  if (list === 'materials') return Math.max(0, q - (d.projects || []).reduce((s, p) => s + tnum(p.use?.[e.id]), 0));
+  const key = list === 'herbs' ? 'plant' : 'binder';
+  const nm = e[key];
+  const held = (d[list] || []).filter((r) => r[key] === nm && !r.gone && tnum(r.qty) > 0).reduce((s, r) => s + tnum(r.qty), 0);
+  const open = (d.brews || []).filter((b) => ['draft', 'withGM', 'approved'].includes(b.status));
+  const aside = list === 'herbs' ? open.reduce((s, b) => s + (b.pot || []).filter((h) => h === nm).length, 0) : open.filter((b) => b.binder === nm).length;
+  return Math.max(0, Math.min(q, held - aside));
+}
+function tradeThing(d, cid, t) {
+  const e = (d[t.list] || []).find((x) => x.id === t.id);
+  if (!e || e.gone) throw new Error('Something in this trade is no longer there.');
+  let q = 1;
+  if (t.list === 'items' && (d.projects || []).some((p) => p.baseId === e.id)) throw new Error(`${thingName(e)} is part of a project in the Forge. Finish or set aside that project first.`);
+  if (!['items', 'potions'].includes(t.list)) {
+    q = tnum(t.qty);
+    if (q <= 0) throw new Error(`Choose how many of ${thingName(e)} to trade.`);
+    const free = tradeFree(d, t.list, e);
+    if (q > free) throw new Error(`Only ${free} of ${thingName(e)} can be traded. The rest is set aside or already gone.`);
+  }
+  return { creature: cid, room: ROOM_OF[t.list], list: t.list, id: e.id, qty: q, thing: structuredClone(e) };
+}
+const visibleTrade = (db, t, id) => t.a === id || t.b === id || (t.gms || []).includes(id) || [t.a, t.b].some((p) => p && (db.seats.some((s) => s.gm === id && s.player === p) || (db.creatures || []).some((c) => c.gm === id && c.owner === p)));
+const pubTrade = ({ code, ...t }) => structuredClone(t);
+function mineTrade(db, u, id) {
+  const t = (db.trades || []).find((x) => x.id === id && [x.a, x.b].includes(u.id));
+  if (!t) throw new Error('That trade isn’t yours.');
+  if (t.status === 'done') throw new Error('That trade is already done.');
+  if (t.status === 'cancelled') throw new Error('That trade was cancelled.');
+  if (Date.parse(t.expires_at) <= Date.now()) throw new Error('That trade ran out of time. Start a new one.');
+  return t;
+}
+export async function myTrades() {
+  const [db, u] = me();
+  return (db.trades || []).filter((t) => visibleTrade(db, t, u.id)).sort((a, b) => b.updated_at.localeCompare(a.updated_at)).map(pubTrade);
+}
+export async function getTrade(id) {
+  const [db, u] = me();
+  const t = (db.trades || []).find((x) => x.id === id);
+  return t && visibleTrade(db, t, u.id) ? pubTrade(t) : null;
+}
+export async function tradeStart(withId = null) {
+  const [db, u] = me();
+  if (withId && !(db.friends || []).some((f) => f.includes(u.id) && f.includes(withId)) && !atTable(db, u.id, withId) && !atTable(db, withId, u.id)) throw new Error('You can only send a trade to a friend, or someone at your GM’s table. Show them the code instead.');
+  db.trades ||= [];
+  const code = withId ? null : Array.from({ length: 6 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 31)]).join('');
+  const t = { id: uid(), code, a: u.id, b: withId, a_name: u.display_name, b_name: withId ? db.users[withId].display_name : '', a_things: [], b_things: [], a_ok: false, b_ok: false, version: 1, status: 'open', problem: '', gms: [], created_at: now(), updated_at: now(), expires_at: new Date(Date.now() + 864e5).toISOString(), done_at: null };
+  db.trades.push(t);
+  save(db);
+  return { id: t.id, code };
+}
+export async function tradeCode(id) {
+  const [db, u] = me();
+  const t = (db.trades || []).find((x) => x.id === id && x.a === u.id && !x.b && x.status === 'open');
+  return t?.code || null;
+}
+export async function tradeJoin(code) {
+  const [db, u] = me();
+  const t = (db.trades || []).find((x) => x.code && x.code === String(code).toUpperCase().replace(/[^A-Z0-9]/g, ''));
+  if (!t) throw new Error('That trade code doesn’t match a trade.');
+  if (t.a === u.id) throw new Error('That is your own trade. Show the code to the other player.');
+  if (t.status !== 'open' || t.b) throw new Error('That trade has finished, been cancelled or already has two people.');
+  Object.assign(t, { b: u.id, b_name: u.display_name, code: null, version: t.version + 1, updated_at: now() });
+  save(db);
+  return t.id;
+}
+export async function tradeSet(id, things) {
+  const [db, u] = me();
+  const t = mineTrade(db, u, id);
+  if (things.length > 20) throw new Error('A trade can hold up to 20 things from each person.');
+  const out = things.map((x) => {
+    const c = (db.creatures || []).find((r) => r.id === x.creature && r.owner === u.id && r.room === ROOM_OF[x.list] && !r.archived);
+    if (!c) throw new Error('That isn’t yours to trade.');
+    return tradeThing(c.data, c.id, x);
+  });
+  Object.assign(t, u.id === t.a ? { a_things: out } : { b_things: out }, { a_ok: false, b_ok: false, problem: '', version: t.version + 1, updated_at: now() });
+  save(db);
+}
+function tradeCommit(db, t) {
+  const work = new Map();
+  const mine = (db.creatures || []).filter((c) => [t.a, t.b].includes(c.owner) && ['arcane-forge', 'apothecaria'].includes(c.room) && !c.archived);
+  for (const c of mine) work.set(c.id, structuredClone(c.data));
+  const changed = new Set();
+  const stamp = now();
+  const fresh = [];
+  for (const [giver, taker, things, gName, tName] of [[t.a, t.b, t.a_things, t.a_name, t.b_name], [t.b, t.a, t.b_things, t.b_name, t.a_name]]) {
+    const incoming = [];
+    for (const x of things) {
+      const nm = thingName(x.thing);
+      const d = work.get(x.creature);
+      if (!d || !mine.some((c) => c.id === x.creature && c.owner === giver)) return `${nm} is no longer in ${gName}’s ${x.room === 'apothecaria' ? 'satchel' : 'forge'}.`;
+      const idx = (d[x.list] || []).findIndex((e) => e.id === x.id);
+      const e = d[x.list]?.[idx];
+      if (!e || e.gone) return `${nm} has gone from ${gName}’s things since it was offered. Nothing moved.`;
+      if (['items', 'potions'].includes(x.list)) {
+        if (strip(e) !== strip(x.thing)) return `${nm} has changed since it was offered. Look again, then both agree again. Nothing moved.`;
+        d[x.list].splice(idx, 1);
+        if (x.list === 'items' && d.equip) for (const k of Object.keys(d.equip)) if (d.equip[k] === e.id) d.equip[k] = '';
+        (d.traded ||= []).push({ at: stamp, trade: t.id, to: tName, list: x.list, thing: e });
+        const { secret, secretSeen, ...rest } = e;
+        incoming.push({ list: x.list, thing: { ...rest, attuned: false, came: { from: gName, at: stamp, trade: t.id } } });
+      } else {
+        const q = tnum(x.qty);
+        if (q > tradeFree(d, x.list, e)) return `There isn’t enough ${nm} left to trade now. Nothing moved.`;
+        const left = tnum(e.qty) - q;
+        d[x.list][idx] = { ...e, qty: left, gone: left <= 0, history: [...(e.history || []), { at: stamp, change: -q, why: `traded to ${tName}` }] };
+        incoming.push({ list: x.list, thing: { ...e, id: Math.random().toString(36).slice(2, 9), qty: q, gone: false, source: 'traded', came: { from: gName, at: stamp, trade: t.id }, history: [{ at: stamp, change: q, why: `traded from ${gName}` }] } });
+      }
+      changed.add(x.creature);
+    }
+    for (const x of incoming) {
+      const room = ROOM_OF[x.list];
+      let c = [...mine, ...fresh].filter((r) => r.owner === taker && r.room === room).sort((p, q) => q.updated_at.localeCompare(p.updated_at))[0];
+      if (!c) {
+        c = { id: uid(), owner: taker, gm: null, room, name: tName, data: room === 'arcane-forge' ? { v: 2, name: tName, items: [], materials: [] } : { v: 1, name: tName, herbs: [], binders: [], potions: [] }, archived: false, rev: 1, updated_at: now() };
+        fresh.push(c);
+        work.set(c.id, structuredClone(c.data));
+      }
+      const d = work.get(c.id);
+      d[x.list] = [...(d[x.list] || []).filter((e) => e.id !== x.thing.id), x.thing];
+      changed.add(c.id);
+    }
+  }
+  db.creatures.push(...fresh);
+  const gms = new Set();
+  for (const id of changed) {
+    const c = db.creatures.find((r) => r.id === id);
+    c.data = work.get(id);
+    c.rev += 1;
+    c.updated_at = now();
+    if (c.gm) gms.add(c.gm);
+  }
+  t.gms = [...gms];
+  return '';
+}
+export async function tradeAgree(id, version) {
+  const [db, u] = me();
+  const t = mineTrade(db, u, id);
+  if (!t.b) throw new Error('Nobody has joined this trade yet.');
+  if (t.version !== version) throw new Error('The trade just changed. Look again before you agree.');
+  if (!t.a_things.length && !t.b_things.length) throw new Error('Put something in the trade first.');
+  if (u.id === t.a) t.a_ok = true;
+  else t.b_ok = true;
+  t.updated_at = now();
+  if (!(t.a_ok && t.b_ok)) {
+    save(db);
+    return { status: 'open', problem: '' };
+  }
+  const why = tradeCommit(db, t);
+  if (!why) Object.assign(t, { status: 'done', done_at: now(), problem: '', code: null });
+  else Object.assign(t, { a_ok: false, b_ok: false, problem: why, version: t.version + 1 });
+  save(db);
+  return { status: t.status, problem: why };
+}
+export async function tradeCancel(id) {
+  const [db, u] = me();
+  const t = (db.trades || []).find((x) => x.id === id && [x.a, x.b].includes(u.id));
+  if (!t) throw new Error('That trade isn’t yours.');
+  if (t.status === 'done') throw new Error('That trade is already done.');
+  Object.assign(t, { status: 'cancelled', code: null, a_ok: false, b_ok: false, updated_at: now() });
+  save(db);
+}
+export const tradeUrl = (code) => `${location.href.split('#')[0]}#/trade/${code}`;

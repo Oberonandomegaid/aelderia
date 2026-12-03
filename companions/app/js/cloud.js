@@ -408,3 +408,55 @@ export async function archiveCustomShrine(id, archived = true) {
   const sb = await client();
   await run(sb.from('custom_shrines').update({ archived }).eq('id', id));
 }
+
+// ---------- The Market: trades between players (3 Dec 2026) ----------
+// Everything that moves is checked and moved by the database (trade_* functions in schema.sql), all at once.
+const TRADE_COLS = 'id, a, b, a_name, b_name, a_things, b_things, a_ok, b_ok, version, status, problem, gms, created_at, updated_at, expires_at, done_at';
+
+// Trades I'm in, plus (for a GM) trades by players at my table. Newest first.
+export async function myTrades() {
+  const sb = await client();
+  return run(sb.from('trades').select(TRADE_COLS).order('updated_at', { ascending: false }).limit(60));
+}
+
+export async function getTrade(id) {
+  const sb = await client();
+  const rows = await run(sb.from('trades').select(TRADE_COLS).eq('id', id).limit(1));
+  return rows[0] || null;
+}
+
+export async function tradeStart(withId = null) {
+  const sb = await client();
+  return run(sb.rpc('trade_start', { p_with: withId }));
+}
+
+export async function tradeCode(id) {
+  const sb = await client();
+  return run(sb.rpc('trade_code', { p_trade: id }));
+}
+
+export async function tradeJoin(code) {
+  const sb = await client();
+  return run(sb.rpc('trade_join', { p_code: String(code) }));
+}
+
+// things: [{ creature, list, id, qty }]
+export async function tradeSet(id, things) {
+  const sb = await client();
+  return run(sb.rpc('trade_set', { p_trade: id, p_things: things }));
+}
+
+export async function tradeAgree(id, version) {
+  const sb = await client();
+  return run(sb.rpc('trade_agree', { p_trade: id, p_version: version }));
+}
+
+export async function tradeCancel(id) {
+  const sb = await client();
+  return run(sb.rpc('trade_cancel', { p_trade: id }));
+}
+
+export function tradeUrl(code) {
+  const base = location.href.split('#')[0];
+  return `${base}#/trade/${encodeURIComponent(code)}`;
+}

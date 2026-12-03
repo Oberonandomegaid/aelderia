@@ -1,0 +1,125 @@
+/* The Hallowed Halls of the Pantheon: an open-air pavilion of pale stone under the sky. Placeholder styling until the art sweep. */
+body[data-scene~="hallowed-halls"]{background:#1d2a3d}
+.room-hallowed-halls{color:#2b2418;background:linear-gradient(180deg,#24364f 0,#4a6283 220px,#d9ccb0 520px,#cbbb98 100%);min-height:100dvh}
+.hh-hero{color:#f4ecd8}
+.hh-hero p{color:#e6dcc4}
+.hh-sigil{width:70px;height:70px;margin:0 auto 10px;border-radius:50%;
+  background:radial-gradient(circle at 50% 50%,#f3d98a 0 9px,#0000 10px),
+    radial-gradient(circle at 50% 28%,#0000 0 15px,#e8c56a 16px 18px,#0000 19px),
+    radial-gradient(circle at 28% 50%,#0000 0 15px,#e8c56a 16px 18px,#0000 19px),
+    radial-gradient(circle at 72% 50%,#0000 0 15px,#e8c56a 16px 18px,#0000 19px),
+    radial-gradient(circle at 50% 72%,#0000 0 15px,#e8c56a 16px 18px,#0000 19px)}
+.room-hallowed-halls .room-body{padding-bottom:48px}
+.hh-soft{color:#5d5240;font-size:15px;margin:6px 0 0}
+.hh-panel{background:#f6efdfe6;border:1px solid #b9a77f}
+.hh-panel h2{color:#3a2c14}
+.room-hallowed-halls a{color:#7a3d10}
+.room-hallowed-halls .btn{background:#3a2c14;border-color:#3a2c14}
+.room-hallowed-halls .btn.ghost{background:transparent;color:#3a2c14;border-color:#3a2c14}
+.room-hallowed-halls .btn.small{min-height:44px;padding:4px 12px;font-size:15px}
+.room-hallowed-halls .btn.ghost[aria-pressed="true"]{background:#e8c56a55}
+.hh-msg{padding:8px 12px;border-radius:8px;background:#2f6b4f1f;border:1px solid #2f6b4f66;color:#1f4a36;font-weight:700;margin:0;background-color:#f6efdf}
+.hh-msg.error{border-color:#a33a2a88;color:#8a2a1c}
+
+/* The floor */
+.hh-floor-wrap{margin:0 -8px}
+.hh-floor{display:block;width:100%;height:auto;max-width:640px;margin:0 auto;filter:drop-shadow(0 6px 14px #0004);touch-action:manipulation}
+.hh-flags{fill:url(#hhStone);stroke:#8d7a57;stroke-width:4}
+.hh-ring{fill:none;stroke:#a37d2c;stroke-width:10;opacity:.9}
+.hh-compass{display:flex;justify-content:center;gap:10px;font:700 12px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:#f4ecd8;margin:0 0 6px}
+.hh-compass.bottom{color:#4a3d28;justify-content:space-between;max-width:640px;margin:6px auto 0;padding:0 8px}
+.hh-tip{text-align:center}
+.hh-shrine{cursor:pointer;outline:none}
+.hh-hit{fill:transparent}
+.hh-glow{fill:none;stroke:none}
+.hh-plinth{fill:#9c8e74;stroke:#6e6150;stroke-width:3}
+.hh-top{fill:#7d7466;stroke:#5a5246;stroke-width:2}
+.hh-wick{fill:#4a443b}
+.hh-force{font:700 20px var(--sans);letter-spacing:.08em;fill:#e9dcc0;text-anchor:middle}
+.hh-shrine.dark.hh-force .hh-top,.hh-force.dark .hh-top{fill:#6d6355}
+.hh-shrine.lit .hh-plinth{fill:#cdb47a;stroke:#8a6a2a}
+.hh-shrine.lit .hh-top{fill:#2a2116;stroke:#e8c56a;stroke-width:3}
+.hh-centre.lit .hh-plinth{fill:#e8c56a;stroke:#8a6a2a}
+.hh-void .hh-plinth{fill:#3a3a40;stroke:#18181c}
+.hh-void.lit .hh-plinth{fill:#2c2c33;stroke:#0c0c10}
+.hh-ph{fill:none;stroke:#e8c56a;stroke-width:2;stroke-dasharray:5 4}
+.hh-phtext{font:700 14px var(--sans);fill:#e8c56a;text-anchor:middle;letter-spacing:.1em}
+.hh-rimtext{font:700 15px var(--sans);letter-spacing:.14em;fill:#3a2c14;text-anchor:middle}
+.hh-void .hh-rimtext{fill:#e9dcc0}
+.hh-shrine.picked .hh-glow,.hh-shrine:focus-visible .hh-glow{stroke:#fff6d6;stroke-width:6;stroke-dasharray:10 6}
+.hh-shrine:focus-visible .hh-glow{stroke:#1d4f91}
+.hh-candle rect{fill:#f3ead6;stroke:#8a6a2a;stroke-width:1}
+.hh-flame{fill:#f2a93b}
+.hh-incense line{stroke:#5a3a1a;stroke-width:3}
+.hh-smoke{fill:none;stroke:#ffffffb3;stroke-width:3;stroke-linecap:round}
+.hh-gift circle{fill:#b5482a;stroke:#5a2414;stroke-width:1.5}
+@media (prefers-reduced-motion:no-preference){
+  .hh-flame{animation:hhFlicker 1.6s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%}
+  .hh-smoke{animation:hhDrift 3s ease-in-out infinite}
+  @keyframes hhFlicker{50%{transform:scaleY(.82) scaleX(1.08)}}
+  @keyframes hhDrift{50%{opacity:.4;transform:translateY(-3px)}}
+}
+
+/* The shrine you are standing at */
+.hh-card{background:#fbf6ea;border:1px solid #b9a77f;border-radius:var(--radius);padding:16px;box-shadow:0 6px 18px #0002;outline:none}
+.hh-card:focus-visible{box-shadow:0 0 0 3px #1d4f91}
+.hh-card h2{font-size:32px;color:#2b2418}
+.hh-card h3{font:700 22px var(--serif);margin:16px 0 6px;color:#3a2c14}
+.hh-card-dark{background:#e6dccb}
+.hh-kind{margin:0 0 2px;font:700 12px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:#7a6a4c}
+.hh-title{margin:2px 0 10px;font:italic 600 20px var(--serif);color:#6b4b14}
+.hh-sym{width:140px;margin:0 auto 12px}
+.hh-sym img{display:block;width:100%;height:auto;border-radius:50%;box-shadow:0 0 0 4px #e8c56a,0 4px 10px #0005}
+.hh-sym .art-ph{aspect-ratio:1;border-radius:50%}
+.hh-fields{margin:0;display:grid;gap:8px}
+.hh-fields div{display:grid;gap:0}
+.hh-fields dt{font:700 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:#7a6a4c}
+.hh-fields dd{margin:0}
+.hh-teaching{clear:both;margin:14px 0 0;padding:10px 14px;border-left:4px solid #e8c56a;background:#f3e9cf;font:italic 600 19px/1.35 var(--serif)}
+.hh-teaching p{margin:0}
+.hh-rules{margin:0;padding-left:22px}
+.hh-prayer{font:italic 600 18px/1.4 var(--serif);color:#3a2c14}
+.hh-prayer p{margin:0 0 2px}
+.hh-prayer p:empty{height:10px}
+@media (min-width:700px){.hh-card{display:grid;grid-template-columns:170px minmax(0,1fr);column-gap:20px}.hh-card>*{grid-column:2}.hh-card>.hh-sym{grid-column:1;grid-row:1 / span 6;width:170px}}
+.hh-offer{clear:both;border-top:1px solid #d9c79f;margin-top:16px;padding-top:4px}
+.hh-row{display:flex;flex-wrap:wrap;gap:8px}
+.hh-chips{display:flex;flex-wrap:wrap;gap:8px}
+.hh-chip{min-height:44px;padding:4px 14px;border-radius:999px;border:1px solid #8a6a3a;background:#fbf4e3;color:#3a2c14;font:700 15px var(--sans);cursor:pointer}
+.hh-chip[aria-pressed="true"]{background:#3a2c14;color:#f3ead6}
+.hh-inline{display:flex;flex-wrap:wrap;gap:8px}
+.hh-inline input{flex:1 1 180px;min-height:44px;padding:6px 12px;border:1px solid #8a6a3a;border-radius:8px;font:700 18px var(--sans);letter-spacing:.08em;text-transform:uppercase;background:#fff}
+.room-hallowed-halls .sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* GMs' own gods */
+.hh-glyph{font:700 32px var(--serif);fill:#e8c56a;text-anchor:middle}
+.hh-custom .hh-top{fill:#2a2116;stroke:#e8c56a;stroke-width:3}
+.hh-custom .hh-plinth{fill:#cdb47a;stroke:#8a6a2a}
+.hh-style-floor .hh-top{fill:#b9a27a;stroke:#6e5a34;stroke-width:4}
+.hh-style-floor .hh-glyph{fill:#3a2c14}
+.hh-style-tall .hh-plinth{fill:#a8946b;stroke:#5e4c2a;stroke-width:5}
+.hh-mine .hh-rimtext{fill:#1d4f91}
+.hh-marker circle{fill:#1d4f9133;stroke:#1d4f91;stroke-width:4;stroke-dasharray:8 6}
+.hh-marker text{font:700 32px var(--serif);fill:#1d4f91;text-anchor:middle}
+.hh-floor.placing{cursor:crosshair;outline:4px dashed #1d4f91;outline-offset:2px;border-radius:18px}
+.hh-sym-glyph{display:grid;place-items:center;aspect-ratio:1;border-radius:50%;background:#2a2116;box-shadow:0 0 0 4px #e8c56a,0 4px 10px #0005}
+.hh-sym-glyph span{font:700 72px var(--serif);color:#e8c56a;line-height:1}
+.hh-desc p{margin:8px 0 0}
+.hh-gm{border-color:#1d4f9166}
+.hh-gm-list{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:8px}
+.hh-gm-list li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 10px;border-radius:8px;background:#fbf6ea;border:1px solid #d9c79f}
+.hh-gm-glyph{font:700 24px var(--serif);color:#8a6a2a}
+.hh-gm-form{display:grid;gap:6px;margin-top:8px}
+.hh-gm-form label{font-weight:700}
+.hh-gm-form input[type="text"],.hh-gm-form input:not([type]),.hh-gm-form textarea{min-height:44px;padding:6px 10px;border:1px solid #8a6a3a;border-radius:8px;font:16px var(--sans);background:#fff;width:100%;box-sizing:border-box}
+.hh-gm-form fieldset{border:1px solid #d9c79f;border-radius:8px;padding:8px 10px;margin:6px 0}
+.hh-gm-form legend{font-weight:700;padding:0 4px}
+.hh-glyphs{display:flex;flex-wrap:wrap;gap:6px}
+.hh-glyphs label{position:relative}
+.hh-glyphs input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.hh-glyphs span{display:grid;place-items:center;width:44px;height:44px;border-radius:8px;border:1px solid #8a6a3a;background:#fbf4e3;font:700 24px var(--serif);color:#3a2c14}
+.hh-glyphs input:checked + span{background:#3a2c14;color:#e8c56a}
+.hh-glyphs input:focus-visible + span{outline:3px solid #1d4f91}
+.hh-styles label{display:block;font-weight:400;padding:4px 0}
+.hh-place{padding:8px 0}
+.hh-place p{margin:2px 0 6px}

@@ -47,6 +47,13 @@ Every book still works without the app.
   - **Brew cards:** placeholder bottles coloured by affinity, effect, save DC, damage, radius or applications. Drink / Throw (two taps) or use one of an ointment's 3 applications. Download PDF (the player's copy). Once a brew with a hidden effect is used, the GM turns it over and the player taps the card to see it.
   - **The Diary:** every brew, use and reveal writes a line; the player adds their own notes.
   - Left out on purpose: foraging and harvesting helpers (players add what they've got), shop prices, lab fees and bargaining. Giving a brew to another player comes later with the shared transfer system.
+- **The Hallowed Halls of the Pantheon** (3 Dec 2026, agreed with the owner): the open-air prayer floor from the Silverwood temple, where players discover the gods.
+  - The floor: four great inlaid circles, Order (north), Creation (west), Chaos (south) and Entropy (east). Each god has one shrine where its nature falls among the circles: a stone in each ring for the god of that force, the balance god at the exact centre, the Void outside every circle, and knee-to-hip pedestals for the other gods with the god's symbol on top and the name round the edge.
+  - Tap a shrine (or use the list of lit shrines, or the keyboard) to walk over and read it: sphere, place on the floor, symbol, nature, teaching, followers, rules and prayer where the books give them.
+  - Two shrines are open to everyone (the centre and the Void). The others stay dark, and the ring stones show only their force, until the player **types the god's name** (the name is the code; a `#/shrine/<name>` link works too). Signing in is needed; one player's discovery is theirs alone.
+  - **GMs' own gods:** a GM-role account can make a god (name, what they look after, description, a symbol and its words, and the kind of shrine: pedestal, floor stone or tall shrine), tap the floor to place it, change it later or put it away (nothing is deleted). Only players at that GM's table who type the name discover it. A god of the Pantheon's name can't be reused, and each GM's names are unique to them.
+  - Offerings (a candle, incense, a gift) are only for show and stay on the device. They change nothing in the game.
+  - No names, words or placements are in this repository (the four cosmic gods' names are a puzzle answer in Shadow over Silverwood). They live in the database, loaded from a private file kept with the project. Shrine ids are opaque for the same reason. Symbol art is cut from the approved banners (`rooms/halls-art/`); the four cosmic gods have marked placeholders.
 - All data is sample data (`js/mock-data.js`) and shows a red **Sample** badge. The Genesis Egg sample is Bramblegut, taken from the book.
 - No artwork yet. Dashed boxes marked **ART PLACEHOLDER** show where art goes.
 - No gold, prices or currency, by design.
@@ -68,6 +75,7 @@ What the database enforces (`supabase/schema.sql`, row-level security), whatever
 - Unrevealed secrets are invisible to the player. The player can only turn over a revealed card.
 - Friends can read creatures but not change them, and never see notes or secrets. Strangers see nothing.
 - Only a code can link a GM. Nobody can change a creature's owner. Creatures can't be deleted from the app.
+- Hallowed Halls: anyone can see where the book's shrines stand and the force of each ring stone. A god's name and words come back only for shrines open to all, or discovered by typing the name while signed in; the list of names is never readable. Only GM-role accounts make gods, only their author edits them, and only players at that GM's table who typed the name can read one.
 - History pages: anyone can see the outline (years and a tiny smudge). The words and art link come back only for pages you unlocked with that page's code, while signed in. Codes are never readable, and one player's scan unlocks the page for that player only.
 - Annals lore: only GM-role accounts write it. A player can read an entry only after its GM has revealed it to them, and only players at that GM's table (joined by code, or with a linked creature) can be chosen. Only the player can turn their card over. Hiding an entry again takes it away from the player.
 

@@ -371,3 +371,40 @@ export async function saveLibrary(data) {
   const me = await currentUser();
   await run(sb.from('library_saves').upsert({ player: me.id, data, updated_at: new Date().toISOString() }));
 }
+
+// ---------- The Hallowed Halls of the Pantheon (3 Dec 2026) ----------
+// Where each shrine stands is open to everyone; a god's name and words only once the shrine is open or lit by its code.
+export async function shrineOutline() {
+  const sb = await client();
+  return run(sb.rpc('shrine_outline'));
+}
+
+export async function shrines(ids) {
+  if (!ids.length) return [];
+  const sb = await client();
+  return run(sb.from('shrines').select('id, kind, label, name, title, words, art').in('id', ids));
+}
+
+export async function unlockShrine(code) {
+  const sb = await client();
+  return run(sb.rpc('unlock_shrine', { p_code: String(code) }));
+}
+
+// GMs' own gods. A GM sees all of theirs; a player sees the ones they discovered by name at their GM's table.
+export async function customShrines() {
+  const sb = await client();
+  return run(sb.from('custom_shrines').select('id, gm, name, style, x, y, symbol, words, archived, created_at').order('created_at'));
+}
+
+export async function saveCustomShrine({ id, name, style, x, y, symbol, words }) {
+  const sb = await client();
+  const row = { name: String(name).trim().slice(0, 40), style, x: Math.round(x), y: Math.round(y), symbol: String(symbol || '').slice(0, 4), words };
+  const q = id ? sb.from('custom_shrines').update(row).eq('id', id) : sb.from('custom_shrines').insert(row);
+  const rows = await run(q.select('id, gm, name, style, x, y, symbol, words, archived, created_at'));
+  return rows[0];
+}
+
+export async function archiveCustomShrine(id, archived = true) {
+  const sb = await client();
+  await run(sb.from('custom_shrines').update({ archived }).eq('id', id));
+}

@@ -45,3 +45,4 @@ Both values above are meant to be public: the database rules from step 3 decide 
 When a new room needs new database rules (for example the **Annals of History**), the app's `schema.sql` changes.
 1. Open **SQL Editor** in Supabase and press **New query**.
 2. Paste the whole, newest `schema.sql` and press **Run**. It's safe to run again: nothing already saved is lost.
+3. For the **Hallowed Halls**, then paste the private `shrines.sql` kept with the project (never in this repository) into a new query and press **Run**. It sets out the shrines (each god's name is what players type), and is safe to run again.

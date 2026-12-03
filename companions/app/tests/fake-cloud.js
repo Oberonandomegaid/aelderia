@@ -282,3 +282,74 @@ export async function saveLibrary(data) {
   db.libraries[u.id] = structuredClone(data);
   save(db);
 }
+
+// ---------- Hallowed Halls (copies schema.sql: outline for all; words only if open or lit by your code) ----------
+// Marked test shrines, or window.YS_FAKE_SHRINES if a test supplies its own (e.g. the private shrines file for screenshots).
+const TEST_SHRINES = [
+  { id: 't-centre', sort_key: 1, kind: 'centre', label: '', x: 500, y: 500, open: true, name: 'Test Centre God', title: 'Test centre title', words: { sphere: 'Test sphere words.', teaching: 'Test teaching.', followers: 'Test followers.' }, art: '' },
+  { id: 't-void', sort_key: 2, kind: 'void', label: '', x: 110, y: 110, open: true, name: 'Test Void God', title: 'Test void title', words: { sphere: 'Test void words.' }, art: '' },
+  { id: 't-order', sort_key: 3, kind: 'force', label: 'Order', x: 500, y: 110, open: false, name: 'Test Ring God', title: 'Test ring title', words: { sphere: 'Test ring words.' }, art: '' },
+  { id: 't-god', sort_key: 4, kind: 'god', label: '', x: 420, y: 300, open: false, name: 'Test Pedestal God', title: 'Test pedestal title', words: { sphere: 'Test pedestal words.', place: 'Test place words.' }, art: '' },
+];
+const SHRINES = () => globalThis.YS_FAKE_SHRINES || TEST_SHRINES;
+const litByMe = (db) => new Set((db.shrineUnlocks || []).filter((u) => u.player === db.me).map((u) => u.shrine_id));
+export async function shrineOutline() {
+  const db = load();
+  const lit = litByMe(db);
+  return [...SHRINES()]
+    .sort((a, b) => a.sort_key - b.sort_key)
+    .map((s) => ({ id: s.id, sort_key: s.sort_key, kind: s.kind, label: s.label, x: s.x, y: s.y, lit: Boolean(s.open || lit.has(s.id)) }));
+}
+export async function shrines(ids) {
+  const db = load();
+  const lit = litByMe(db);
+  return SHRINES()
+    .filter((s) => ids.includes(s.id) && (s.open || lit.has(s.id)))
+    .map(({ id, kind, label, name, title, words, art }) => ({ id, kind, label, name, title, words, art }));
+}
+export async function unlockShrine(code) {
+  const [db, u] = me();
+  const k = nameKey(code);
+  const s = SHRINES().find((x) => nameKey(x.name) === k);
+  if (s) {
+    db.shrineUnlocks ||= [];
+    if (!db.shrineUnlocks.some((x) => x.shrine_id === s.id && x.player === u.id)) db.shrineUnlocks.push({ shrine_id: s.id, player: u.id });
+    save(db);
+    return s.id;
+  }
+  // A GM's own god: only the GM, or players at that GM's table.
+  const mine = (db.customShrines || []).filter((c) => c.name_key === k && !c.archived && (c.gm === u.id || atTable(db, c.gm, u.id)));
+  if (!mine.length) throw new Error('No god of that name is known in the Halls.');
+  db.customUnlocks ||= [];
+  for (const c of mine) if (!db.customUnlocks.some((x) => x.shrine_id === c.id && x.player === u.id)) db.customUnlocks.push({ shrine_id: c.id, player: u.id });
+  save(db);
+  return mine[0].id;
+}
+const nameKey = (n) => String(n || '').replace(/[^A-Za-z]/g, '').toUpperCase();
+export async function customShrines() {
+  const [db, u] = me();
+  const found = new Set((db.customUnlocks || []).filter((x) => x.player === u.id).map((x) => x.shrine_id));
+  return (db.customShrines || []).filter((c) => c.gm === u.id || (!c.archived && found.has(c.id))).map(({ name_key, ...c }) => structuredClone(c));
+}
+export async function saveCustomShrine({ id, name, style, x, y, symbol, words }) {
+  const [db, u] = me();
+  const key = nameKey(name);
+  if (key.length < 2) throw new Error('Give the god a name of at least two letters.');
+  if (!id && u.role !== 'gm') throw new Error('Set your role to GM in Account first.');
+  if (SHRINES().some((s) => nameKey(s.name) === key)) throw new Error('That name belongs to one of the gods of the Pantheon already. Choose another.');
+  db.customShrines ||= [];
+  if (db.customShrines.some((c) => c.gm === u.id && c.name_key === key && c.id !== id)) throw new Error('duplicate key value violates unique constraint "custom_shrines_gm_name"');
+  let c = id ? db.customShrines.find((x) => x.id === id && x.gm === u.id) : null;
+  if (id && !c) throw new Error('Not found.');
+  if (!c) { c = { id: uid(), gm: u.id, archived: false, created_at: now() }; db.customShrines.push(c); }
+  Object.assign(c, { name: String(name).trim(), name_key: key, style, x: Math.round(x), y: Math.round(y), symbol, words });
+  save(db);
+  const { name_key, ...out } = c;
+  return structuredClone(out);
+}
+export async function archiveCustomShrine(id, archived = true) {
+  const [db, u] = me();
+  const c = (db.customShrines || []).find((x) => x.id === id && x.gm === u.id);
+  if (c) c.archived = archived;
+  save(db);
+}

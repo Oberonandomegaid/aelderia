@@ -598,3 +598,162 @@ end;
 $$;
 revoke all on function public.unlock_publication(text) from public, anon;
 grant execute on function public.unlock_publication(text) to authenticated;
+
+-- ---------- The Hallowed Halls of the Pantheon (3 Dec 2026) ----------
+-- The prayer floor of the four forces. Each god has one shrine at a spot on the floor (x, y on a 1000 x 1000 plan).
+-- Anyone can see where the book's shrines stand (the outline) and the force a ring stone belongs to. A god's name
+-- and words come back only when the shrine is open to all, or once you have discovered the god by typing its name
+-- while signed in: the god's name is its code. The names, words and places are NOT in this file (the repository
+-- is public). They are loaded from a private file kept with the project, never committed. Shrine ids are opaque.
+-- GMs can also make their own gods (custom_shrines): only the GM and players at that GM's table who type the name see them.
+create table if not exists public.shrines (
+  id text primary key check (id ~ '^[a-z0-9-]{1,40}$'),
+  sort_key integer not null,
+  kind text not null default 'god' check (kind in ('centre', 'force', 'void', 'god')),
+  label text not null default '',
+  x integer not null check (x between 0 and 1000),
+  y integer not null check (y between 0 and 1000),
+  open boolean not null default false,
+  name text not null default '',
+  title text not null default '',
+  words jsonb not null default '{}'::jsonb,
+  art text not null default '',
+  updated_at timestamptz not null default now()
+);
+-- The name to type for each shrine (letters only, upper case). No policies: only unlock_shrine() reads it.
+create table if not exists public.shrine_codes (
+  shrine_id text primary key references public.shrines (id) on delete cascade,
+  code text not null unique
+);
+alter table public.shrine_codes drop constraint if exists shrine_codes_code_check;
+alter table public.shrine_codes add constraint shrine_codes_code_check check (code ~ '^[A-Z]{2,30}$');
+create table if not exists public.shrine_unlocks (
+  shrine_id text not null references public.shrines (id) on delete cascade,
+  player uuid not null references public.profiles (id) on delete cascade,
+  unlocked_at timestamptz not null default now(),
+  primary key (shrine_id, player)
+);
+-- A GM's own god. name_key is the name as letters only, upper case: what players type.
+create table if not exists public.custom_shrines (
+  id uuid primary key default gen_random_uuid(),
+  gm uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+  name text not null check (char_length(btrim(name)) between 2 and 40),
+  name_key text not null default '',
+  style text not null default 'pedestal' check (style in ('pedestal', 'floor', 'tall')),
+  x integer not null check (x between 0 and 1000),
+  y integer not null check (y between 0 and 1000),
+  symbol text not null default '' check (char_length(symbol) <= 4),
+  words jsonb not null default '{}'::jsonb check (octet_length(words::text) <= 6000),
+  archived boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create unique index if not exists custom_shrines_gm_name on public.custom_shrines (gm, name_key);
+create table if not exists public.custom_shrine_unlocks (
+  shrine_id uuid not null references public.custom_shrines (id) on delete cascade,
+  player uuid not null references public.profiles (id) on delete cascade,
+  unlocked_at timestamptz not null default now(),
+  primary key (shrine_id, player)
+);
+
+-- The name key is always worked out here, and only GM-role accounts make gods. A book god's name can't be reused.
+create or replace function public.custom_shrine_guard() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  new.name := btrim(new.name);
+  new.name_key := upper(regexp_replace(new.name, '[^A-Za-z]', '', 'g'));
+  if char_length(new.name_key) < 2 then raise exception 'Give the god a name of at least two letters.'; end if;
+  if tg_op = 'INSERT' and not exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'gm') then
+    raise exception 'Set your role to GM in Account first.';
+  end if;
+  if tg_op = 'UPDATE' and new.gm <> old.gm then raise exception 'A god stays with the GM who made it.'; end if;
+  if exists (select 1 from public.shrine_codes c where c.code = new.name_key) then
+    raise exception 'That name belongs to one of the gods of the Pantheon already. Choose another.';
+  end if;
+  new.updated_at := now();
+  return new;
+end;
+$$;
+drop trigger if exists custom_shrine_guard on public.custom_shrines;
+create trigger custom_shrine_guard before insert or update on public.custom_shrines
+  for each row execute function public.custom_shrine_guard();
+
+create or replace function public.shrine_lit_by_me(sid text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.shrine_unlocks u where u.shrine_id = sid and u.player = auth.uid());
+$$;
+create or replace function public.custom_shrine_found_by_me(sid uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.custom_shrine_unlocks u where u.shrine_id = sid and u.player = auth.uid());
+$$;
+revoke all on function public.shrine_lit_by_me(text), public.custom_shrine_found_by_me(uuid) from public;
+grant execute on function public.shrine_lit_by_me(text) to anon, authenticated;
+grant execute on function public.custom_shrine_found_by_me(uuid) to authenticated;
+
+alter table public.shrines enable row level security;
+alter table public.shrine_codes enable row level security;
+alter table public.shrine_unlocks enable row level security;
+alter table public.custom_shrines enable row level security;
+alter table public.custom_shrine_unlocks enable row level security;
+drop policy if exists "shrines: open, or lit by me" on public.shrines;
+create policy "shrines: open, or lit by me" on public.shrines for select to anon, authenticated
+  using (open or public.shrine_lit_by_me(id));
+drop policy if exists "shrine unlocks: mine" on public.shrine_unlocks;
+create policy "shrine unlocks: mine" on public.shrine_unlocks for select to authenticated
+  using (player = auth.uid());
+drop policy if exists "custom shrines: my GM's that I found, or mine" on public.custom_shrines;
+create policy "custom shrines: my GM's that I found, or mine" on public.custom_shrines for select to authenticated
+  using (gm = auth.uid() or (not archived and public.custom_shrine_found_by_me(id)));
+drop policy if exists "custom shrines: GM adds" on public.custom_shrines;
+create policy "custom shrines: GM adds" on public.custom_shrines for insert to authenticated
+  with check (gm = auth.uid());
+drop policy if exists "custom shrines: GM edits" on public.custom_shrines;
+create policy "custom shrines: GM edits" on public.custom_shrines for update to authenticated
+  using (gm = auth.uid()) with check (gm = auth.uid());
+drop policy if exists "custom shrine unlocks: mine" on public.custom_shrine_unlocks;
+create policy "custom shrine unlocks: mine" on public.custom_shrine_unlocks for select to authenticated
+  using (player = auth.uid());
+revoke all on public.shrines, public.shrine_codes, public.shrine_unlocks, public.custom_shrines, public.custom_shrine_unlocks from anon, authenticated;
+grant select on public.shrines to anon, authenticated;
+grant select on public.shrine_unlocks, public.custom_shrine_unlocks to authenticated;
+grant select, insert, update on public.custom_shrines to authenticated;
+
+-- The floor for anyone: where each book shrine stands, its kind, a ring stone's force, and whether you can read it.
+create or replace function public.shrine_outline()
+returns table (id text, sort_key integer, kind text, label text, x integer, y integer, lit boolean)
+language sql stable security definer set search_path = '' as $$
+  select s.id, s.sort_key, s.kind, s.label, s.x, s.y, s.open or public.shrine_lit_by_me(s.id)
+  from public.shrines s
+  order by s.sort_key, s.id;
+$$;
+
+-- Type a god's name: discovers that god for you. A book god, or a god made by a GM whose table you are at.
+-- Returns the shrine id (text for a book god, a uuid for a GM's god).
+create or replace function public.unlock_shrine(p_code text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare
+  k text := upper(regexp_replace(coalesce(p_code, ''), '[^A-Za-z]', '', 'g'));
+  sid text;
+  n integer := 0;
+  c record;
+begin
+  if auth.uid() is null then raise exception 'Sign in first.'; end if;
+  select s.shrine_id into sid from public.shrine_codes s where s.code = k;
+  if sid is not null then
+    insert into public.shrine_unlocks (shrine_id, player) values (sid, auth.uid()) on conflict do nothing;
+    return sid;
+  end if;
+  for c in select cs.id from public.custom_shrines cs
+           where cs.name_key = k and not cs.archived and (cs.gm = auth.uid() or public.at_table(cs.gm, auth.uid()))
+           order by cs.created_at loop
+    n := n + 1;
+    if n = 1 then sid := c.id::text; end if;
+    insert into public.custom_shrine_unlocks (shrine_id, player) values (c.id, auth.uid()) on conflict do nothing;
+  end loop;
+  if sid is null then raise exception 'No god of that name is known in the Halls.'; end if;
+  return sid;
+end;
+$$;
+revoke all on function public.shrine_outline(), public.unlock_shrine(text) from public;
+grant execute on function public.shrine_outline() to anon, authenticated;
+grant execute on function public.unlock_shrine(text) to authenticated;

@@ -598,3 +598,80 @@ end;
 $$;
 revoke all on function public.unlock_publication(text) from public, anon;
 grant execute on function public.unlock_publication(text) to authenticated;
+
+-- ---------- The Hallowed Halls of the Pantheon (3 Dec 2026) ----------
+-- The prayer floor of the four forces. Each god has one shrine at a spot on the floor (x, y on a 1000 x 1000 plan).
+-- Anyone can see where the shrines stand (the outline) and the force a ring stone belongs to. A god's name and
+-- words come back only when the shrine is open to all, or once you have lit it with its code while signed in.
+-- The names, words, places and codes are NOT in this file (the repository is public). They are loaded from a
+-- private file kept with the project, never committed.
+create table if not exists public.shrines (
+  id text primary key check (id ~ '^[a-z0-9-]{1,40}$'),
+  sort_key integer not null,
+  kind text not null default 'god' check (kind in ('centre', 'force', 'void', 'god')),
+  label text not null default '',
+  x integer not null check (x between 0 and 1000),
+  y integer not null check (y between 0 and 1000),
+  open boolean not null default false,
+  name text not null default '',
+  title text not null default '',
+  words jsonb not null default '{}'::jsonb,
+  art text not null default '',
+  updated_at timestamptz not null default now()
+);
+-- One secret code per shrine. No policies: only unlock_shrine() reads it.
+create table if not exists public.shrine_codes (
+  shrine_id text primary key references public.shrines (id) on delete cascade,
+  code text not null unique check (code ~ '^[A-Z2-9]{8,12}$')
+);
+create table if not exists public.shrine_unlocks (
+  shrine_id text not null references public.shrines (id) on delete cascade,
+  player uuid not null references public.profiles (id) on delete cascade,
+  unlocked_at timestamptz not null default now(),
+  primary key (shrine_id, player)
+);
+alter table public.shrines enable row level security;
+alter table public.shrine_codes enable row level security;
+alter table public.shrine_unlocks enable row level security;
+create or replace function public.shrine_lit_by_me(sid text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.shrine_unlocks u where u.shrine_id = sid and u.player = auth.uid());
+$$;
+revoke all on function public.shrine_lit_by_me(text) from public;
+grant execute on function public.shrine_lit_by_me(text) to anon, authenticated;
+drop policy if exists "shrines: open, or lit by me" on public.shrines;
+create policy "shrines: open, or lit by me" on public.shrines for select to anon, authenticated
+  using (open or public.shrine_lit_by_me(id));
+drop policy if exists "shrine unlocks: mine" on public.shrine_unlocks;
+create policy "shrine unlocks: mine" on public.shrine_unlocks for select to authenticated
+  using (player = auth.uid());
+revoke all on public.shrines, public.shrine_codes, public.shrine_unlocks from anon, authenticated;
+grant select on public.shrines to anon, authenticated;
+grant select on public.shrine_unlocks to authenticated;
+
+-- The floor for anyone: where each shrine stands, its kind, a ring stone's force, and whether you can read it.
+create or replace function public.shrine_outline()
+returns table (id text, sort_key integer, kind text, label text, x integer, y integer, lit boolean)
+language sql stable security definer set search_path = '' as $$
+  select s.id, s.sort_key, s.kind, s.label, s.x, s.y,
+         s.open or public.shrine_lit_by_me(s.id)
+  from public.shrines s
+  order by s.sort_key, s.id;
+$$;
+
+-- Type or scan a shrine's code: lights that shrine for you. Returns the shrine id.
+create or replace function public.unlock_shrine(p_code text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare
+  sid text;
+begin
+  if auth.uid() is null then raise exception 'Sign in first.'; end if;
+  select c.shrine_id into sid from public.shrine_codes c where c.code = upper(regexp_replace(coalesce(p_code, ''), '[^A-Za-z0-9]', '', 'g'));
+  if sid is null then raise exception 'That code doesn''t match a shrine in the Halls.'; end if;
+  insert into public.shrine_unlocks (shrine_id, player) values (sid, auth.uid()) on conflict do nothing;
+  return sid;
+end;
+$$;
+revoke all on function public.shrine_outline(), public.unlock_shrine(text) from public;
+grant execute on function public.shrine_outline() to anon, authenticated;
+grant execute on function public.unlock_shrine(text) to authenticated;

@@ -33,6 +33,13 @@ export const ROOMS = [
     load: () => import('../rooms/annals.js'),
   },
   {
+    id: 'hallowed-halls',
+    title: 'The Hallowed Halls',
+    subtitle: 'The Pantheon’s prayer floor, where you discover the gods',
+    book: 'Shadow over Silverwood',
+    load: () => import('../rooms/hallowed-halls.js'),
+  },
+  {
     id: 'adventures',
     title: 'Your Adventures',
     subtitle: 'Your campaigns and one-shots, and how far you’ve come',
@@ -63,6 +70,9 @@ export function parseRoute(hash) {
   // A book's code (printed as a QR with each publication): opens the Library's Publications and unlocks it.
   m = path.match(/^\/book\/([A-Za-z0-9-]{6,14})$/);
   if (m) return { view: 'room', roomId: 'annals', param: `book:${m[1].toUpperCase().replace(/-/g, '')}` };
+  // A shrine's code from the GM: opens the Hallowed Halls and lights that god's shrine.
+  m = path.match(/^\/shrine\/([A-Za-z0-9-]{6,14})$/);
+  if (m) return { view: 'room', roomId: 'hallowed-halls', param: `shrine:${m[1].toUpperCase().replace(/-/g, '')}` };
   // A code shown as a QR: links a creature to a GM, or adds a friend.
   m = path.match(/^\/link\/([A-Za-z0-9]{4,12})$/);
   if (m) return { view: 'link', code: m[1].toUpperCase() };

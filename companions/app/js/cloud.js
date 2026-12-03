@@ -371,3 +371,21 @@ export async function saveLibrary(data) {
   const me = await currentUser();
   await run(sb.from('library_saves').upsert({ player: me.id, data, updated_at: new Date().toISOString() }));
 }
+
+// ---------- The Hallowed Halls of the Pantheon (3 Dec 2026) ----------
+// Where each shrine stands is open to everyone; a god's name and words only once the shrine is open or lit by its code.
+export async function shrineOutline() {
+  const sb = await client();
+  return run(sb.rpc('shrine_outline'));
+}
+
+export async function shrines(ids) {
+  if (!ids.length) return [];
+  const sb = await client();
+  return run(sb.from('shrines').select('id, kind, label, name, title, words, art').in('id', ids));
+}
+
+export async function unlockShrine(code) {
+  const sb = await client();
+  return run(sb.rpc('unlock_shrine', { p_code: String(code) }));
+}

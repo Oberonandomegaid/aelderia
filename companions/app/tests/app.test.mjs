@@ -49,7 +49,7 @@ test('cover -> contents -> room -> back, loading only that room', { skip }, asyn
   await page.goto(base);
   await page.getByRole('link', { name: /Open your journal/ }).click();
   await page.waitForURL(/#\/journal$/);
-  assert.equal(await page.locator('.contents a').count(), 5);
+  assert.equal(await page.locator('.contents a').count(), 6);
   await page.waitForLoadState('networkidle');
   assert.deepEqual(roomFiles(requested), [], 'contents page loads no rooms');
 
@@ -68,7 +68,7 @@ test('cover -> contents -> room -> back, loading only that room', { skip }, asyn
 });
 
 test('every room opens straight from a link, fits a phone, and shows a way home', { skip }, async () => {
-  for (const id of ['genesis-egg', 'arcane-forge', 'apothecaria', 'annals', 'adventures']) {
+  for (const id of ['genesis-egg', 'arcane-forge', 'apothecaria', 'annals', 'hallowed-halls', 'adventures']) {
     const { page, requested, errors, ctx } = await phonePage();
     await page.goto(`${base}#/room/${id}`);
     await page.locator(`.room-${id} .room-hero h1`).waitFor();
@@ -77,7 +77,7 @@ test('every room opens straight from a link, fits a phone, and shows a way home'
     assert.ok(roomFiles(requested).every((p) => p.includes(`/rooms/${id}.`) || p.includes(`/rooms/${id}-`) || (id === 'adventures' && p.includes('/rooms/library.'))), `${id} loaded only itself: ${roomFiles(requested)}`);
     assert.ok(await page.locator('#homeBar').isVisible(), `${id} home link visible`);
     assert.ok(await noSideScroll(page), `${id} no sideways scroll`);
-    if (id !== 'adventures') assert.ok(await page.locator('.badge', { hasText: 'Sample' }).count() >= 1, `${id} sample badge shown`);
+    if (id !== 'adventures' && id !== 'hallowed-halls') assert.ok(await page.locator('.badge', { hasText: 'Sample' }).count() >= 1, `${id} sample badge shown`);
     assert.deepEqual(errors, []);
     await ctx.close();
   }

@@ -121,4 +121,30 @@ update library_saves set data = '{}' where player = '00000000-0000-0000-0000-000
 reset role;
 do $$ begin if (select data->'diary'->0->>'text' from library_saves where player = '00000000-0000-0000-0000-00000000000b') <> 'private, changed' then raise exception 'FAIL other player changed it'; end if; raise notice 'ok: nobody else can change it'; end $$;
 
+-- ---------- Hallowed Halls: shrines (3 Dec 2026) ----------
+reset role;
+insert into shrines (id, sort_key, kind, label, x, y, open, name, title, words) values
+  ('s-centre', 1, 'centre', '', 500, 500, true, 'Open god', 'Open title', '{"sphere":"open words"}'),
+  ('s-ring', 2, 'force', 'Order', 500, 110, false, 'Ring secret', 'Ring title', '{"sphere":"ring words"}'),
+  ('s-god', 3, 'god', '', 420, 300, false, 'Locked god', 'Locked title', '{"sphere":"locked words"}');
+insert into shrine_codes (shrine_id, code) values ('s-ring', 'RING2222'), ('s-god', 'GODS3333');
+set role anon;
+select set_config('request.jwt.claims', '{}', false);
+do $$ begin if (select count(*) from shrine_outline()) <> 3 or (select count(*) from shrine_outline() where lit) <> 1 then raise exception 'FAIL anon shrine outline'; end if; raise notice 'ok: anyone sees where the shrines stand; only the open one is lit'; end $$;
+do $$ begin if (select string_agg(name, ',') from shrines) <> 'Open god' then raise exception 'FAIL anon shrine words'; end if; raise notice 'ok: signed out reads only the open shrine'; end $$;
+do $$ begin if (select label from shrine_outline() where id = 's-ring') <> 'Order' then raise exception 'FAIL ring label'; end if; raise notice 'ok: a ring stone shows its force, not its name'; end $$;
+do $$ begin perform unlock_shrine('RING2222'); raise exception 'FAIL anon shrine unlock'; exception when insufficient_privilege then raise notice 'ok: signed out cannot light a shrine'; end $$;
+do $$ begin perform 1 from shrine_codes; raise exception 'FAIL anon shrine codes'; exception when insufficient_privilege then raise notice 'ok: shrine codes hidden (signed out)'; end $$;
+set role authenticated;
+select pg_temp.as_('00000000-0000-0000-0000-00000000000b');
+do $$ begin perform 1 from shrine_codes; raise exception 'FAIL shrine codes readable'; exception when insufficient_privilege then raise notice 'ok: shrine codes never readable'; end $$;
+do $$ begin perform unlock_shrine('NOPE9999'); raise exception 'FAIL'; exception when raise_exception then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: wrong shrine code refused'; end $$;
+do $$ begin if unlock_shrine(' gods-3333 ') <> 's-god' then raise exception 'FAIL shrine unlock'; end if; raise notice 'ok: a code lights its shrine'; end $$;
+do $$ begin if (select string_agg(name, ',' order by sort_key) from shrines) <> 'Open god,Locked god' then raise exception 'FAIL lit shrines'; end if; raise notice 'ok: I read the open shrine and the one I lit, not the ring'; end $$;
+do $$ begin insert into shrine_unlocks (shrine_id, player) values ('s-ring', auth.uid()); raise exception 'FAIL self shrine unlock'; exception when insufficient_privilege then raise notice 'ok: cannot light a shrine without its code'; end $$;
+do $$ begin update shrines set open = true where id = 's-ring'; raise exception 'FAIL opened shrine'; exception when insufficient_privilege then raise notice 'ok: players cannot open shrines'; end $$;
+select pg_temp.as_('00000000-0000-0000-0000-00000000000c');
+do $$ begin if (select count(*) from shrines) <> 1 or (select count(*) from shrine_outline() where lit) <> 1 then raise exception 'FAIL other player sees lit shrine'; end if; raise notice 'ok: one player''s lit shrine stays dark for others'; end $$;
+reset role;
+
 select 'ALL ANNALS RULES OK' as done;

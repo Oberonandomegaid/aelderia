@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { ROOMS, parseRoute, roomHref, findRoom } from '../js/router.js';
 
 test('four rooms, in journal order', () => {
-  assert.deepEqual(ROOMS.map((r) => r.id), ['genesis-egg', 'arcane-forge', 'apothecaria', 'annals', 'adventures']);
+  assert.deepEqual(ROOMS.map((r) => r.id), ['genesis-egg', 'arcane-forge', 'apothecaria', 'annals', 'hallowed-halls', 'adventures']);
   for (const r of ROOMS) assert.equal(typeof r.load, 'function', `${r.id} loads lazily`);
 });
 
@@ -24,6 +24,8 @@ test('account, QR links, friend creatures and a chosen creature parse', () => {
   assert.deepEqual(parseRoute('#/link/<script>'), { view: 'missing' });
   assert.deepEqual(parseRoute('#/scan/k7m2qxpa'), { view: 'room', roomId: 'annals', param: 'scan:K7M2QXPA' });
   assert.deepEqual(parseRoute('#/scan/<b>'), { view: 'missing' });
+  assert.deepEqual(parseRoute('#/shrine/k7m2-qxpa'), { view: 'room', roomId: 'hallowed-halls', param: 'shrine:K7M2QXPA' });
+  assert.deepEqual(parseRoute('#/shrine/<b>'), { view: 'missing' });
 });
 
 test('unknown pages are caught', () => {

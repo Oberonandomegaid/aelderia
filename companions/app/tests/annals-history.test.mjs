@@ -56,12 +56,13 @@ test('signed out: every page is blurred, nothing readable, and scanning asks you
   await page.getByText(`0 of ${count} pages filled in.`, { exact: false }).waitFor();
   await page.getByRole('heading', { name: 'The regions are united' }).waitFor();
   await page.getByRole('heading', { name: 'Silverwood is founded' }).waitFor();
-  assert.equal(await page.locator('.tl-smudge').count(), count);
+  assert.equal(await page.locator('.tl-page').count(), 0, 'one-shots stay off the timeline until played');
+  await page.getByRole('img', { name: /The twelve months, in order: Aethelwain/ }).waitFor();
   assert.equal(await page.getByText('Magister Othrelis Var').count(), 0, 'the Genesis Eggs journals stay blank without the book');
   assert.equal(await page.getByText(titleOf(0)).count(), 0);
   await shot(page, '15-timeline-signed-out', { fullPage: true });
   assert.ok(await noSideScroll(page));
-  await page.locator('.tl-smudge').first().click();
+  await page.getByRole('button', { name: 'Open the book of pages' }).click();
   assert.equal(await page.locator('.hp-contents button').count(), count);
   assert.equal(await page.getByText(titleOf(0)).count(), 0);
   await page.getByText('This page is still unwritten').first().waitFor();
@@ -85,7 +86,7 @@ test('scanning fills in the right page, and only that page; a wrong code is refu
   await signIn(page);
   await page.goto(`${base}#/room/annals`);
   await page.getByText(`0 of ${count} pages filled in.`, { exact: false }).waitFor();
-  await page.locator('.tl-smudge').first().click();
+  await page.getByRole('button', { name: 'Open the book of pages' }).click();
   await page.getByLabel('Page code').fill('NOTACODE');
   await page.getByRole('button', { name: 'Fill in' }).click();
   await page.getByText('That code doesn’t match a page in the Annals.').waitFor();
@@ -151,7 +152,7 @@ test('the timeline: a filled-in page shows its title and opens; the Genesis Eggs
   await page.getByRole('button', { name: '‹ The timeline' }).click();
   await page.getByRole('heading', { name: 'The Fallen Sky' }).waitFor();
   await page.getByRole('button', { name: new RegExp(titleOf(0)) }).waitFor();
-  assert.equal(await page.locator('.tl-smudge').count(), count - 1);
+  assert.equal(await page.locator('.tl-page').count(), 1, 'only the played one-shot joins the timeline');
   assert.equal(await page.getByText('Magister Othrelis Var').count(), 0);
   // Add the Genesis Eggs book: the blank journal fills in.
   await page.evaluate(async () => { const c = await import('./js/cloud.js'); const codes = globalThis.YS_FAKE_PUB_CODES || {}; const code = Object.keys(codes).find((k) => codes[k] === 'genesis-eggs'); if (code) await c.unlockPublication(code); else { const db = JSON.parse(localStorage.getItem('ys-fake-cloud')); db.pubs = [...(db.pubs || []), { pub_id: 'genesis-eggs', player: db.me }]; localStorage.setItem('ys-fake-cloud', JSON.stringify(db)); } });

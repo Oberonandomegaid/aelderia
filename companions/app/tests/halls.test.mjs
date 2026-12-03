@@ -210,3 +210,46 @@ test('a GM makes a god, places it on the floor, and only players at their table 
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('a GM reveals their own god to a player at the table, like history; the player’s open Halls lights it', { skip }, async () => {
+  const { ctx, page, errors } = await phone();
+  const ids = await page.evaluate(async () => {
+    const c = await import('./js/cloud.js');
+    const gm = YSFake.addUser('GM One', 'gm');
+    const p1 = YSFake.addUser('Tester Two', 'player');
+    YSFake.seat(gm, p1);
+    YSFake.signInAs(gm);
+    const god = await c.saveCustomShrine({ name: 'Saint Ember', style: 'tall', x: 660, y: 660, symbol: '', words: { desc: 'Test description of a GM’s god.' } });
+    return { gm, p1, god: god.id };
+  });
+  await page.goto(`${base}#/room/hallowed-halls`);
+  await page.getByRole('heading', { name: 'Your gods (GM)' }).waitFor();
+  await page.getByText('not revealed yet').waitFor();
+  await page.getByRole('button', { name: 'Reveal to players' }).click();
+  const row = page.locator('.hh-people li', { hasText: 'Tester Two' });
+  await row.getByText('Not yet').waitFor();
+  await row.getByRole('button', { name: 'Reveal' }).click();
+  await page.getByText('Saint Ember revealed. Their shrine lights up for that player.').waitFor();
+  await page.locator('.hh-people li', { hasText: 'Tester Two' }).getByText('Has discovered this god').waitFor();
+  await page.getByText('revealed to 1 of 1').waitFor();
+  await page.locator('.hh-gm').scrollIntoViewIfNeeded();
+  await shot(page, '10-gm-reveal-god');
+  // Hide again, then the player's Halls is open when it's revealed.
+  await page.locator('.hh-people li', { hasText: 'Tester Two' }).getByRole('button', { name: 'Hide again' }).click();
+  await page.getByText('Saint Ember hidden again from that player.').waitFor();
+  await page.evaluate((id) => YSFake.signInAs(id), ids.p1);
+  await page.reload();
+  await page.locator('.hh-floor').waitFor();
+  assert.equal(await page.locator('.hh-custom').count(), 0);
+  await page.evaluate(async ([gm, p, god]) => {
+    const c = await import('./js/cloud.js');
+    YSFake.signInAs(gm);
+    await c.revealCustomShrine(god, p, true);
+    YSFake.signInAs(p);
+  }, [ids.gm, ids.p1, ids.god]);
+  await page.getByText('Your GM has revealed Saint Ember. Their shrine is lit.').waitFor({ timeout: 9000 });
+  assert.equal(await page.locator('.hh-custom').count(), 1);
+  await shot(page, '11-player-god-revealed');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

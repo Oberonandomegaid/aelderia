@@ -1289,3 +1289,30 @@ create policy "profiles: see self, friends and table" on public.profiles for sel
 
 revoke all on function public.i_am_here(), public.my_people(), public.hand_to_gm(uuid, uuid), public.hand_all_to_gm(uuid) from public, anon;
 grant execute on function public.i_am_here(), public.my_people(), public.hand_to_gm(uuid, uuid), public.hand_all_to_gm(uuid) to authenticated;
+
+-- ---------- GM reveals their own gods to players, like history (3 Dec 2026) ----------
+-- As well as players typing the god's name, the GM can reveal (or hide again) one of their gods for a
+-- player at their table. Revealing = the same discovery row as typing the name. The GM sees who has it.
+drop policy if exists "custom shrine unlocks: GM of the god sees" on public.custom_shrine_unlocks;
+create policy "custom shrine unlocks: GM of the god sees" on public.custom_shrine_unlocks for select to authenticated
+  using (exists (select 1 from public.custom_shrines cs where cs.id = shrine_id and cs.gm = auth.uid()));
+
+create or replace function public.reveal_custom_shrine(p_shrine uuid, p_player uuid, p_on boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null then raise exception 'Sign in first.'; end if;
+  if not exists (select 1 from public.custom_shrines cs where cs.id = p_shrine and cs.gm = auth.uid()) then
+    raise exception 'Only the GM who made this god can reveal it.';
+  end if;
+  if p_on then
+    if not public.at_table(auth.uid(), p_player) then
+      raise exception 'That player isn''t at your table.';
+    end if;
+    insert into public.custom_shrine_unlocks (shrine_id, player) values (p_shrine, p_player) on conflict do nothing;
+  else
+    delete from public.custom_shrine_unlocks where shrine_id = p_shrine and player = p_player;
+  end if;
+end;
+$$;
+revoke all on function public.reveal_custom_shrine(uuid, uuid, boolean) from public, anon;
+grant execute on function public.reveal_custom_shrine(uuid, uuid, boolean) to authenticated;

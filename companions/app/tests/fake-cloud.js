@@ -390,6 +390,23 @@ export async function archiveCustomShrine(id, archived = true) {
   if (c) c.archived = archived;
   save(db);
 }
+export async function customShrineFinders() {
+  const [db, u] = me();
+  const mine = new Set((db.customShrines || []).filter((c) => c.gm === u.id).map((c) => c.id));
+  const out = {};
+  for (const r of db.customUnlocks || []) if (mine.has(r.shrine_id) || r.player === u.id) (out[r.shrine_id] ||= []).push(r.player);
+  return out;
+}
+export async function revealCustomShrine(shrineId, playerId, on) {
+  const [db, u] = me();
+  if (!(db.customShrines || []).some((c) => c.id === shrineId && c.gm === u.id)) throw new Error('Only the GM who made this god can reveal it.');
+  db.customUnlocks ||= [];
+  if (on) {
+    if (!atTable(db, u.id, playerId)) throw new Error('That player isn\'t at your table.');
+    if (!db.customUnlocks.some((x) => x.shrine_id === shrineId && x.player === playerId)) db.customUnlocks.push({ shrine_id: shrineId, player: playerId });
+  } else db.customUnlocks = db.customUnlocks.filter((x) => !(x.shrine_id === shrineId && x.player === playerId));
+  save(db);
+}
 
 // ---------- The Market (copies the trade_* functions in schema.sql) ----------
 const ROOM_OF = { items: 'arcane-forge', materials: 'arcane-forge', potions: 'apothecaria', herbs: 'apothecaria', binders: 'apothecaria' };

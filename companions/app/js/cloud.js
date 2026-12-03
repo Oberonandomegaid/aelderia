@@ -409,6 +409,19 @@ export async function archiveCustomShrine(id, archived = true) {
   await run(sb.from('custom_shrines').update({ archived }).eq('id', id));
 }
 
+// GM: who has each of my gods (shrine id -> [player ids]), and reveal or hide one for a player at my table.
+export async function customShrineFinders() {
+  const sb = await client();
+  const rows = await run(sb.from('custom_shrine_unlocks').select('shrine_id, player'));
+  const out = {};
+  for (const r of rows) (out[r.shrine_id] ||= []).push(r.player);
+  return out;
+}
+export async function revealCustomShrine(shrineId, playerId, on) {
+  const sb = await client();
+  return run(sb.rpc('reveal_custom_shrine', { p_shrine: shrineId, p_player: playerId, p_on: Boolean(on) }));
+}
+
 // ---------- The Market: trades between players (3 Dec 2026) ----------
 // Everything that moves is checked and moved by the database (trade_* functions in schema.sql), all at once.
 const TRADE_COLS = 'id, a, b, a_name, b_name, a_things, b_things, a_ok, b_ok, version, status, problem, gms, created_at, updated_at, expires_at, done_at';

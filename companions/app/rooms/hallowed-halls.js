@@ -93,7 +93,7 @@ export async function render(host, ctx = {}) {
   if (cloud.configured()) user = await cloud.currentUser().catch(() => null);
   if (user) profile = await cloud.myProfile().catch(() => null);
   const isGm = profile?.role === 'gm';
-  const st = { outline: [], data: {}, custom: [], picked: null, msg: null, offerings: readOfferings(), draft: null, gmMsg: null, placing: false };
+  const st = { outline: [], data: {}, custom: [], picked: null, msg: null, offerings: readOfferings(), draft: null, gmMsg: null, placing: false, players: [], finders: {}, revealOpen: null };
   try {
     st.picked = sessionStorage.getItem(PICKED);
   } catch {}
@@ -117,6 +117,7 @@ export async function render(host, ctx = {}) {
     const want = st.outline.filter((o) => o.lit && !st.data[o.id]).map((o) => o.id);
     if (want.length) for (const s of await cloud.shrines(want)) st.data[s.id] = s;
     st.custom = user ? await cloud.customShrines() : [];
+    if (isGm) [st.players, st.finders] = await Promise.all([cloud.tablePlayers().catch(() => []), cloud.customShrineFinders().catch(() => ({}))]);
   }
 
   // Everything on the floor: the book's shrines, then GMs' gods (yours, or ones you discovered).
@@ -313,6 +314,22 @@ export async function render(host, ctx = {}) {
   }
 
   // ---------- GM: your own gods ----------
+  const has = (c, pid) => (st.finders[c.id] || []).includes(pid);
+  function whoHas(c) {
+    const n = st.players.filter((p) => has(c, p.id)).length;
+    return n ? `revealed to ${n} of ${st.players.length}` : 'not revealed yet';
+  }
+  function revealPanel(c) {
+    if (!st.players.length) return '<div class="hh-reveal"><p class="hh-soft">No players at your table yet. Show your table code in the Library (Annals of History).</p></div>';
+    return `<div class="hh-reveal"><ul class="hh-people">${st.players
+      .map((p) => {
+        const on = has(c, p.id);
+        return `<li><span><b>${esc(p.display_name || 'A player')}</b><small>${on ? 'Has discovered this god' : 'Not yet'}</small></span>
+          <button type="button" class="btn ${on ? 'ghost' : ''} small" data-gm-reveal="${esc(c.id)}" data-player="${esc(p.id)}" aria-pressed="${on}">${on ? 'Hide again' : 'Reveal'}</button></li>`;
+      })
+      .join('')}</ul>
+      <button type="button" class="btn small" data-gm-reveal-all="${esc(c.id)}">Reveal to everyone at the table</button></div>`;
+  }
   function gmBox() {
     if (!isGm) return '';
     const mine = st.custom.filter((c) => c.gm === user.id);
@@ -352,8 +369,8 @@ export async function render(host, ctx = {}) {
     return `
       <section class="room-section hh-panel hh-gm" aria-labelledby="hhGmH">
         <h2 id="hhGmH">Your gods (GM)</h2>
-        <p>Make a god of your own and set it on the floor. Players at your table discover it when you give them its name and they type it in.</p>
-        ${live.length ? `<ul class="hh-gm-list">${live.map((c) => `<li><span class="hh-gm-glyph" aria-hidden="true">${esc(c.symbol || '✦')}</span><b>${esc(c.name)}</b><span class="hh-soft">${esc(placeWords(c.x, c.y))}</span><span class="hh-row"><button type="button" class="btn ghost small" data-gm-edit="${esc(c.id)}">Change</button><button type="button" class="btn ghost small" data-gm-away="${esc(c.id)}">Put away</button></span></li>`).join('')}</ul>` : '<p class="hh-soft">You haven’t made any gods yet.</p>'}
+        <p>Make a god of your own and set it on the floor. Then reveal it to players at your table, or give them its name to type in.</p>
+        ${live.length ? `<ul class="hh-gm-list">${live.map((c) => `<li><span class="hh-gm-glyph" aria-hidden="true">${esc(c.symbol || '✦')}</span><b>${esc(c.name)}</b><span class="hh-soft">${esc(placeWords(c.x, c.y))} · ${esc(whoHas(c))}</span><span class="hh-row"><button type="button" class="btn small" data-gm-open="${esc(c.id)}" aria-expanded="${st.revealOpen === c.id}">${st.revealOpen === c.id ? 'Done choosing' : 'Reveal to players'}</button><button type="button" class="btn ghost small" data-gm-edit="${esc(c.id)}">Change</button><button type="button" class="btn ghost small" data-gm-away="${esc(c.id)}">Put away</button></span>${st.revealOpen === c.id ? revealPanel(c) : ''}</li>`).join('')}</ul>` : '<p class="hh-soft">You haven’t made any gods yet.</p>'}
         ${away.length ? `<details><summary>Put away (${away.length})</summary><ul class="hh-gm-list">${away.map((c) => `<li><b>${esc(c.name)}</b><button type="button" class="btn ghost small" data-gm-back="${esc(c.id)}">Bring back</button></li>`).join('')}</ul></details>` : ''}
         ${form}
       </section>`;
@@ -476,6 +493,35 @@ export async function render(host, ctx = {}) {
         return;
       }
     }
+    const op = e.target.closest('[data-gm-open]');
+    if (op) {
+      const id = op.dataset.gmOpen;
+      st.revealOpen = st.revealOpen === id ? null : id;
+      st.gmMsg = null;
+      if (st.revealOpen) {
+        try { [st.players, st.finders] = await Promise.all([cloud.tablePlayers(), cloud.customShrineFinders()]); } catch (err) { st.gmMsg = { kind: 'error', text: err.message }; }
+      }
+      readDraft();
+      return draw(`[data-gm-open="${id}"]`);
+    }
+    const rv = e.target.closest('[data-gm-reveal],[data-gm-reveal-all]');
+    if (rv) {
+      const id = rv.dataset.gmReveal || rv.dataset.gmRevealAll;
+      const c = st.custom.find((x) => x.id === id);
+      const targets = rv.dataset.gmRevealAll
+        ? st.players.filter((p) => !has(c, p.id)).map((p) => [p.id, true])
+        : [[rv.dataset.player, rv.getAttribute('aria-pressed') !== 'true']];
+      rv.disabled = true;
+      try {
+        for (const [pid, on] of targets) await cloud.revealCustomShrine(id, pid, on);
+        st.finders = await cloud.customShrineFinders();
+        st.gmMsg = { kind: 'info', text: rv.dataset.gmRevealAll ? (targets.length ? `${c.name} revealed to ${targets.length} more.` : 'Everyone at the table already has this god.') : targets[0][1] ? `${c.name} revealed. Their shrine lights up for that player.` : `${c.name} hidden again from that player.` };
+      } catch (err) {
+        st.gmMsg = { kind: 'error', text: err.message };
+      }
+      readDraft();
+      return draw(rv.dataset.gmRevealAll ? `[data-gm-reveal-all="${id}"]` : `[data-gm-reveal="${id}"][data-player="${rv.dataset.player}"]`);
+    }
     const ed = e.target.closest('[data-gm-edit]');
     if (ed) {
       const c = st.custom.find((x) => x.id === ed.dataset.gmEdit);
@@ -500,6 +546,37 @@ export async function render(host, ctx = {}) {
       draw('#hhGmH');
     }
   });
+  // Gods revealed by your GM (or players joining your table, for a GM) show up without reopening the Halls.
+  if (user) {
+    const recheck = async () => {
+      if (!host.isConnected) { clearInterval(poll); document.removeEventListener('visibilitychange', onVisible); return; }
+      if (document.visibilityState !== 'visible' || st.draft || st.placing) return;
+      try {
+        const before = new Set(st.custom.filter((c) => !c.archived).map((c) => c.id));
+        const [custom, players, finders] = await Promise.all([
+          cloud.customShrines(),
+          isGm ? cloud.tablePlayers().catch(() => st.players) : Promise.resolve(st.players),
+          isGm ? cloud.customShrineFinders().catch(() => st.finders) : Promise.resolve(st.finders),
+        ]);
+        const live = custom.filter((c) => !c.archived);
+        const fresh = live.filter((c) => !before.has(c.id) && c.gm !== user.id);
+        const changed = live.length !== before.size || fresh.length || JSON.stringify(players.map((p) => p.id)) !== JSON.stringify(st.players.map((p) => p.id)) || JSON.stringify(finders) !== JSON.stringify(st.finders);
+        if (!changed) return;
+        st.custom = custom;
+        st.players = players;
+        st.finders = finders;
+        if (fresh.length) {
+          st.picked = fresh[0].id;
+          st.msg = { kind: 'info', text: `Your GM has revealed ${fresh.map((c) => c.name).join(' and ')}. ${fresh.length > 1 ? 'Their shrines are' : 'Their shrine is'} lit.` };
+        }
+        draw();
+      } catch {}
+    };
+    const poll = setInterval(recheck, 6000);
+    const onVisible = () => { if (document.visibilityState === 'visible') recheck(); };
+    document.addEventListener('visibilitychange', onVisible);
+  }
+
   body.addEventListener('keydown', (e) => {
     const s = e.target.closest?.('.hh-shrine');
     if (s && (e.key === 'Enter' || e.key === ' ')) {

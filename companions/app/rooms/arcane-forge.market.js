@@ -211,6 +211,7 @@ export function createMarket({ upgradeForge, refresh }) {
       <h2>The Market</h2>
       <p>Swap or give items with another player. Both of you see exactly the same trade, both agree, and everything changes hands in one go.</p>
       <p><b>Sign in to trade.</b> Trades need an account so both people can agree from their own phones.</p>
+      ${st.pendingCode ? `<p class="af-soft">Sign in and trade ${esc(st.pendingCode)} opens straight after.</p>` : ''}
       <p><a class="btn" href="#/account">Sign in</a></p>
       ${noGold()}
     </section>`;
@@ -485,11 +486,17 @@ export function createMarket({ upgradeForge, refresh }) {
   }
 
   // ----- Mounting: called after each redraw of the Forge; the Market keeps its own place. -----
+  // Opened from a trade code while signed out: keep the code so signing in comes straight back to it.
+  const keep = (code) => {
+    if (!code) return;
+    st.pendingCode = code;
+    try { sessionStorage.setItem('ys-after-sign-in', `#/trade/${code}`); } catch {}
+  };
   async function first(startCode) {
-    if (!cloud.configured() || !cloud.hasSavedSession()) return paint();
+    if (!cloud.configured() || !cloud.hasSavedSession()) { keep(startCode); return paint(); }
     try {
       st.me = await cloud.currentUser();
-      if (!st.me) return paint();
+      if (!st.me) { keep(startCode); return paint(); }
       paint();
       await loadTrades();
       st.loaded = true;

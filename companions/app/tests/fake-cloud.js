@@ -25,10 +25,11 @@ const atTable = (db, gm, player) => db.seats.some((s) => s.gm === gm && s.player
 
 // Test helpers (window.YSFake).
 globalThis.YSFake = {
-  addUser(name, role) {
+  addUser(name, role, email = null, password = null) {
     const db = load();
     const id = uid();
     db.users[id] = { id, display_name: name, role };
+    if (email) { db.logins ||= {}; db.logins[email.toLowerCase()] = { id, password }; }
     save(db);
     return id;
   },
@@ -54,6 +55,14 @@ globalThis.YSFake = {
 };
 
 export const configured = () => true;
+export async function signIn(email, password) {
+  const db = load();
+  const l = (db.logins || {})[String(email).toLowerCase()];
+  if (!l || l.password !== password) throw new Error('That email and password don’t match an account.');
+  db.me = l.id;
+  save(db);
+  return { id: l.id };
+}
 export const hasSavedSession = () => Boolean(load().me);
 export async function currentUser() {
   const db = load();

@@ -131,6 +131,7 @@ export async function render(host, ctx = {}) {
   async function useCode(code, { fromScan = false } = {}) {
     if (!user) {
       try { sessionStorage.setItem(PENDING, code); } catch {}
+      try { sessionStorage.setItem('ys-after-sign-in', `#/shrine/${code}`); } catch {}
       st.msg = { kind: 'info', text: 'Sign in and that god is discovered straight after.' };
       return draw();
     }

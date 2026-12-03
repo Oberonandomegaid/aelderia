@@ -9,6 +9,17 @@ export const styles = new URL('../css/account.css', import.meta.url).href;
 const esc = (t) =>
   String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const PENDING = 'ys-pending-code';
+// Where to go back to after signing in, when a scanned code (link, trade, page, book, god) needed an account.
+const RETURN = 'ys-after-sign-in';
+export function returnAfterSignIn(hash) {
+  try { sessionStorage.setItem(RETURN, hash); } catch {}
+}
+// Goes to a page. If the address is already that page (a scanned code, then signing in on the same
+// page), the browser sends no change event, so the page is drawn again by hand.
+function go(hash) {
+  if (location.hash === hash) window.dispatchEvent(new HashChangeEvent('hashchange'));
+  else location.hash = hash;
+}
 const nameOf = (p) => (p?.display_name ? p.display_name : 'Unnamed');
 const creatureLabel = (r) => r.name || device.eggName(r.data) || 'Unnamed egg';
 
@@ -108,10 +119,12 @@ function renderSignIn(view, mode = 'in') {
     } catch (err) {
       return say(msg, err.message, 'error');
     }
+    let back = null;
+    try { back = sessionStorage.getItem(RETURN); sessionStorage.removeItem(RETURN); } catch {}
     const code = sessionStorage.getItem(PENDING);
     const scan = sessionStorage.getItem('ys-pending-scan');
-    if (code) location.hash = `#/link/${code}`;
-    else if (scan) location.hash = `#/scan/${scan}`;
+    const target = back || (code ? `#/link/${code}` : scan ? `#/scan/${scan}` : null);
+    if (target) go(target);
     else renderAccount(view);
   });
   view.querySelector('h1')?.focus?.({ preventScroll: true });
@@ -365,6 +378,7 @@ export async function renderLink(view, code) {
   const user = await cloud.currentUser().catch(() => null);
   if (!user) {
     sessionStorage.setItem(PENDING, code);
+    returnAfterSignIn(`#/link/${code}`);
     return renderSignIn(view);
   }
   sessionStorage.removeItem(PENDING);

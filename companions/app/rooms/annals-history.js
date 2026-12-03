@@ -61,6 +61,7 @@ export async function renderHistory(panel, { user, scanCode, onChange } = {}) {
   async function useCode(code, { fromScan = false } = {}) {
     if (!user) {
       try { sessionStorage.setItem(PENDING_SCAN, code); } catch {}
+      try { sessionStorage.setItem('ys-after-sign-in', `#/scan/${code}`); } catch {}
       st.msg = { kind: 'info', text: 'Sign in and this page fills in straight after.' };
       return draw();
     }

@@ -33,3 +33,16 @@ const COVERS = new Set(['great-archives', 'dead-shall-rise', 'fortress-that-walk
 export const coverArt = (id) => (COVERS.has(id) ? `covers/${id}.webp` : '');
 
 export const MISHAP = 'samples/mishap.webp';
+
+// Backgrounds (4 Dec 2026), made by tools/build-backgrounds.py from Darren's ChatGPT pictures.
+// Names: <app>-<view>-<setting>. A new (paid) setting = new pictures + one line in SCENES.
+export const bgArt = (name) => artUrl(`backgrounds/${name}.webp`);
+
+// Genesis Egg settings. y = where the egg rests / the creature stands, in the picture's own
+// 1024 x 1536 pixels, measured from the artwork. dusk = tint a daytime picture to evening.
+export const GE_SCENES = [
+  { id: 'nature', label: 'Forest', egg: 820, creature: 1140, training: 870, dusk: true },
+  { id: 'adventure', label: 'Mountain road', egg: 895, creature: 1160, training: 870 },
+  { id: 'tavern', label: 'Tavern', egg: 840, creature: 1080, training: 900 },
+  { id: 'study', label: 'Study', egg: 820, creature: 985, training: 1000 },
+];

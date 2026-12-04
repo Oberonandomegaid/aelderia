@@ -1,6 +1,6 @@
 // Offline support. Network first, so updates show straight away;
 // falls back to the saved copy when there is no signal.
-const CACHE = 'your-story-v19';
+const CACHE = 'your-story-v20';
 const SHELL = ['./', './index.html', './css/shell.css', './js/app.js', './js/router.js', './js/card.js', './js/art.js', './js/mock-data.js', './js/cloud.js', './js/config.js', './js/install.js', './manifest.webmanifest', './icons/icon.svg', './icons/apple-touch-icon.png', './icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {

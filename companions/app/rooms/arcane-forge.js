@@ -1371,6 +1371,7 @@ export async function render(host, { card, sample, param }) {
     const view = VIEWS[state.view] ? state.view : 'home';
     const body = view === 'market' && !state.reveal ? marketPage() : !f ? startHTML() + exampleHTML() : VIEWS[view](f);
     const small = f && view !== 'home';
+    host.dataset.view = view; // picks the background picture (arcane-forge.css)
     host.innerHTML = `
       <header class="room-hero ${small ? 'af-hero-small' : ''}">
         ${small ? '' : '<div class="af-anvil" aria-hidden="true"></div>'}

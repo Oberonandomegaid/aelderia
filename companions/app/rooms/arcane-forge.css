@@ -302,3 +302,20 @@ body[data-scene~="arcane-forge"]{background:#1a1412}
 .af-door-armoury{background-image:linear-gradient(180deg,#1a120e33,#1a120ee6 70%),url('../art/doors/armoury.webp')}
 .af-door-inventory{background-image:linear-gradient(180deg,#1a120e33,#1a120ee6 70%),url('../art/doors/inventory.webp')}
 .af-door-forge .af-door-sub,.af-door-armoury .af-door-sub,.af-door-inventory .af-door-sub{color:#f1e4cf}
+
+/* 4 Dec 2026: painted backgrounds. One picture per place, softly faded into the room colour so
+   the doors, slots and cards stay readable. Sits behind everything (isolation + z-index:-1). */
+.room-arcane-forge{position:relative;isolation:isolate;--bg:url(../art/backgrounds/af-front-smithy.webp)}
+.room-arcane-forge::before{content:"";position:absolute;z-index:-1;top:0;left:50%;transform:translateX(-50%);width:min(100%,720px);aspect-ratio:2/3;
+  background:linear-gradient(#1a1412aa,#1a141255 30%,#1a141222 60%),var(--bg) center top / cover no-repeat;pointer-events:none;
+  -webkit-mask-image:linear-gradient(#000 0,#000 38%,#0008 58%,#0000 82%),linear-gradient(90deg,#0000,#000 12%,#000 88%,#0000);
+  -webkit-mask-composite:source-in;mask-image:linear-gradient(#000 0,#000 38%,#0008 58%,#0000 82%),linear-gradient(90deg,#0000,#000 12%,#000 88%,#0000);mask-composite:intersect}
+.room-arcane-forge[data-view="forge"]{--bg:url(../art/backgrounds/af-forge-smithy.webp)}
+.room-arcane-forge[data-view="armoury"]{--bg:url(../art/backgrounds/af-armoury-smithy.webp)}
+.room-arcane-forge[data-view="inventory"]{--bg:url(../art/backgrounds/af-inventory-smithy.webp)}
+.room-arcane-forge[data-view="market"]{--bg:url(../art/backgrounds/mk-market-square.webp)}
+.room-arcane-forge .room-hero h1,.room-arcane-forge .room-hero p{text-shadow:0 2px 10px #000,0 0 3px #000}
+.room-arcane-forge .room-section{background:#2a201ce6}
+.room-arcane-forge .room-hero > .af-anvil{display:none} /* the painted picture replaces the drawn anvil */
+.af-door-market{background-image:linear-gradient(180deg,#1a120e33,#1a120ee6 70%),url('../art/backgrounds/mk-market-square.webp');background-size:cover;background-position:center 30%;justify-content:flex-end;text-shadow:0 1px 3px #000}
+.af-door-market .af-door-sub{color:#f1e4cf}

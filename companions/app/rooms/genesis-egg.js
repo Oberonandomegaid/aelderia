@@ -5,7 +5,7 @@
 // hidden notes and unrevealed secrets are kept apart by the database, never sent to players.
 
 import * as R from './genesis-egg.rules.js';
-import { pic, eggArt } from '../js/art.js';
+import { pic, eggArt, bgArt, GE_SCENES } from '../js/art.js';
 import * as cloud from '../js/cloud.js';
 import * as device from '../js/device-saves.js';
 
@@ -13,6 +13,7 @@ export const styles = new URL('./genesis-egg.css', import.meta.url).href;
 
 const KEY = 'ys-genesis-v1';
 const ROLE_KEY = 'ys-role';
+const SCENE_KEY = 'ys-ge-scene'; // which background setting this device shows
 
 const esc = (t) =>
   String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -124,6 +125,29 @@ function eggSVG(egg) {
     <path d="M110 80C95 110 85 140 82 170" stroke="#fff" stroke-opacity=".55" stroke-width="7" fill="none" stroke-linecap="round"/>
     <g class="ge-cracks" stroke="#0a1422" stroke-width="3.5" fill="none" stroke-linejoin="round" stroke-linecap="round">${cracks}</g>
   </svg>`;
+}
+
+// The painted stage at the top of the Egg, Creature and Training tabs: the chosen setting's
+// background with the egg (or creature) placed where the artwork's stand or open ground is.
+function stageHTML(s, tab, ctx) {
+  const sc = GE_SCENES.find((x) => x.id === s.scene) || GE_SCENES[0];
+  const egg = s.egg;
+  const view = tab === 'egg' && !egg?.hatched ? 'egg' : tab === 'training' ? 'training' : 'creature';
+  const y = sc[view];
+  let who = '';
+  if (view === 'egg') who = `<div class="ge-spot" style="--y:${y - 200}"></div><div class="ge-on-stand" style="--y:${y}">${eggSVG(egg)}</div>`;
+  else if (egg?.hatched) {
+    const c = egg.creature;
+    const size = view === 'training' ? 300 : 380;
+    who = `<div class="ge-spot" style="--y:${y - size / 2}"></div><div class="ge-on-ground" style="--y:${y};--s:${size}">${ctx.card.artPlaceholder(`${c.name}: creature art`)}</div>`;
+  }
+  const picker = GE_SCENES.map((x) => `<button type="button" data-act="scene" data-scene="${x.id}" aria-pressed="${x.id === sc.id}">${x.label}</button>`).join('');
+  return `
+  <div class="ge-stage${sc.dusk ? ' dusk' : ''}" data-view="${view}">
+    <img class="ge-bg" src="${bgArt(`ge-${view}-${sc.id}`)}" alt="" decoding="async">
+    ${who}
+  </div>
+  <div class="ge-scenes" role="group" aria-label="Background setting">${picker}</div>`;
 }
 
 function exhaustionBox(egg) {
@@ -741,11 +765,11 @@ function secretsTab(s, ctx) {
         <div class="ge-span"><button class="btn" type="submit">Save secret (hidden)</button></div>
       </form>
     </section>
-    <section class="room-section"><h2>Your secrets</h2><ul class="ge-secrets">${list}</ul></section>`;
+    <section class="room-section ge-diary"><h2>Your secrets</h2><ul class="ge-secrets">${list}</ul></section>`;
   }
   const shown = s.secrets.filter((x) => x.revealed);
   return `
-  <section class="room-section">
+  <section class="room-section ge-diary">
     <h2>Secrets</h2>
     <p>Things your GM has revealed about your creature. Tap a sealed card to turn it over.</p>
     ${
@@ -1040,6 +1064,7 @@ function applyOnline(state, on) {
 export async function render(host, { card, sample, param }) {
   const state = Object.assign(blankState(), readStore(KEY, {}));
   state.role = readStore(ROLE_KEY, 'player') === 'gm' ? 'gm' : 'player';
+  state.scene = readStore(SCENE_KEY, 'nature');
   state.confirmAside = false;
   const ctx = { card, sample, state };
 
@@ -1161,7 +1186,7 @@ export async function render(host, { card, sample, param }) {
   }
 
   const save = () => {
-    const { role, confirmAside, lock, ...rest } = state;
+    const { role, confirmAside, lock, scene, ...rest } = state;
     writeStore(ROLE_KEY, role);
     if (online) {
       writeStore(`${KEY}-tab`, state.tab);
@@ -1267,9 +1292,10 @@ export async function render(host, { card, sample, param }) {
     const scrollY = window.scrollY;
     const tab = state.tab;
     const body = { egg: eggTab, creature: creatureTab, training: trainingTab, secrets: secretsTab }[tab](state, ctx);
+    const staged = tab !== 'secrets';
     host.innerHTML = `
-      <header class="room-hero">
-        ${eggSVG(state.egg)}
+      <header class="room-hero${staged ? ' ge-hero-staged' : ''}">
+        ${staged ? stageHTML(state, tab, ctx) : eggSVG(state.egg)}
         <h1>Genesis Egg</h1>
         <p>${state.egg?.hatched ? `${esc(state.egg.creature.name)}, your ${esc(state.egg.creature.stage.toLowerCase())}.` : state.egg ? `Infusion ${Math.min(state.egg.infusions.length + 1, 4)} of 4.` : 'Raise an egg, hatch it, and watch it grow.'}</p>
       </header>
@@ -1321,6 +1347,11 @@ export async function render(host, { card, sample, param }) {
         if (online?.lock || online?.solo) return;
         state.role = b.dataset.role;
         focus = `[data-act="role"][data-role="${state.role}"]`;
+        break;
+      case 'scene':
+        state.scene = b.dataset.scene;
+        writeStore(SCENE_KEY, state.scene);
+        focus = `[data-act="scene"][data-scene="${state.scene}"]`;
         break;
       case 'tab':
         state.tab = b.dataset.tab;

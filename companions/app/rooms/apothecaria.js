@@ -589,7 +589,7 @@ export async function render(host, { card, sample, param }) {
   function diaryPage(a) {
     const rows = a.diary.filter((d) => !d.gone).slice().reverse();
     return `${crumb()}
-    <section class="room-section">
+    <section class="room-section ap-diary-page">
       <h2>The Diary</h2>
       <p class="ap-soft">Each brew, use and change writes a line here. Add your own notes too, like Zoltan’s field journal.</p>
       ${area('apDiaryNew', 'Write a note', '', { ph: 'What the brew did, how it tasted, who complained…' })}
@@ -1089,6 +1089,7 @@ export async function render(host, { card, sample, param }) {
     const view = VIEWS[state.view] ? state.view : 'home';
     const body = !a ? startHTML() + exampleHTML() : VIEWS[view](a);
     const small = a && view !== 'home';
+    host.dataset.view = view; // picks the background picture (apothecaria.css)
     host.innerHTML = `
       <header class="room-hero ${small ? 'ap-hero-small' : ''}">
         ${small ? '' : `<div class="ap-shelf" aria-hidden="true">${['#3fa36b', '#c9a14a', '#7a5ab8', '#c0563a', '#3a8fb8'].map((c) => `<span style="--c:${c}"></span>`).join('')}</div>`}

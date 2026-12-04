@@ -190,3 +190,22 @@ body[data-scene~="apothecaria"]{background:#132019}
 .ap-plate{float:right;width:84px;aspect-ratio:2/3;margin:0 0 8px 12px;border-radius:6px;overflow:hidden;box-shadow:0 2px 6px #0006}
 .ap-inv-row .ap-plate{width:44px;margin:0 0 4px 10px}
 .ap-mishap-art{aspect-ratio:16/10;border-radius:10px;overflow:hidden;margin:0 0 10px}
+
+/* 4 Dec 2026: painted backgrounds, faded into the room colour (same method as the Forge). */
+.room-apothecaria{position:relative;isolation:isolate;--bg:url(../art/backgrounds/ap-front-shop.webp)}
+.room-apothecaria::before{content:"";position:absolute;z-index:-1;top:0;left:50%;transform:translateX(-50%);width:min(100%,720px);aspect-ratio:2/3;
+  background:linear-gradient(#132019aa,#13201955 30%,#13201922 60%),var(--bg) center top / cover no-repeat;pointer-events:none;
+  -webkit-mask-image:linear-gradient(#000 0,#000 38%,#0008 58%,#0000 82%),linear-gradient(90deg,#0000,#000 12%,#000 88%,#0000);
+  -webkit-mask-composite:source-in;mask-image:linear-gradient(#000 0,#000 38%,#0008 58%,#0000 82%),linear-gradient(90deg,#0000,#000 12%,#000 88%,#0000);mask-composite:intersect}
+.room-apothecaria[data-view="table"]{--bg:url(../art/backgrounds/ap-table-shop.webp)}
+.room-apothecaria[data-view="satchel"]{--bg:url(../art/backgrounds/ap-satchel-shop.webp)}
+.room-apothecaria .room-hero h1,.room-apothecaria .room-hero p{text-shadow:0 2px 10px #000,0 0 3px #000}
+.room-apothecaria .room-section{background:#1c2e23e6}
+.room-apothecaria .room-section.ap-diary-page{background:url(../art/backgrounds/ap-diary-shop.webp) center / 100% 100% no-repeat,#e9dcbc;color:#2b2218;border:0;padding:17% 14% 18%;min-height:min(130vw,640px)}
+.ap-diary-page h2{color:#3a2a14}
+.ap-diary-page .ap-soft,.ap-diary-page time{color:#5a4a36}
+.room-apothecaria .room-hero > .ap-shelf{display:none} /* the painted picture replaces the drawn shelf */
+.ap-door-market{background-image:linear-gradient(180deg,#10180f33,#10180fe6 70%),url('../art/backgrounds/mk-market-square.webp');background-size:cover;background-position:center 30%;justify-content:flex-end;text-shadow:0 1px 3px #000}
+.ap-door-market .ap-door-sub{color:#eef3e6}
+.ap-diary-page label{color:#5a4a36}
+.room-apothecaria .ap-trade{background:#1c2e23e0;padding:8px 10px;border-radius:10px}

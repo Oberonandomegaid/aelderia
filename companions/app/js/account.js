@@ -211,6 +211,12 @@ async function renderSignedIn(view, user) {
       ${
         gm
           ? `<section class="acct-card"><h2>Your table</h2>
+              ${(() => {
+                const ps = linked.filter((p) => p.my_player);
+                return ps.length
+                  ? `<p class="acct-small">At your table: ${ps.map((p) => `<b>${esc(nameOf(p))}</b>${p.here ? ' (here now)' : ''}`).join(', ')}.</p>`
+                  : '<p class="acct-small">Nobody at your table yet. Show your table code (Library, Annals of History).</p>';
+              })()}
               ${table.length ? `<ul class="acct-list">${tableHTML}</ul>` : '<p class="acct-small">Nothing handed to you yet. Show players your table code once (Library, Annals of History). Then they tap your name to hand you their creatures, forgers and apothecaries.</p>'}
             </section>`
           : ''

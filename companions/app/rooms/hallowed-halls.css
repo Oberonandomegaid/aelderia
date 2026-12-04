@@ -123,3 +123,9 @@ body[data-scene~="hallowed-halls"]{background:#1d2a3d}
 .hh-styles label{display:block;font-weight:400;padding:4px 0}
 .hh-place{padding:8px 0}
 .hh-place p{margin:2px 0 6px}
+/* GM: reveal your own god to players at your table, like history */
+.hh-reveal{flex-basis:100%;margin-top:6px;padding:8px 10px;border-top:1px dashed #d9c79f}
+.hh-people{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:6px}
+.hh-gm-list .hh-people li{background:transparent;border:0;padding:4px 0;justify-content:space-between}
+.hh-people li span{display:flex;flex-direction:column;line-height:1.3}
+.hh-people small{opacity:.75;font-size:14px}

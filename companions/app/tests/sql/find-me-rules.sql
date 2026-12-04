@@ -57,4 +57,18 @@ do $$ begin
   if not (select my_player from my_people() where display_name = 'Player A') then raise exception 'FAIL A not my player'; end if;
   raise notice 'ok: GM D sees all of A''s things';
 end $$;
+-- GM D makes a god and reveals it to A (at the table); not to stranger C; only D can reveal it.
+insert into custom_shrines (id, name, x, y) values ('40000000-0000-0000-0000-0000000000d1', 'Test God', 500, 500);
+select reveal_custom_shrine('40000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000a1', true);
+do $$ begin perform reveal_custom_shrine('40000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000c1', true); raise exception 'FAIL revealed to stranger'; exception when raise_exception then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: % ', sqlerrm; end $$;
+do $$ begin if (select count(*) from custom_shrine_unlocks) <> 1 then raise exception 'FAIL GM sees % unlocks', (select count(*) from custom_shrine_unlocks); end if; raise notice 'ok: the GM sees who has their god'; end $$;
+select pg_temp.as_('00000000-0000-0000-0000-0000000000a1');
+do $$ begin if (select count(*) from custom_shrines) <> 1 then raise exception 'FAIL A cannot see revealed god'; end if; raise notice 'ok: revealed god appears for A'; end $$;
+do $$ begin perform reveal_custom_shrine('40000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000a1', false); raise exception 'FAIL player hid god'; exception when raise_exception then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: % ', sqlerrm; end $$;
+select pg_temp.as_('00000000-0000-0000-0000-0000000000b1');
+do $$ begin if (select count(*) from custom_shrines) <> 0 or (select count(*) from custom_shrine_unlocks) <> 0 then raise exception 'FAIL B sees A''s god'; end if; raise notice 'ok: B does not see a god revealed only to A'; end $$;
+select pg_temp.as_('00000000-0000-0000-0000-0000000000d1');
+select reveal_custom_shrine('40000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000a1', false);
+select pg_temp.as_('00000000-0000-0000-0000-0000000000a1');
+do $$ begin if (select count(*) from custom_shrines) <> 0 then raise exception 'FAIL hidden god still visible'; end if; raise notice 'ok: hiding again takes it away'; end $$;
 select 'ALL FIND ME RULES OK';

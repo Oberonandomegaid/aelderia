@@ -332,6 +332,27 @@ async function playerView(host, ctx, profile) {
     }
   });
 
+  // New lore from the GM arrives while this page is open: check every few seconds and when the app comes back.
+  const recheck = async () => {
+    if (!host.isConnected) return stopWatch();
+    if (document.visibilityState !== 'visible') return;
+    let lore;
+    try { lore = await cloud.revealedLore(); } catch { return; }
+    const was = new Set(st.lore.map((e) => e.id));
+    const fresh = lore.filter((e) => !was.has(e.id));
+    if (!fresh.length && lore.length === st.lore.length) return;
+    try { await load(); } catch { return; }
+    if (fresh.length) st.msg = { kind: 'info', text: fresh.length === 1 ? 'Your GM has revealed something new.' : `Your GM has revealed ${fresh.length} new things.` };
+    draw();
+  };
+  const poll = setInterval(recheck, 6000);
+  const onVisible = () => { if (document.visibilityState === 'visible') recheck(); };
+  document.addEventListener('visibilitychange', onVisible);
+  function stopWatch() {
+    clearInterval(poll);
+    document.removeEventListener('visibilitychange', onVisible);
+  }
+
   host.addEventListener('submit', async (ev) => {
     if (ev.target.id !== 'anJoin') return;
     ev.preventDefault();
@@ -480,6 +501,29 @@ async function gmView(host, ctx, profile) {
     }
     draw(focusSel);
   };
+
+  // Players join from their own phone, so keep the table list fresh: check every few seconds while
+  // this page is open (and straight away when the GM comes back to the app), and say who joined.
+  const recheck = async () => {
+    if (!host.isConnected) return stopWatch();
+    if (document.visibilityState !== 'visible') return;
+    if (host.querySelector('form#anForm')) return; // don't redraw over a half-written entry
+    let players;
+    try { players = await cloud.tablePlayers(); } catch { return; }
+    const was = new Set(st.players.map((p) => p.id));
+    const joined = players.filter((p) => !was.has(p.id));
+    if (!joined.length && players.length === st.players.length) return;
+    st.players = players;
+    if (joined.length) st.msg = { kind: 'info', text: `${joined.map(nameOf).join(' and ')} joined your table.` };
+    draw();
+  };
+  const poll = setInterval(recheck, 5000);
+  const onVisible = () => { if (document.visibilityState === 'visible') recheck(); };
+  document.addEventListener('visibilitychange', onVisible);
+  function stopWatch() {
+    clearInterval(poll);
+    document.removeEventListener('visibilitychange', onVisible);
+  }
 
   host.addEventListener('click', async (ev) => {
     const kindBtn = ev.target.closest('[data-kind]');

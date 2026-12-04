@@ -66,6 +66,8 @@ test('linked people are picked by name: hand to the GM, GM list, trade list', { 
 
   // Inside a creature: Link to my GM lists the GM by name. One tap, no code.
   await go(`#/room/genesis-egg/${ids.egg}`);
+  await page.getByText('Playing as a Player. Your GM fills in the GM details once you hand this to them.').waitFor();
+  assert.equal(await page.locator('[data-act="role"]').count(), 0, 'a signed-in player has no GM switch');
   await page.getByRole('button', { name: 'Link to my GM' }).first().click();
   await page.getByRole('heading', { name: /^Hand .* to your GM$/ }).waitFor();
   await page.locator('.fm-panel').scrollIntoViewIfNeeded();

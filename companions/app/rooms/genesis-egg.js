@@ -5,6 +5,7 @@
 // hidden notes and unrevealed secrets are kept apart by the database, never sent to players.
 
 import * as R from './genesis-egg.rules.js';
+import { pic, eggArt } from '../js/art.js';
 import * as cloud from '../js/cloud.js';
 import * as device from '../js/device-saves.js';
 
@@ -107,10 +108,12 @@ function eggSVG(egg) {
     .slice(0, hatched ? 4 : n)
     .map((d) => `<path d="${d}"/>`)
     .join('');
+  const label = egg ? `Your egg${aspect ? `, glowing ${esc(aspect)}` : ''}, ${hatched ? 'hatched' : `${n} of 4 infusions`}` : 'A Genesis Egg, glowing softly';
+  // A painted egg for the Aspects that have one (from the Genesis Eggs book); the drawn egg for the rest.
+  const painted = egg ? eggArt(aspect) : '';
+  if (painted) return `<div class="ge-egg ge-egg-pic${hatched ? ' hatched' : ''}" style="--glow:${glow};--n:${n}" role="img" aria-label="${label}">${pic(painted, '')}</div>`;
   return `
-  <svg class="ge-egg${hatched ? ' hatched' : ''}" viewBox="0 0 300 400" role="img" aria-label="${
-    egg ? `Your egg${aspect ? `, glowing ${esc(aspect)}` : ''}, ${hatched ? 'hatched' : `${n} of 4 infusions`}` : 'A Genesis Egg, glowing softly'
-  }">
+  <svg class="ge-egg${hatched ? ' hatched' : ''}" viewBox="0 0 300 400" role="img" aria-label="${label}">
     <defs>
       <radialGradient id="geShell" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#fff8e6"/><stop offset=".55" stop-color="${glow}"/><stop offset="1" stop-color="#14283f"/></radialGradient>
       <radialGradient id="geAura" cx="50%" cy="55%" r="55%"><stop offset="0" stop-color="${glow}" stop-opacity="${0.35 + n * 0.12}"/><stop offset="1" stop-color="${glow}" stop-opacity="0"/></radialGradient>

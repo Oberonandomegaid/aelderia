@@ -162,3 +162,7 @@ body[data-scene~="genesis-egg"]{background:#0d1724}
 .ge-ok { color: #8fd19e; }
 .ge-warn { color: #f0b26a; }
 .ge-big strong.ge-long{font-size:18px;line-height:1.2}
+
+/* Painted eggs (Aspects that have one). The glow grows with each infusion. */
+.ge-egg-pic{position:relative;border-radius:50% 50% 46% 46%/58% 58% 42% 42%;overflow:hidden;box-shadow:0 0 calc(10px + var(--n,0) * 8px) calc(var(--n,0) * 3px) var(--glow,#e0782c),0 10px 18px #0007;margin-bottom:14px}
+.ge-egg-pic.hatched{filter:saturate(.8) brightness(.9)}

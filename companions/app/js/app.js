@@ -1,5 +1,6 @@
 import { ROOMS, parseRoute, roomHref, loadRoom, findRoom } from './router.js';
 import * as card from './card.js';
+import { chapterArt, pic } from './art.js';
 import * as sample from './mock-data.js';
 import * as cloud from './cloud.js';
 import { mountInstall } from './install.js';
@@ -77,7 +78,7 @@ function renderJournal() {
           (r, i) => `
           <li>
             <a class="entry entry-${r.id}" href="${roomHref(r.id)}" data-room="${r.id}">
-              ${card.artPlaceholder(r.title)}
+              ${chapterArt(r.id) ? `<span class="entry-art">${pic(chapterArt(r.id), '')}</span>` : card.artPlaceholder(r.title)}
               <span class="entry-text">
                 <span class="entry-num">Chapter ${['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'][i]}</span>
                 <span class="entry-title">${r.title}</span>

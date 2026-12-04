@@ -132,3 +132,14 @@ Player-to-player trading, inside the Arcane Forge (`rooms/arcane-forge.market.js
 - **Give away as a PDF** (on an Armoury card) hands an item to someone without the app: the PDF downloads and the item leaves the Armoury.
 - The checking and moving is done by the database: `trade_*` functions at the end of `supabase/schema.sql`. Re-run `schema.sql` in the Supabase SQL Editor after merging. Rules test: `tests/market-rules.test.mjs` (needs `YS_TEST_PG`).
 
+
+## Artwork
+
+Pictures that already existed are in `art/` (made by `tools/build-art.py`, listed in `js/art.js`):
+chapter pictures on the contents page, Forge and Apothecaria door pictures, painted eggs for six Aspects
+(Fire, Infernal, Celestial, Dream, Illusion, Chrono), 26 plant plates from the Apothecaria book, the mishap
+picture, the book samples (Bramblegut, the Giantbreaker’s Wrath) and 23 book covers in Publications.
+
+Still marked placeholders until art is made: Your Adventures chapter, the Market doors, eggs for the other
+Aspects (drawn egg), players' own creatures, Forge item shapes and rarity frames, Apothecaria bottles,
+other plants, the four cosmic god symbols, the Shadow over Silverwood cover. No Lord Xanthos art is used.

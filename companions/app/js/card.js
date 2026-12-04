@@ -1,6 +1,8 @@
 // Shared card viewer used by every room.
 // One record in, one card out. GM-only parts are left out unless the viewer is the GM.
 
+import { pic } from './art.js';
+
 const esc = (t) =>
   String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -19,7 +21,7 @@ export function cardHTML(record, { viewer = 'player' } = {}) {
   return `
   <article class="card" data-record="${esc(record.id)}">
     ${record.sample ? '<span class="badge">Sample</span>' : ''}
-    ${artPlaceholder(record.artLabel || record.kind)}
+    ${record.art ? `<div class="card-art">${pic(record.art, record.artLabel || record.title)}</div>` : artPlaceholder(record.artLabel || record.kind)}
     <div class="card-body">
       <p class="card-kind">${esc(record.kind)}</p>
       <h3>${esc(record.title)}</h3>

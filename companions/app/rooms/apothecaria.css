@@ -179,3 +179,14 @@ body[data-scene~="apothecaria"]{background:#132019}
 @media (max-width:360px){.ap-card{grid-template-columns:1fr}.ap-card-pic{flex-direction:row;justify-content:center}}
 .ap-trade{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 12px}
 .ap-door-market{grid-column:1/-1;text-decoration:none;border-color:var(--ap-amber);background:linear-gradient(160deg,#4a3a1e,#28200f)}
+
+/* Door pictures from the Apothecaria book and This and That. The Market keeps its plain door until its art is made. */
+.ap-door-table,.ap-door-satchel,.ap-door-diary{background-size:cover;background-position:center;justify-content:flex-end;text-shadow:0 1px 3px #000}
+.ap-door-table{background-image:linear-gradient(180deg,#10180f22,#10180fe6 75%),url('../art/doors/table.webp')}
+.ap-door-satchel{background-image:linear-gradient(180deg,#10180f33,#10180fe6 70%),url('../art/doors/satchel.webp')}
+.ap-door-diary{background-image:linear-gradient(180deg,#10180f33,#10180fe6 70%),url('../art/doors/diary.webp')}
+.ap-door-table .ap-door-sub,.ap-door-satchel .ap-door-sub,.ap-door-diary .ap-door-sub{color:#eef3e6}
+/* Plant plates and the mishap picture */
+.ap-plate{float:right;width:84px;aspect-ratio:2/3;margin:0 0 8px 12px;border-radius:6px;overflow:hidden;box-shadow:0 2px 6px #0006}
+.ap-inv-row .ap-plate{width:44px;margin:0 0 4px 10px}
+.ap-mishap-art{aspect-ratio:16/10;border-radius:10px;overflow:hidden;margin:0 0 10px}

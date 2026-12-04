@@ -78,6 +78,9 @@ body[data-scene="journal"]{background:#3a2213}
 .entry{display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;align-items:center;padding:12px;border-radius:var(--radius);text-decoration:none;color:#2a2116;background:#fbf4e3;border:1px solid #d9c79f;box-shadow:0 1px 0 #fff inset,0 2px 6px #5a372022;transition:transform .15s}
 .entry:active{transform:scale(.985)}
 .entry .art-ph{aspect-ratio:1;border-radius:8px}
+.entry-art{display:block;aspect-ratio:1;border-radius:8px;overflow:hidden;background:#2a2116;box-shadow:0 0 0 1px #d9c79f}
+.art-pic{display:block;width:100%;height:100%;object-fit:cover}
+.card-art{aspect-ratio:4/3;overflow:hidden;background:#2a2116;border-bottom:2px solid var(--line)}
 .entry-text{display:flex;flex-direction:column;gap:2px}
 .entry-num{font:700 12px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:#8a6a3a}
 .entry-title{font:700 26px/1.1 var(--serif)}
@@ -88,7 +91,7 @@ body[data-scene="journal"]{background:#3a2213}
 .entry-annals{border-left:6px solid #8a6a3a}
 .entry-adventures{border-left:6px solid #3c4a2a}
 .books-first{text-align:center;color:#6b5a43;font-size:14px;margin:22px 0 0}
-@media (min-width:640px){.contents{grid-template-columns:1fr 1fr}.entry{grid-template-columns:1fr}.entry .art-ph{aspect-ratio:16/10}}
+@media (min-width:640px){.contents{grid-template-columns:1fr 1fr}.entry{grid-template-columns:1fr}.entry .art-ph,.entry-art{aspect-ratio:16/10}}
 
 /* ---------- Art placeholders (clearly marked: no artwork yet) ---------- */
 .art-ph{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:100%;aspect-ratio:4/3;border:2px dashed #8a7a5f;border-radius:10px;background:repeating-linear-gradient(45deg,#00000008 0 10px,#0000 10px 20px),#e9dcbc;color:#5f5140;text-align:center;padding:6px}

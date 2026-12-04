@@ -113,6 +113,11 @@ body[data-scene~="annals"]{background:#2a2116}
 .lib-pubs{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 .lib-pub{background:#fffaf0;border:1px solid #d9c79f;border-left:5px solid #c9b183;border-radius:10px;padding:10px 12px}
 .lib-pub.mine{border-left-color:#8a3d12}
+.lib-pub{display:grid;grid-template-columns:64px minmax(0,1fr);column-gap:12px;align-items:start}
+.lib-pub>:not(.lib-cover){grid-column:2}
+.lib-cover{grid-row:1/span 3;width:64px;aspect-ratio:2/3;border-radius:4px;overflow:hidden;background:#c9b183;box-shadow:0 2px 5px #5a372040}
+.lib-pub:not(.mine) .lib-cover img{filter:grayscale(.7) brightness(.85)}
+.lib-cover-ph{display:grid;place-items:center;border:2px dashed #8a7a5f;background:#e9dcbc;font:700 9px var(--sans);text-align:center;color:#5f5140;padding:4px}
 .lib-pub h4{margin:2px 0 4px;font:700 20px/1.15 var(--serif);color:#2a2116}
 .lib-pub-kind{font:700 11px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:#8a6a3a}
 .lib-badge{display:inline-block;margin:2px 6px 0 0;padding:2px 9px;border-radius:999px;background:#2f6b4f;color:#fff;font:700 12px var(--sans)}

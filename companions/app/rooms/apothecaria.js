@@ -10,6 +10,7 @@
 
 import * as R from './apothecaria.rules.js';
 import { PLANTS, BINDERS, GUIDE, USELESS, MISHAP } from './apothecaria.data.js';
+import { pic, plantArt, MISHAP as MISHAP_ART } from '../js/art.js';
 import * as cloud from '../js/cloud.js';
 
 export const styles = new URL('./apothecaria.css', import.meta.url).href;
@@ -477,7 +478,7 @@ export async function render(host, { card, sample, param }) {
       const info = type === 'herb' ? R.plant(name) : R.binder(name);
       const aside = setAside(a, type, name);
       return `<li class="ap-inv-row">
-        <div><b>${esc(name)}</b> ${type === 'herb' ? affPill(info?.affinity) : pill(R.KINDS[info?.kind]?.short || '')} ${pill(info?.rarity || '')}
+        <div>${type === 'herb' && plantArt(name) ? `<span class="ap-plate">${pic(plantArt(name), '')}</span>` : ''}<b>${esc(name)}</b> ${type === 'herb' ? affPill(info?.affinity) : pill(R.KINDS[info?.kind]?.short || '')} ${pill(info?.rarity || '')}
           <span class="ap-qty">× ${num(r.qty)}</span>
           <span class="ap-src ${r.gmOk ? 'ok' : ''}">${r.source === 'traded' ? `Traded${r.came?.from ? ` from ${esc(r.came.from)}` : ''}` : r.source === 'bought' ? 'Bought' : r.source === 'gift' ? 'Given' : 'Found'} · ${r.gmOk ? 'GM-confirmed' : 'Player-entered'}</span>
           ${aside ? `<br><span class="ap-soft">${aside} set aside for a brew</span>` : ''}
@@ -505,6 +506,7 @@ export async function render(host, { card, sample, param }) {
       <details class="ap-add" id="apAddHerb" ${state.flash === 'herb' || state.openHerb ? 'open' : ''}><summary>Add a herb</summary>
         ${select('apHAff', 'Affinity (to narrow the list)', pk.aff, [['', 'All 13 affinities'], ...R.AFFINITIES], { attr: 'data-pick="aff"', redraw: false })}
         ${select('apHName', 'Herb', pk.herb, [['', 'Choose a herb…'], ...herbOpts], { attr: 'data-pick="herb"', redraw: false })}
+        ${ph && plantArt(ph.name) ? `<div class="ap-plate">${pic(plantArt(ph.name), `${ph.name}, a plate from the Apothecaria book`)}</div>` : ''}
         ${ph ? `<p class="ap-soft">${affPill(ph.affinity)} ${pill(ph.rarity)} <b>${esc(ph.part)}.</b> ${esc(ph.effect)}</p>` : ''}
         <div class="ap-row">
           ${field('apHQty', 'Handfuls', '1', { type: 'number', min: 1 })}
@@ -1022,7 +1024,7 @@ export async function render(host, { card, sample, param }) {
         ${gm ? area('apGOver', `${gmTag} Something more fitting instead (optional)`, b.gm.override, { bind: 'b.gm.override' }) : b.gm.override ? `<div class="ap-agreed"><b>Your GM chose instead</b><p>${esc(b.gm.override)}</p></div>` : ''}`;
       ready = Boolean(entry || b.gm.override.trim());
       if (r.band === 'mishap') button = 'Close the brew';
-      if (r.band === 'mishap') body += '<p class="ap-soft">A mishap happens straight away: nothing is bottled.</p>';
+      if (r.band === 'mishap') body = `<div class="ap-mishap-art">${pic(MISHAP_ART, 'A brew bursting in a cloud of coloured smoke')}</div>` + body + '<p class="ap-soft">A mishap happens straight away: nothing is bottled.</p>';
     }
     return `<section class="room-section">
       <h2>The result</h2>

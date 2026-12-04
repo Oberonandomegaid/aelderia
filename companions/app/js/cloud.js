@@ -96,6 +96,20 @@ export async function signOut() {
   userCache = null;
 }
 
+// Obi the guide: which tours this account has seen, and whether he's switched on. Kept in the account's own
+// settings (user metadata), so no database table is needed. { on: true, seen: { 'tour-id': 1 } }
+export async function loadGuide() {
+  const sb = await client();
+  const { data, error } = await sb.auth.getUser();
+  if (error) throw new Error(plain(error));
+  return data.user?.user_metadata?.ys_guide || null;
+}
+export async function saveGuide(guide) {
+  const sb = await client();
+  const data = await run(sb.auth.updateUser({ data: { ys_guide: { on: guide.on !== false, seen: guide.seen || {} } } }));
+  if (data?.user) userCache = data.user;
+}
+
 export async function myProfile() {
   const sb = await client();
   const u = await currentUser();

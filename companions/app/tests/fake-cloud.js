@@ -78,6 +78,17 @@ export async function currentUser() {
   const db = load();
   return db.me ? { id: db.me, email: 'test@example.test' } : null;
 }
+// Obi the guide's seen list, kept on the signed-in user (the real one uses the account's user metadata).
+export async function loadGuide() {
+  const [, u] = me();
+  return u.guide || null;
+}
+export async function saveGuide(guide) {
+  const [db] = me();
+  db.users[db.me].guide = { on: guide.on !== false, seen: guide.seen || {} };
+  save(db);
+}
+
 export async function myProfile() {
   const [, u] = me();
   return { ...u };

@@ -170,6 +170,8 @@ function route() {
 
 window.addEventListener('hashchange', route);
 route();
+// Obi, the how-to guide: loads after the first page is up, so he never slows the journal down.
+import('./guide.js').then((g) => g.start()).catch(() => {});
 // Signed in: linked people see you as "here now" while the app is open.
 if (cloud.configured() && cloud.hasSavedSession()) import('./find-me.js').then((fm) => fm.startHeartbeat()).catch(() => {});
 

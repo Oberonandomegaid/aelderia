@@ -26,7 +26,7 @@ const NAMES = {
   god: REAL ? T.god.name : 'Test Pedestal God',
 };
 const CODES = { ring: NAMES.ring, god: NAMES.god };
-const ALL = REAL || [{ kind: 'centre' }, {}, {}, {}];
+const ALL = REAL || [{ kind: 'centre' }, { kind: 'void' }, { kind: 'force' }, { kind: 'god' }];
 
 let server, browser, base;
 before(async () => {
@@ -53,11 +53,12 @@ const signIn = (page) => page.evaluate(async () => { await import('./js/cloud.js
 const card = (page) => page.locator('#hhCard');
 const cardName = (page, name) => page.locator('#hhCardH', { hasText: name });
 
-test('signed out: the floor shows every shrine; only the open ones can be read; rings show only their force', { skip }, async () => {
+test('signed out: the floor shows the centre, the void and the four rings; other pedestals stay hidden; rings show only their force', { skip }, async () => {
   const { ctx, page, errors } = await phone();
   await page.goto(`${base}#/room/hallowed-halls`);
   await page.getByRole('heading', { level: 1, name: 'The Hallowed Halls of the Pantheon' }).waitFor();
-  assert.equal(await page.locator('.hh-shrine').count(), ALL.length);
+  assert.equal(await page.locator('.hh-shrine').count(), ALL.filter((s) => s.kind !== 'god').length, 'undiscovered pedestals are hidden');
+  assert.equal(await page.locator('.hh-shrine.hh-god').count(), 0);
   assert.equal(await page.locator('.hh-ring').count(), 4);
   // Starts at the centre, which is open to everyone.
   await cardName(page, NAMES.centre).waitFor();
@@ -92,11 +93,13 @@ test('signed in: typing a god’s name lights a ring stone, a name link lights a
   await page.getByRole('status').getByText(`You have discovered ${NAMES.ring}. Their shrine is lit.`).waitFor();
   await cardName(page, NAMES.ring).waitFor();
   assert.equal(await page.locator('.hh-shrine.lit.hh-force').count(), 1);
+  assert.equal(await page.locator('.hh-shrine.hh-god').count(), 0, 'pedestals still hidden');
   await shot(page, '03-ring-lit', { fullPage: true });
   // A QR link from the GM.
   await page.goto(`${base}#/shrine/${encodeURIComponent(CODES.god)}`);
   await cardName(page, NAMES.god).waitFor();
   await page.waitForURL(/#\/room\/hallowed-halls$/);
+  assert.equal(await page.locator('.hh-shrine.hh-god.lit').count(), 1, 'the discovered god’s pedestal now stands on the floor');
   assert.equal(await page.getByRole('button', { name: NAMES.god, exact: true }).count(), 1, 'listed under gods you know');
   await shot(page, '04-shrine-lit', { fullPage: true });
   // Offerings: just for show, on this device.

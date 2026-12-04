@@ -12,7 +12,8 @@ export const SAMPLE_CREATURE = {
   kind: 'Creature',
   title: 'Bramblegut',
   subtitle: 'The Chitin Guardian · from the Genesis Eggs book',
-  artLabel: 'Creature art',
+  artLabel: 'Bramblegut, from the Genesis Eggs book',
+  art: 'samples/bramblegut.webp',
   fields: [
     { label: 'Aspect', value: 'Acid' },
     { label: 'Infusions', value: '3 Health / 1 Magic' },
@@ -34,7 +35,8 @@ export const SAMPLE_ITEM = {
   kind: 'Item · Rare axe',
   title: 'The Giantbreaker’s Wrath',
   subtitle: 'Example from the Arcane Forge book',
-  artLabel: 'Item art',
+  artLabel: 'The Giantbreaker’s Wrath, from the Arcane Forge book',
+  art: 'samples/giantbreakers-wrath.webp',
   fields: [
     { label: 'Rarity', value: 'Rare' },
     { label: 'Materials', value: 'A well-made axe, Giant bone, a thunder-bearing creature part, a Rare binder' },

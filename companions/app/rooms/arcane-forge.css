@@ -295,3 +295,10 @@ body[data-scene~="arcane-forge"]{background:#1a1412}
 .mk-done-title{font-weight:700;font-size:18px;color:#bfe8a8;margin:0 0 6px}
 .mk-code{margin-bottom:12px}
 .af-give{margin-top:8px}
+
+/* Door pictures from the Arcane Forge book. The Market keeps its plain door until its art is made. */
+.af-door-forge,.af-door-armoury,.af-door-inventory{background-size:cover;background-position:center;justify-content:flex-end;text-shadow:0 1px 3px #000}
+.af-door-forge{background-image:linear-gradient(180deg,#1a120e33,#1a120ee6 70%),url('../art/doors/forge.webp')}
+.af-door-armoury{background-image:linear-gradient(180deg,#1a120e33,#1a120ee6 70%),url('../art/doors/armoury.webp')}
+.af-door-inventory{background-image:linear-gradient(180deg,#1a120e33,#1a120ee6 70%),url('../art/doors/inventory.webp')}
+.af-door-forge .af-door-sub,.af-door-armoury .af-door-sub,.af-door-inventory .af-door-sub{color:#f1e4cf}

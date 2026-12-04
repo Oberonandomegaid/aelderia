@@ -3,6 +3,7 @@
 // when you type or scan its code, like the Annals history codes. Nothing is bought or priced in the app.
 // Signed in, the diary and progress are saved to your account; signed out, on this device.
 import * as P from '../js/publications.js';
+import { pic, coverArt } from '../js/art.js';
 
 const esc = (t) =>
   String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -177,7 +178,9 @@ export async function renderPublications(host, { cloud, code = null } = {}) {
     const mine = L.owned.has(p.id);
     const m = P.markOf(L.lib, p.id);
     const kind = P.KINDS[p.kind];
+    const cover = coverArt(p.id);
     return `<li class="lib-pub ${mine ? 'mine' : ''}">
+      ${cover ? `<div class="lib-cover">${pic(cover, '')}</div>` : '<div class="lib-cover lib-cover-ph" aria-hidden="true"><span>Cover art to come</span></div>'}
       <div class="lib-pub-head">
         <span class="lib-pub-kind">${esc(kind.label)}</span>
         <h4>${esc(p.title)}</h4>

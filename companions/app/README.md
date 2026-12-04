@@ -143,3 +143,12 @@ picture, the book samples (Bramblegut, the Giantbreaker’s Wrath) and 23 book c
 Still marked placeholders until art is made: Your Adventures chapter, the Market doors, eggs for the other
 Aspects (drawn egg), players' own creatures, Forge item shapes and rarity frames, Apothecaria bottles,
 other plants, the four cosmic god symbols, the Shadow over Silverwood cover. No Lord Xanthos art is used.
+
+## Obi, the how-to guide (4 Dec 2026)
+
+- The first time someone opens a page, Obi waits in the corner with a one-line hello. Tap him and he walks them round that page: the page dims, one thing at a time is ringed, and a card says what it does (Back / Next / Stop, Escape stops). The ✕ on his hello means "not now" for that page.
+- GMs get a pop-up by themselves the first time they open something a player handed them (creature, forger, apothecary), the "Your players" strip, their table on the Account page, the GM side of the Library, GM trades in the Market and their own gods in the Halls.
+- Account page: "Show Obi" switch (on by default) and "Show me all the tours again".
+- Seen tours: saved in this browser, and in the signed-in account's own settings (Supabase user metadata `ys_guide`), so no database change. A phone and an iPad agree.
+- Code: `js/guide.js` (badge, tours, settings card), `js/guide.tours.js` (every tour's words and which page it matches), `css/guide.css`, pictures in `art/obi/` (cut from Darren's Obi sheet in project files `art-originals/mascot/`). Words only describe what the app does; no rules.
+- Automated browsers get no Obi unless a test sets `window.YS_GUIDE = true` (tests/guide.test.mjs), so he never covers a button in the other tests.

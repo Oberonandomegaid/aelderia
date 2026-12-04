@@ -1001,6 +1001,8 @@ async function loadOnline(me, param) {
     archivedCount = mine.filter((r) => r.archived).length;
   }
   const on = { me, row, rev: row?.rev, archivedCount, lock: null, gmName: '', ownerName: '', notes: null, secrets: [] };
+  // A signed-in player's own thing with no GM yet: Player view only (the GM fills in GM details after hand-over).
+  if (!row || (row.owner === me.id && !row.gm)) on.solo = await cloud.myProfile().then((p) => p.role !== 'gm').catch(() => false);
   if (!row) return on;
   if (row.gm === me.id) on.lock = 'gm';
   else if (row.owner === me.id && row.gm) on.lock = 'player';
@@ -1027,6 +1029,7 @@ function applyOnline(state, on) {
   state.lock = on.lock;
   if (on.lock === 'gm') state.role = 'gm';
   if (on.lock === 'player') state.role = 'player';
+  if (on.solo) state.role = 'player';
   on.lastData = JSON.stringify(device.withoutHidden(egg));
   on.lastHidden = JSON.stringify(egg?.creature?.gmHidden || null);
 }
@@ -1225,6 +1228,8 @@ export async function render(host, { card, sample, param }) {
     if (online?.lock === 'player') {
       return `<div class="ge-rolebar ge-linked"><span>Linked to your GM, <b>${esc(online.gmName)}</b>. Your GM makes the rules calls.</span></div>`;
     }
+    if (online?.solo) return `<div class="ge-rolebar ge-linked"><span>Playing as a Player. Your GM fills in the GM details once you hand this to them.</span></div>
+      ${online?.row ? `<div class="ge-linkbar"><button type="button" class="btn ghost small" data-act="link-gm">Link to my GM</button><div id="geLinkBox"></div></div>` : ''}`;
     return `<div class="ge-rolebar">
         <span id="geRoleLbl">Viewing as</span>
         <div class="ge-seg" role="group" aria-labelledby="geRoleLbl">
@@ -1310,7 +1315,7 @@ export async function render(host, { card, sample, param }) {
         showLinkCode().finally(() => (b.disabled = false));
         return;
       case 'role':
-        if (online?.lock) return;
+        if (online?.lock || online?.solo) return;
         state.role = b.dataset.role;
         focus = `[data-act="role"][data-role="${state.role}"]`;
         break;

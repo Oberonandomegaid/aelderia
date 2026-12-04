@@ -342,6 +342,8 @@ export async function render(host, { card, sample, param }) {
     else row = (await cloud.myCreatures(ROOM)).find((r) => !r.archived) || null;
     if (row && row.room !== ROOM) row = null;
     const on = { me, row, rev: row?.rev, lock: null, gmName: '', ownerName: '', notes: null };
+    // A signed-in player's own thing with no GM yet: Player view only (the GM fills in GM details after hand-over).
+    if (!row || (row.owner === me.id && !row.gm)) on.solo = await cloud.myProfile().then((p) => p.role !== 'gm').catch(() => false);
     if (!row) return on;
     if (row.gm === me.id) on.lock = 'gm';
     else if (row.owner === me.id && row.gm) on.lock = 'player';
@@ -360,6 +362,7 @@ export async function render(host, { card, sample, param }) {
     st.hidden = { ...blankHidden(), ...(on.notes || {}) };
     st.lock = on.lock;
     if (on.lock === 'gm') st.role = 'gm';
+    if (on.solo) st.role = 'player';
     if (on.lock === 'player' || on.lock === 'friend') st.role = 'player';
     on.lastData = JSON.stringify(st.f);
     on.lastHidden = JSON.stringify(st.hidden);
@@ -457,6 +460,7 @@ export async function render(host, { card, sample, param }) {
   function roleBar() {
     if (online?.lock === 'gm') return `<div class="af-rolebar af-linked"><span>${gmTag} You are the GM for ${esc(online.ownerName)}’s forger.</span> <a href="#/account" class="linkish">Your table</a></div>`;
     if (online?.lock === 'player') return `<div class="af-rolebar af-linked"><span>Linked to your GM, <b>${esc(online.gmName)}</b>. Your GM makes the rules calls.</span></div>`;
+    if (online?.solo) return `<div class="af-rolebar af-linked"><span>Playing as a Player. Your GM fills in the GM details once you hand this to them.</span></div>`;
     return `<div class="af-rolebar">
       <span id="afRoleLbl">Viewing as</span>
       <div class="af-seg" role="group" aria-labelledby="afRoleLbl">
@@ -1569,6 +1573,7 @@ export async function render(host, { card, sample, param }) {
     const p = f ? curProject() : null;
     const q = (id) => host.querySelector(`#${id}`);
     if (act === 'role') {
+      if (online?.lock || online?.solo) return;
       state.role = b.dataset.role === 'gm' ? 'gm' : 'player';
       save();
       return draw();

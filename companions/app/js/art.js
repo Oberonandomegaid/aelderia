@@ -16,7 +16,7 @@ export function pic(path, alt, cls = '') {
 }
 
 // Contents page: one picture per chapter.
-const CHAPTERS = new Set(['genesis-egg', 'arcane-forge', 'apothecaria', 'annals', 'hallowed-halls']);
+const CHAPTERS = new Set(['genesis-egg', 'arcane-forge', 'apothecaria', 'annals', 'hallowed-halls', 'adventures']);
 export const chapterArt = (id) => (CHAPTERS.has(id) ? `chapters/${id}.webp` : '');
 
 // Genesis Egg: eggs from the book (and the Great Archives egg) for the Aspects they show.

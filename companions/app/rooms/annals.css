@@ -4,6 +4,8 @@ body[data-scene~="annals"]{background:#2a2116}
 .an-scroll{width:150px;height:60px;margin:0 auto 10px;border-radius:8px;background:linear-gradient(90deg,#b8945a,#f3e4bf 15%,#f3e4bf 85%,#b8945a);box-shadow:0 4px 10px #5a372055;position:relative}
 .an-scroll::before,.an-scroll::after{content:"";position:absolute;top:-6px;bottom:-6px;width:14px;border-radius:7px;background:#6b4429}
 .an-scroll::before{left:-6px}.an-scroll::after{right:-6px}
+.room-annals > .room-hero{padding-top:0}
+.an-hero-pic{display:block;width:calc(100% + 32px);margin:0 -16px -18px;max-height:min(46vh,420px);aspect-ratio:3/2;object-fit:cover;object-position:50% 40%;-webkit-mask-image:linear-gradient(#000 70%,#0000);mask-image:linear-gradient(#000 70%,#0000)}
 .room-annals .room-section{background:#f6ead0cc;border:1px solid #c9b183}
 .room-annals .card{--panel:#fbf4e3;--ink:#2a2116;--soft:#6b5a43;--bg:#f1e6cc;--line:#d9c79f}
 .room-annals .room-body{padding-bottom:40px}

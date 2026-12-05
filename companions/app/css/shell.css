@@ -39,6 +39,9 @@ body[data-scene="cover"] .phase-note{position:fixed;left:0;right:0;bottom:0}
 
 /* ---------- Cover ---------- */
 body[data-scene="cover"]{background:radial-gradient(ellipse at 50% 35%,#2a3b55 0%,#14283f 55%,#0a1422 100%)}
+/* Painted desk and journal (art/backgrounds/ys-*.webp). The title is laid over the painted cover. */
+body[data-scene="cover"]{background:linear-gradient(#0000 55%,#0008),url(../art/backgrounds/ys-desk-tall.webp) center / cover no-repeat,#2a160b}
+@media (min-aspect-ratio:1/1){body[data-scene="cover"]{background:linear-gradient(#0000 55%,#0008),url(../art/backgrounds/ys-desk-wide.webp) center / cover no-repeat,#2a160b}}
 .cover-scene{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px 16px;perspective:1400px}
 .journal{position:relative;display:block;width:min(78vw,340px);aspect-ratio:3/4.1;text-decoration:none;color:var(--gold);transform-origin:left center;transition:transform .45s ease-in,opacity .45s;filter:drop-shadow(0 18px 28px #0009)}
 .journal.opening{transform:rotateY(-80deg);opacity:.2}
@@ -59,9 +62,17 @@ body[data-scene="cover"]{background:radial-gradient(ellipse at 50% 35%,#2a3b55 0
 .journal-strap{position:absolute;right:-8px;top:46%;width:30px;height:46px;border-radius:6px;background:linear-gradient(#4a2c18,#2c190c);box-shadow:0 2px 4px #0008}
 .journal:hover .journal-face,.journal:focus-visible .journal-face{filter:brightness(1.08)}
 .cover-hint{margin:0;color:#c9d2df;font-size:15px}
+.journal{aspect-ratio:2/3;width:min(70vw,430px,calc((100dvh - 150px) * 2 / 3));border-radius:6px 12px 12px 6px;background:url(../art/backgrounds/ys-journal-cover.webp) center / cover no-repeat;filter:drop-shadow(0 18px 26px #000c)}
+.journal-spine,.journal-strap,.journal .corner,.journal .emboss{display:none}
+.journal-face{inset:0 0 0 9%;justify-content:flex-start;gap:8px;padding:84% 10% 0;background:none;box-shadow:none;border-radius:0}
+.journal-face h1{font-size:clamp(34px,10.5vw,62px);color:#f1cf7a;text-shadow:0 2px 3px #000c,0 0 14px #0009}
+.journal-by{font-size:11px;color:#f3dfae;text-shadow:0 1px 3px #000}
+.journal-face .rule{width:46%}
+.cover-hint{color:#f3e6c8;text-shadow:0 1px 4px #000}
 
 /* ---------- Contents page ---------- */
-body[data-scene="journal"]{background:#3a2213}
+body[data-scene="journal"]{background:linear-gradient(#0003,#0003),url(../art/backgrounds/ys-desk-tall.webp) center top / cover fixed,#3a2213}
+@media (min-aspect-ratio:1/1){body[data-scene="journal"]{background:linear-gradient(#0003,#0003),url(../art/backgrounds/ys-desk-wide.webp) center top / cover fixed,#3a2213}}
 .journal-page{max-width:760px;margin:0 auto;min-height:100dvh;padding:calc(18px + env(safe-area-inset-top)) 16px 56px;
   background:
     radial-gradient(ellipse at 50% 0%,#fffaf0,transparent 70%),

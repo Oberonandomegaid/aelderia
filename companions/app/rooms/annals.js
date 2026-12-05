@@ -69,7 +69,7 @@ export async function render(host, ctx) {
   if (!SECTIONS.some(([id]) => id === section)) section = 'annals';
   host.innerHTML = `
     <header class="room-hero">
-      <div class="an-scroll" aria-hidden="true"></div>
+      <img class="an-hero-pic" src="${new URL('../art/backgrounds/lib-hero.webp', import.meta.url).href}" alt="" aria-hidden="true">
       <h1>Library</h1>
       <p id="libLine"></p>
     </header>

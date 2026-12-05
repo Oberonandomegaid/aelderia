@@ -46,6 +46,9 @@ body[data-scene~="hallowed-halls"]{background:#1d2a3d}
 .hh-phtext{font:700 14px var(--sans);fill:#e8c56a;text-anchor:middle;letter-spacing:.1em}
 .hh-rimtext{font:700 15px var(--sans);letter-spacing:.14em;fill:#3a2c14;text-anchor:middle}
 .hh-void .hh-rimtext{fill:#e9dcc0}
+.hh-rimtext.hh-force{font:700 15px var(--sans);letter-spacing:.14em;fill:#4a3d28}
+.hh-rimtitle{font:700 11px var(--sans);letter-spacing:.12em}
+.hh-shrine.hh-force.dark image{opacity:.82}
 .hh-shrine.picked .hh-glow,.hh-shrine:focus-visible .hh-glow{stroke:#fff6d6;stroke-width:6;stroke-dasharray:10 6}
 .hh-shrine:focus-visible .hh-glow{stroke:#1d4f91}
 .hh-candle rect{fill:#f3ead6;stroke:#8a6a2a;stroke-width:1}

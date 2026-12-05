@@ -42,6 +42,14 @@ export const STYLES = [
   ['tall', 'Tall shrine', 'A tall carved shrine'],
 ];
 export const SYMBOLS = ['☀', '☾', '★', '✦', '✧', '❖', '✿', '☘', '♆', '⚔', '⚖', '♛', '☉', '◎', '△', '✠'];
+// The carved symbol on each great ring stone (Darren, 5 Dec 2026). Shown to everyone, before the god is named.
+// File names say only the force, never the god: the names are puzzle answers.
+export const FORCE_ART = {
+  Order: 'halls-art/force-order.jpg',
+  Creation: 'halls-art/force-creation.jpg',
+  Chaos: 'halls-art/force-chaos.jpg',
+  Entropy: 'halls-art/force-entropy.jpg',
+};
 const nameKey = (n) => String(n || '').replace(/[^A-Za-z]/g, '').toUpperCase();
 
 export function artUrl(path) {
@@ -173,10 +181,14 @@ export async function render(host, ctx = {}) {
     const off = st.offerings[o.id] || {};
     const label = `${name}. ${o.lit ? kindLine(o) : o.kind === 'force' ? 'Its god is not yet known to you' : 'Not yet discovered'}.`;
     const rr = r + 9;
-    const art = d?.art ? artUrl(d.art) : '';
+    const art = d?.art ? artUrl(d.art) : o.kind === 'force' ? artUrl(FORCE_ART[o.label]) : '';
+    // A ring stone keeps its symbol on show; until its god is named, the rim names only the force.
+    const forceDark = o.kind === 'force' && !o.lit;
+    const titleRim = o.kind === 'force' && d?.title;
+    const rb = rr + 11;
     let top;
     if (o.kind === 'custom') top = `<text class="hh-glyph" y="11">${esc(o.row.symbol || '✦')}</text>`;
-    else if (!o.lit) top = o.kind === 'force' ? `<text class="hh-force" y="7">${esc(o.label.toUpperCase())}</text>` : '<circle class="hh-wick" r="5"/>';
+    else if (!o.lit && !(forceDark && art)) top = o.kind === 'force' ? `<text class="hh-force" y="7">${esc(o.label.toUpperCase())}</text>` : '<circle class="hh-wick" r="5"/>';
     else if (art) top = `<image href="${esc(art)}" x="${-r}" y="${-r}" width="${2 * r}" height="${2 * r}" clip-path="url(#hhClip-${o.id})" preserveAspectRatio="xMidYMid slice"/>`;
     else top = `<circle class="hh-ph" r="${r - 8}"/><text class="hh-phtext" y="5">ART</text>`;
     const offer = [
@@ -197,6 +209,8 @@ export async function render(host, ctx = {}) {
         <circle class="hh-top" r="${r}"/>
         ${top}
         ${showName ? `<text class="hh-rimtext"><textPath href="#hhRim-${esc(o.id)}" startOffset="25%">${esc(name.toUpperCase())}</textPath></text>` : ''}
+        ${forceDark && art ? `<text class="hh-rimtext hh-force"><textPath href="#hhRim-${esc(o.id)}" startOffset="25%">${esc(o.label.toUpperCase())}</textPath></text>` : ''}
+        ${titleRim ? `<path id="hhRimB-${esc(o.id)}" fill="none" d="M ${-rb} 0 a ${rb} ${rb} 0 0 0 ${2 * rb} 0"/><text class="hh-rimtext hh-rimtitle"><textPath href="#hhRimB-${esc(o.id)}" startOffset="50%">${esc(d.title.toUpperCase())}</textPath></text>` : ''}
         ${offer}
       </g>`;
   }
@@ -259,17 +273,20 @@ export async function render(host, ctx = {}) {
     if (!o) return '';
     if (o.kind === 'custom') return customCard(o);
     const d = o.lit ? st.data[o.id] : null;
+    const forceArt = o.kind === 'force' ? FORCE_ART[o.label] : '';
     if (!d) {
       return `
         <article class="hh-card hh-card-dark" id="hhCard" tabindex="-1" aria-labelledby="hhCardH">
+          ${forceArt ? `<div class="hh-sym"><img src="${esc(artUrl(forceArt))}" alt="${esc(`The symbol carved on the great stone of ${o.label}`)}" width="180" height="180" loading="lazy"></div>` : ''}
           <p class="hh-kind">${esc(o.kind === 'force' ? `The ring of ${o.label}` : kindLine(o))}</p>
           <h2 id="hhCardH">${esc(darkName(o))}</h2>
           <p>${o.kind === 'force'
-            ? `The great stone of ${esc(o.label)} is carved with a symbol you can’t yet read. Learn the name of the god who holds it, then type it below.`
+            ? `The great stone of ${esc(o.label)} is carved with this symbol, but the god who holds it is not yet known to you. Learn their name, then type it below.`
             : 'The candles here are cold and the symbol on top is worn smooth. When you learn this god’s name, type it below to light the shrine.'}</p>
         </article>`;
     }
     const w = d.words || {};
+    const symArt = d.art || forceArt;
     const rules = list(w.rules);
     const prayer = list(w.prayer);
     const fields = [
@@ -281,8 +298,8 @@ export async function render(host, ctx = {}) {
     ].filter(([, v]) => v);
     return `
       <article class="hh-card" id="hhCard" tabindex="-1" aria-labelledby="hhCardH">
-        <div class="hh-sym">${d.art
-          ? `<img src="${esc(artUrl(d.art))}" alt="${esc(`${d.name}’s symbol`)}" width="180" height="180" loading="lazy">`
+        <div class="hh-sym">${symArt
+          ? `<img src="${esc(artUrl(symArt))}" alt="${esc(`${d.name}’s symbol`)}" width="180" height="180" loading="lazy">`
           : `<div class="art-ph" role="img" aria-label="${esc(d.name)} symbol placeholder"><span>ART PLACEHOLDER</span><small>${esc(w.symbol || d.name)}</small></div>`}</div>
         <p class="hh-kind">${esc(kindLine(o))}</p>
         <h2 id="hhCardH">${esc(d.name)}</h2>

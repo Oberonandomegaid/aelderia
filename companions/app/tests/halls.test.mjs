@@ -74,7 +74,10 @@ test('signed out: the floor shows the centre, the void and the four rings; other
   // A dark ring stone.
   await page.locator('.hh-shrine.hh-force').first().click();
   await card(page).getByRole('heading', { name: new RegExp(`The ring of ${NAMES.ringLabel}`) }).waitFor();
-  await card(page).getByText(/Learn the name of the god who holds it/).waitFor();
+  await card(page).getByText(/Learn their name, then type it below/).waitFor();
+  // The great stones show their carved symbol to everyone (picture files name only the force).
+  assert.equal(await page.locator('.hh-shrine.hh-force.dark image').count(), ALL.filter((s) => s.kind === 'force').length);
+  assert.match(await card(page).locator('.hh-sym img').getAttribute('src'), /halls-art\/force-[a-z]+\.jpg$/);
   assert.ok(await noSideScroll(page));
   assert.deepEqual(errors, []);
   await ctx.close();

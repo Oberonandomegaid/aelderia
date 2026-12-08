@@ -5,7 +5,7 @@ EXTRA_CSS = styles[4] + '''<style>
 .page .qw-hand{background:#efe2c4;border:1px solid #b89f72;box-shadow:inset 0 0 50px rgba(120,85,30,.3),0 2px 6px rgba(0,0,0,.25);padding:26px 30px;margin:8px 0 6px;position:relative}
 .page .qw-hand p{font:italic 17px/1.7 Georgia,serif;color:#3a2a1a;margin:0 0 14px}
 .page .handout-page .qw-hand{min-height:600px;padding:34px 38px}
-.page .handout-page .qw-pamph{min-height:780px;padding:34px 38px}
+.page .handout-page .qw-pamph{min-height:745px;padding:34px 38px}
 .page .qw-pamph p{font-size:17px!important;line-height:1.65!important;margin-bottom:16px!important}
 .page .qw-hand.ink p{font-style:normal}
 .page .qw-hand .scent{position:absolute;right:18px;top:12px;font:9px Arial,sans-serif;letter-spacing:2px;color:#9a6f8f}
@@ -82,7 +82,7 @@ page(banner('banner-guild',170,'The guild hall in the rain') + cols(
 '<h2>Act 1 — The Guild</h2><p><em>About 15 minutes.</em></p><h3>An ordinary job</h3>' + ra(
  'Rain drums on the guild-hall windows. The job board is half empty: the whole city seems to be out searching for a lost princess. Behind the counter, a brisk woman with ink on her fingers and a pencil behind each ear looks you up and down.',
  '“You’ll do,” she says. “Medicine. One crate of fever remedy for the woodcutters’ camp past Fallow’s Rest, on the old forest road. Our courier turned back at the royal checkpoints, and the camp has sick children. Standard guild pay. Don’t get clever.”') +
-note('Playing Hettie Marsh','Guild clerk, twenty years behind that counter. Talks in short bursts, writes while she talks, and calls everyone “love” whether she likes them or not. Voice: a kettle just before it boils.') + pic('portrait-hettie',230,'Hettie Marsh, who calls everyone “love”.','50% 20%'),
+note('Playing Hettie Marsh','Guild clerk, twenty years behind that counter. Talks in short bursts, writes while she talks, and calls everyone “love” whether she likes them or not. Voice: a kettle just before it boils.') + pic('portrait-hettie',205,'Hettie Marsh, who calls everyone “love”.','50% 20%'),
 '<h3>The job</h3>' + ul('<b>The cargo:</b> a padded crate of fever remedy (twelve stoppered bottles), sealed with the guild mark.',
  '<b>The route:</b> two days’ ride south across the plain, then the old forest road to Fallow’s Rest, then half a day on to the woodcutters’ camp.',
  '<b>The pay:</b> 50 gp each on delivery, plus the guild lends them horses.',
@@ -454,12 +454,12 @@ page(cols(
 '<h2>Theatre of the mind</h2><p>The whole adventure runs without maps or miniatures. Describe positions by landmarks, not squares, and keep Elara’s position clear at all times: players should always know how far she is from danger.</p>'
 '<h3>Fallow’s Rest at dusk</h3><p>The clearing: well in the middle, waystation to the north, stable east, storehouse west, the trees all round. Kett starts in the trees to the south, his scouts up two oaks at the clearing’s edge. Elara starts wherever she was.</p>'
 '<h3>The barracks</h3><p>The quay and the gate; inside, the drill yard; behind it the drying yard (washing lines give half cover and hide movement). The spy watches from the gatehouse roof.</p>'
-'<h3>The Great Hall</h3><p>Long table down the middle; King at the far end; gallery above the far doors (15 feet up, a stair at each end); servants’ door on the left; side door to the royal apartments on the right. Allies stand with the party at the near doors.</p>',
+'<h3>The Great Hall</h3><p>Long table down the middle; King at the far end; gallery above the far doors (15 feet up, a stair at each end); servants’ door on the left; side door to the royal apartments on the right. Allies stand with the party at the near doors.</p>' + pic('scene-thistlewood',360,'The Thistlewood, where Lirien was born.'),
 '<table><thead><tr><th style="text-align:left">Call it</th><th style="text-align:left">Means</th></tr></thead><tbody>'
 '<tr><td><b>Right there</b></td><td>Within 5 ft</td></tr><tr><td><b>Close</b></td><td>A few strides, 10–25 ft</td></tr>'
 '<tr><td><b>Across the clearing / hall</b></td><td>30–60 ft</td></tr><tr><td><b>Up in the gallery</b></td><td>15 ft up, 60 ft away</td></tr>'
 '<tr><td><b>Far</b></td><td>Out of reach this round</td></tr></tbody></table>' +
-'<h3>Without the handouts</h3><p>If you have no printer and no phones, read each handout aloud. For the letter, let the players hold the two papers in their imagination: describe the scent, the cream paper with its swan watermark, the fold, the crossed “t”. Ask them what they notice. Don’t tell them.</p>' + pic('scene-thistlewood',300,'The Thistlewood, where Lirien was born.') +
+'<h3>Without the handouts</h3><p>If you have no printer and no phones, read each handout aloud. For the letter, let the players hold the two papers in their imagination: describe the scent, the cream paper with its swan watermark, the fold, the crossed “t”. Ask them what they notice. Don’t tell them.</p>'+
 '<h3>Lirien without a voice</h3><p>Lirien speaks only through Elara until the Great Hall. Use Elara’s face: she listens to the air, nods, rolls her eyes, giggles. When Lirien finally speaks in the hall, change your voice completely. Make it big.</p>' +
 note('Keeping the party together','Acts 4 and 5 can split the party: some at the candle shop, some at the barracks. Let them, but cut between them often, and bring them together before Act 6.')))
 

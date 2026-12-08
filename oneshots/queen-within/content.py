@@ -3,7 +3,10 @@
 Q = "Queen Cressida"
 EXTRA_CSS = styles[4] + '''<style>
 .page .qw-hand{background:#efe2c4;border:1px solid #b89f72;box-shadow:inset 0 0 50px rgba(120,85,30,.3),0 2px 6px rgba(0,0,0,.25);padding:26px 30px;margin:8px 0 6px;position:relative}
-.page .qw-hand p{font:italic 15px/1.6 Georgia,serif;color:#3a2a1a;margin:0 0 10px}
+.page .qw-hand p{font:italic 17px/1.7 Georgia,serif;color:#3a2a1a;margin:0 0 14px}
+.page .handout-page .qw-hand{min-height:600px;padding:34px 38px}
+.page .handout-page .qw-pamph{min-height:600px}
+.page .qw-pamph p{font-size:15px!important}
 .page .qw-hand.ink p{font-style:normal}
 .page .qw-hand .scent{position:absolute;right:18px;top:12px;font:9px Arial,sans-serif;letter-spacing:2px;color:#9a6f8f}
 .page .qw-hand .seal{position:absolute;right:22px;bottom:16px;width:54px;height:54px;border-radius:50%;background:radial-gradient(circle at 38% 34%,#b08ad0 0,#6e3f8c 50%,#40214f 85%);box-shadow:0 2px 3px rgba(0,0,0,.35),inset 0 0 0 5px rgba(60,20,80,.5);color:#f1e3ff;font:20px/54px Georgia,serif;text-align:center}
@@ -19,6 +22,15 @@ EXTRA_CSS = styles[4] + '''<style>
 .page .qw-track b{display:block;color:var(--accent);font:700 10px Arial,sans-serif;letter-spacing:1px;margin-bottom:3px}
 .page .qw-say td:first-child{width:28px;text-align:center!important;font-weight:bold;color:var(--accent)}
 </style>'''
+
+
+IMGS=[]
+def banner(name,h,alt,pos='50% 50%'):
+    IMGS.append((name,'banner',alt)); return f'<figure class="tb-banner" style="height:{h}px"><img alt="" src="{BASE}/img/{name}.jpg" style="object-position:{pos}"></figure>'
+def pic(name,h,cap,pos='50% 30%'):
+    IMGS.append((name,'pic',cap)); return f'<figure class="tb-pic"><div class="tb-frame" style="height:{h}px"><img alt="{cap}" src="{BASE}/img/{name}.jpg" style="object-position:{pos}"></div><figcaption>{cap}</figcaption></figure>'
+def castp(name,text):
+    return f'<div class="cast"><img alt="" src="{BASE}/img/{name}.jpg" style="object-position:50% 15%"><div>{text}</div></div>'
 
 # ================= 1 COVER =================
 pages.append(f'''<div class="pf-body edition-cover" style="--accent:{ACC}"><div class="cv-art"><img alt="Cover art" src="{BASE}/img/cover.jpg" style="object-position:50% 40%"></div><img class="cv-logo" alt="Oberon &amp; Omega" src="https://oberonandomegaid.github.io/aelderia/oneshots/shared/oberon-omega-logo.png"><div class="cv-band"><img class="cv-mark" alt="" src="data:image/svg+xml;base64,{SYMB64}"><p class="cv-series">AN INDEPENDENT ONE-SHOT ADVENTURE</p><h1 id="queen-within-title">The Queen Within</h1><p class="cv-sub">A frightened princess, a sprite in a stone, and a crown someone wants for her son.</p><p class="cv-meta">LEVEL 4 · 4–6 PLAYERS · 4½ HOURS</p><p class="cv-ed">GAME MASTER EDITION</p><div class="cv-foot"><span>OBERON &amp; OMEGA</span><span>AELDERIA</span></div></div></div>''')
@@ -53,7 +65,7 @@ page(cols(
  ['Captain Maud Ashby','Elara’s real guard captain, kept at arm’s length.']])))
 
 # ================= 4 SETTING =================
-page(cols(
+page(banner('banner-valenne',200,'Valenne on its hill above the flat plain') + cols(
 '<h3>The setting</h3><p><b>Valenne</b> is the capital, built on the only high ground for miles. The castle crowns the hill; the lower town spills down to the river gate. Below the walls the land runs flat to every horizon: fields, dykes, windmills and long straight roads.</p><p>The <b>old forest road</b> leaves the plain two days south of the city and winds into thick woodland towards the Thistlewood. Few use it now. <b>Fallow’s Rest</b> is the last waystation before the trees close in.</p><p>It is <b>Kaelum, 1455 THK</b>: wet leaves, early dark, cold mornings. The court is busy with a trade treaty with the <b>Free City Federation</b>, and the whole kingdom is talking about the missing princess.</p>'
 '<h3>Running it</h3>' + ul('<b>Six characters of level 4</b>, 2024 rules. The level-4 pre-built characters are at the back.',
  '<b>You need:</b> the six handouts (or phones for the QR codes), a way to show Lirien’s sayings, and the evidence tracker on page 16.',
@@ -66,12 +78,12 @@ page(cols(
  ['<b>6</b>','As written'],['<b>5</b>','Remove one tough from each fight and one battle-mage’s second attack'],['<b>4</b>','Remove two toughs from each fight and one battle-mage entirely']])))
 
 # ================= 5 ACT 1 =================
-page(cols(
+page(banner('banner-guild',170,'The guild hall in the rain') + cols(
 '<h2>Act 1 — The Guild</h2><p><em>About 15 minutes.</em></p><h3>An ordinary job</h3>' + ra(
  'Rain drums on the guild-hall windows. The job board is half empty: the whole city seems to be out searching for a lost princess. Behind the counter, a brisk woman with ink on her fingers and a pencil behind each ear looks you up and down.',
  '“You’ll do,” she says. “Medicine. One crate of fever remedy for the woodcutters’ camp past Fallow’s Rest, on the old forest road. Our courier turned back at the royal checkpoints, and the camp has sick children. Standard guild pay. Don’t get clever.”') +
 note('Playing Hettie Marsh','Guild clerk, twenty years behind that counter. Talks in short bursts, writes while she talks, and calls everyone “love” whether she likes them or not. Voice: a kettle just before it boils.'),
-'<h3>The job</h3>' + ul('<b>The cargo:</b> a padded crate of fever remedy (twelve stoppered bottles), sealed with the guild mark.',
+pic('portrait-hettie',190,'Hettie Marsh, who calls everyone “love”.','50% 20%') + '<h3>The job</h3>' + ul('<b>The cargo:</b> a padded crate of fever remedy (twelve stoppered bottles), sealed with the guild mark.',
  '<b>The route:</b> two days’ ride south across the plain, then the old forest road to Fallow’s Rest, then half a day on to the woodcutters’ camp.',
  '<b>The pay:</b> 50 gp each on delivery, plus the guild lends them horses.',
  '<b>The snag:</b> royal search patrols are stopping everyone on the forest road. The guild seal gets them through.') +
@@ -87,7 +99,7 @@ note('Playing Hettie Marsh','Guild clerk, twenty years behind that counter. Talk
 page(cols(
 '<h3>The party is not hired to find the princess</h3><p>Don’t steer them. They are couriers with a crate of medicine. If someone wants to hunt for the princess instead, Hettie snorts: “So does every fool in Valenne, love. The woodcutters’ children are a sure thing.”</p>'
 '<h3>If they refuse the job</h3><p>Another crew takes it. Three days later the news reaches the party in a tavern: the princess was found dead near a forest waystation, and the medicine never arrived. The children at the camp are worse. Hettie offers the job again, “since the last lot came back white as sheets and won’t say why”. If they still refuse, the adventure ends there. Never force it.</p>'
-'<h3>The road south</h3><p>Two days of flat, wet country: dykes, windmills, geese, and long grey skies. Pass it quickly. On the evening of the second day the trees rise ahead like a wall, and the old forest road leads in.</p>',
+'<h3>The road south</h3><p>Two days of flat, wet country: dykes, windmills, geese, and long grey skies. Pass it quickly. On the evening of the second day the trees rise ahead like a wall, and the old forest road leads in.</p>' + pic('scene-checkpoint',300,'The Gilded Guard checkpoint where the trees begin.'),
 '<h3>The checkpoint (optional, 5 minutes)</h3><p>Where the road enters the trees, four soldiers in gold-trimmed cloaks have a pole across the road and a brazier burning. These are <b>Gilded Guard</b>, the Queen’s own inner-court guard, a long way from the castle.</p>' + ra(
  '“Halt. By order of the Queen. Business on the forest road?” The sergeant holds up a charcoal sketch of a little girl with dark curls and a gem at her throat. “Seen her? Speak up. There’s a reward.”') +
 ul('<b>The guild seal</b> gets the party waved through.',
@@ -97,7 +109,7 @@ note('Why this matters','This is the first sign that the people looking for Elar
 '<h3>Arriving at Fallow’s Rest</h3><p>They reach the waystation at noon on Day 1. Turn to Act 2.</p>'))
 
 # ================= 7 ACT 2 =================
-page(cols(
+page(banner('banner-fallows-rest',170,'Fallow’s Rest in its clearing') + cols(
 '<h2>Act 2 — Fallow’s Rest</h2><p><em>About 45 minutes.</em></p><h3>The waystation</h3><p>A stone-and-timber supply post in a clearing: a stable, a well, a storehouse, a smoky common room and a rail of hitching posts. The forest crowds in on three sides. A path runs on south to the woodcutters’ camp.</p>' + ra(
  'Fallow’s Rest sits in its clearing like a toad in a puddle: squat, damp and cheerful about it. Smoke curls from the chimney. A thin old man in a leather apron hurries out wiping his hands, peering past you at the trees as if expecting someone else.',
  '“Guild? Oh, thank the gods. The medicine. The camp’s been sending a boy every morning to ask. Come in, come in, mind the step, the step’s a liar.”') +
@@ -128,7 +140,7 @@ page(cols(
  ['Being honest about why they’re here','Mentioning the reward'],
  ['Kneeling to her height; being patient','Talk of taking her “home to Mother”'],
  ['Making her laugh','Lying (Lirien always knows)']]) +
-note('No single roll','A good Persuasion or Animal Handling roll can earn 1 Trust, no more. The rest comes from what the players actually do.'),
+'<p><b>No single roll:</b> a good Persuasion or Animal Handling roll can earn 1 Trust, no more.</p>',
 '<h3>What Elara will say</h3>' + ul('<b>Trust 1–2:</b> her name is “Ela”, she lives “nowhere”, and Lirien says strangers are dangerous.',
  '<b>Trust 3:</b> a man came into her room at night. Lirien blew him away. She fell off the balcony and Lirien caught her. She won’t go back to the castle.',
  '<b>Trust 4:</b> she is Princess Elara. Her guards were changed before it happened. She wants Barnaby, her butler. “Barnaby is kind. Barnaby always knows what to do.”',
@@ -148,7 +160,7 @@ combat('How it runs',
  'Kett wants this <b>quiet</b>. He tries to grab Elara (escape DC 15) and carry her into the dark, where he can finish the job alone.',
  'The toughs tie up the party; the scouts shoot anyone guarding Elara.',
  'At half his hit points, or when his blades are down, Kett runs. If cornered, he surrenders and bargains.'),
-'<h3>Protecting Elara</h3>' + ul('Elara has <b>AC 11, 9 hit points</b>, and hides on her turn if she can. If she drops to 0 she is unconscious, never dead.',
+pic('portrait-kett',230,'Jory Kett, the Quiet Man.','50% 25%') + '<h3>Protecting Elara</h3>' + ul('Elara has <b>AC 11, 9 hit points</b>, and hides on her turn if she can. If she drops to 0 she is unconscious, never dead.',
  'Lirien gives one warning per round. Use it to tell the players where the next attack is coming from: <em>“Lirien says behind the well!”</em>',
  '<b>Lirien’s gust:</b> once in this fight, when Kett has hold of Elara, the gem flares and a gust knocks him back 10 feet and drops her. Then the gem goes dark and Elara cries. Lirien has nothing left for days.') +
 '<h3>What the players can change</h3>' + ul('<b>Catch Kett alive:</b> he talks (see page 11).',
@@ -190,7 +202,7 @@ page(cols(
  'A purse of 40 gp, a smoke vial, and a second hand crossbow.') +
 ra('As you unfold the contract, a smell rolls off the paper so thick you can almost taste it: lilacs, and something bitter, like orange peel left too long in the sun.',
  'Elara backs away, coughing. Her face crumples. “That smells like Mother,” she says. “I don’t like that smell. It makes me cough.”') +
-note('Suspicion, not proof','This is the first real clue. But many court ladies wear lilac scent, and the anti-royalists claim Madame Lucette, the Queen’s perfumer, sells it at market to anyone with silver. Let the players argue about it.'),
+note('Suspicion, not proof','This is the first real clue. But many court ladies wear lilac scent, and the anti-royalists claim Madame Lucette, the Queen’s perfumer, sells it at market to anyone with silver. Let the players argue about it.') + pic('portrait-elara',260,'Princess Elara, nine years old and nobody’s fool.','50% 20%'),
 '<h3>If Kett is taken alive</h3><p>He is a professional. He won’t name his employer, because he doesn’t know it.</p>' + ra('“I never met the client. I never do. The money came through a steward’s man in a grey coat, the paper smelled like a perfumer’s shop, and the price was more than I make in a year. You don’t ask questions at that price.”') +
 ul('<b>A DC 14 Wisdom (Insight) check:</b> he’s telling the truth.',
  '<b>A DC 15 Charisma (Intimidation) check:</b> he adds that the steward’s man paid in new crowns “straight from somebody’s strongbox”.',
@@ -206,7 +218,7 @@ page(cols(
 '<h3>What Lirien knows</h3><p>If the party asks Elara to ask Lirien questions, Lirien answers through her, slowly and crossly:</p>' + ul(
  '“The man in the room had a key. Doors don’t open themselves.”',
  '“Your new guards came the week before. They didn’t know your name.”',
- '“The old queens had poisoners too. The clever ones always smiled at dinner.”'),
+ '“The old queens had poisoners too. The clever ones always smiled at dinner.”') + pic('scene-campfire',260,'Elara and the faint glow of the gem by the fire.'),
 '<h3>Disguising the princess</h3><p>Everyone in Valenne has seen the sketch. The party must get Elara into the city unnoticed.</p>' + ul(
  '<b>Cut her curls and dress her as a boy:</b> Elara is furious, then delighted. Lirien is scandalised.',
  '<b>Hide her in a cart or a sack:</b> a DC 12 Dexterity (Stealth) check for the group at the gate.',
@@ -215,7 +227,7 @@ page(cols(
  '“The Queen’s ordered the inner guard doubled at the castle.”',
  '“Ned Ploughwright’s lot were drinking to the princess’s death in the Crooked Quill. Disgusting.”',
  '“The old Dowager’s carriage was outside the barracks by the river gate yesterday.”') +
-note('Time check','The party should reach Valenne on the evening of Day 3 or the morning of Day 4. The final session is at noon on Day 4. Tell the players the bells will ring for it. They have one morning.')))
+note('Time check','The party should reach Valenne on the evening of Day 3 or the morning of Day 4. The final session is at noon on Day 4. Tell the players the bells will ring for it. They have one morning.') + pic('scene-valenne-gate',230,'The river gate of Valenne.')))
 
 # ================= 13 ACT 4 =================
 page(cols(
@@ -252,7 +264,7 @@ note('No proof yet','None of this proves the Queen ordered the attack. It all po
 page(cols(
 '<h2>Act 5 — The River-Gate Barracks</h2><p><em>About 45 minutes.</em></p><h3>The old barracks</h3><p>A tired stone building by the river gate: a drill yard, a drying yard full of washing, a stable, and a barred gate onto the street. Captain Ashby’s guard have been posted here “until further notice” to watch barges. They are bored, angry and loyal.</p><p>They are also being watched. A squad of <b>corrupt court soldiers</b> loiters at the gate, under orders to stop anyone reaching Ashby and to report anything odd to the Queen’s steward.</p>' + ra(
  'Rain on the river. Washing flapping in the drying yard. At the barracks gate, a knot of soldiers in court colours dice on an upturned barrel. They look up as you come along the quay, and one of them stands, slowly, hand on his sword.') +
-combat('The corrupt soldiers','<b>8 guards, 2 warrior veterans and 1 spy</b>, using the statistics in SRD 5.2.1. Low, 1,800 XP. More come if a horn is blown (the spy carries it).'),
+combat('The corrupt soldiers','<b>8 guards, 2 warrior veterans and 1 spy</b>, using the statistics in SRD 5.2.1. Low, 1,800 XP. More come if a horn is blown (the spy carries it).') + pic('scene-barracks',280,'The old barracks by the river gate.'),
 '<h3>Three ways in</h3>' + ul(
  '<b>Talk them down:</b> a DC 15 Charisma (Persuasion or Deception) check with a good story gets the party through the gate. Wilhelmina’s presence or her seal gives Advantage.',
  '<b>Sneak in:</b> over the wall of the drying yard, a DC 13 Dexterity (Stealth) group check. Fail, and the spy sees them.',
@@ -299,7 +311,7 @@ note('What the Queen knows','By noon on Day 4 the Queen knows the party is comin
 note('The King','King Aldous has hardly slept in eight days. He is gentle, tired, and has been told by everyone he trusts that his daughter is dead. He wants to believe otherwise more than anything, which is exactly why he will not believe it without proof.')))
 
 # ================= 18 THE HALL: WHO'S THERE =================
-page(cols(
+page(banner('banner-great-hall',230,'The Great Hall of Valenne') + cols(
 '<h3>The Great Hall</h3><p>A long hall of pale stone with a hammer-beam roof, tall windows on both sides, and a musicians’ gallery at the far end above the doors. The treaty table runs down the middle, covered in maps and seals. The King sits at its head. The Queen sits at his right hand.</p>'
 '<h3>Who is in the room</h3>' + table(['Who','Where','What they do'],[
  ['King Aldous','Head of the table','Demands calm. Will not act without proof.'],
@@ -316,7 +328,7 @@ note('The Queen’s certainty',f'{Q} is not frightened. She is sure she is right
 note('Time','The noon bell rings as the party reaches the hall. The session has begun. Turn the page.')))
 
 # ================= 19 ACT 7 =================
-page(cols(
+page(banner('banner-accusation',230,'The Queen rises','50% 35%') + cols(
 '<h2>Act 7 — The Great Hall</h2><p><em>About 60 minutes, with the ending.</em></p>' + ra(
  'The doors open on a long, bright hall full of silence. At the far end, at the head of a table heaped with maps, a tired man in a plain crown looks up from a document. He sees the child beside you.',
  'For a moment nobody breathes. The King half rises. “Elara?”',
@@ -390,7 +402,7 @@ page(cols(
  '<b>Arrested:</b> she goes quietly at the end, chin up. “I did what was necessary. History will understand me.”',
  '<b>Fled:</b> if the party is slow, she slips out through the side door after her son’s nurse, and escapes with her steward. A loose thread.',
  '<b>Fallen:</b> if the party kills her, the King mourns his wife and his marriage both. Elara watches. Let that land.'),
-'<h3>Prince Benedict</h3><p>Benny is two. In every ending he is safe: carried out at the first shout by his nurse, and later found asleep in the royal nursery with a wooden horse. Elara insists on seeing him before anything else is settled. “He didn’t do anything. He’s only little.”</p>' +
+'<h3>Prince Benedict</h3><p>Benny is two. In every ending he is safe: carried out at the first shout by his nurse, and later found asleep in the royal nursery with a wooden horse. Elara insists on seeing him before anything else is settled. “He didn’t do anything. He’s only little.”</p>' + pic('scene-reunion',250,'A father and his daughter.') +
 note('The honest Gilded Guard','Most of the inner-court guard are ordinary soldiers who were told the party were killers. Once the truth is clear, they help. Only the Captain of the Gilded Guard and the steward’s men knew. Make that clear: it matters for how the players feel about the fight.') +
 '<h3>After the battle</h3>' + ra(
  'The hall is wrecked: maps everywhere, chairs overturned, smoke curling from the rafters. The King comes down the length of the table, stepping over seals and scrolls, and drops to his knees in front of his daughter.',
@@ -408,7 +420,7 @@ ra('Elara is quiet for a long time. Then she picks up a twisted scrap of the bro
  'For centuries Lirien watched queens wear crowns. She learned how they walked, how they spoke, which fork was for fish. She never once thought anyone would give one to her, simply because she was loved.',
  'She puts it on. It fits perfectly.',
  '“Queen Lirien,” she says, trying it out. Then, more firmly: “Queen Lirien of the Thistlewood.” She curtseys to Elara, perfectly, the way the old queens did. And then she is gone, a gust of warm air through the open window, out over the roofs of Valenne and south towards the trees.'),
-'<h3>Record what happened</h3>' + ul('Whether the Queen was arrested, fled or fell.',
+pic('scene-lirien-crown',260,'Queen Lirien of the Thistlewood.') + '<h3>Record what happened</h3>' + ul('Whether the Queen was arrested, fled or fell.',
  'Whether the Quiet Man lived, and what became of him.',
  'Which red herrings the party cleared, and which they wrongly accused.',
  'Whether the woodcutters’ camp got its medicine (the guild remembers).') +
@@ -458,18 +470,18 @@ note('Keeping the party together','Acts 4 and 5 can split the party: some at the
 
 # ================= 27 CHARACTERS =================
 page(cols(
-'<h2>Appendix — Characters</h2>'
-'<p><strong>Princess Elara</strong> <em>(nine, heir to the throne).</em> Frightened, suspicious, stubborn, brave. Quotes Lirien constantly. Calls her stepmother “Mother”. Voice: a kitten that has decided to be a lion.</p>'
-'<p><strong>Lirien</strong> <em>(wind sprite, centuries old).</em> Trapped in Queen Hespera’s gem for centuries; watched queens rise and fall. Opinionated, loyal, convinced she knows everything about royalty. Voice (when free): a gale in a teacup.</p>'
-f'<p><strong>{Q}</strong> <em>(the Queen).</em> Elegant, composed, certain. Wants her son on the throne and believes it will save the realm. Never raises her voice until the end. Voice: still water over a drop.</p>'
-'<p><strong>King Aldous</strong> <em>(the King).</em> Gentle, exhausted, honest. Loves his daughter; trusts his wife. Voice: a man reading his own bad news.</p>'
-'<p><strong>Prince Benedict, “Benny”</strong> <em>(two).</em> Sticky, cheerful, innocent. Safe in every ending.</p>'
-'<p><strong>Dowager Queen Wilhelmina</strong> <em>(the King’s mother).</em> Tiny, ancient, silver cane. Rude, clever, secretly soft. Voice: a duchess crossed with a pair of scissors.</p>',
-'<p><strong>Barnaby Thrupp</strong> <em>(the dismissed butler).</em> Forty years’ service. Fussy, frightened, loyal to the bone. Voice: a grandfather clock that has been told bad news.</p>'
-'<p><strong>Captain Maud Ashby</strong> <em>(Elara’s guard captain).</em> Cropped grey hair, scar through one eyebrow, swears and apologises. Voice: a drill sergeant at a christening.</p>'
-'<p><strong>Gideon Fallow</strong> <em>(waystation keeper).</em> Kind, nervous, guilty about telling the patrol. Voice: a robin that has seen a cat.</p>'
-'<p><strong>Hettie Marsh</strong> <em>(guild clerk).</em> Brisk, inky, calls everyone “love”. Voice: a kettle just before it boils.</p>'
-'<p><strong>Jory Kett, “the Quiet Man”</strong> <em>(assassin).</em> Calm, polite, professional. Never met his client. Smells of smoke and oranges.</p>'
+'<h2>Appendix — Characters</h2>' +
+castp('portrait-elara', '<p><strong>Princess Elara</strong> <em>(nine, heir to the throne).</em> Frightened, suspicious, stubborn, brave. Quotes Lirien constantly. Calls her stepmother “Mother”. Voice: a kitten that has decided to be a lion.</p>') +
+castp('portrait-lirien', '<p><strong>Lirien</strong> <em>(wind sprite, centuries old).</em> Trapped in Queen Hespera’s gem for centuries; watched queens rise and fall. Opinionated, loyal, convinced she knows everything about royalty. Voice (when free): a gale in a teacup.</p>') +
+castp('portrait-cressida', f'<p><strong>{Q}</strong> <em>(the Queen).</em> Elegant, composed, certain. Wants her son on the throne and believes it will save the realm. Never raises her voice until the end. Voice: still water over a drop.</p>') +
+castp('portrait-aldous', '<p><strong>King Aldous</strong> <em>(the King).</em> Gentle, exhausted, honest. Loves his daughter; trusts his wife. Voice: a man reading his own bad news.</p>') +
+'<p><strong>Prince Benedict, “Benny”</strong> <em>(two).</em> Sticky, cheerful, innocent. Safe in every ending.</p>' +
+castp('portrait-wilhelmina', '<p><strong>Dowager Queen Wilhelmina</strong> <em>(the King’s mother).</em> Tiny, ancient, silver cane. Rude, clever, secretly soft. Voice: a duchess crossed with a pair of scissors.</p>'),
+castp('portrait-barnaby', '<p><strong>Barnaby Thrupp</strong> <em>(the dismissed butler).</em> Forty years’ service. Fussy, frightened, loyal to the bone. Voice: a grandfather clock that has been told bad news.</p>') +
+castp('portrait-ashby', '<p><strong>Captain Maud Ashby</strong> <em>(Elara’s guard captain).</em> Cropped grey hair, scar through one eyebrow, swears and apologises. Voice: a drill sergeant at a christening.</p>') +
+castp('portrait-gideon', '<p><strong>Gideon Fallow</strong> <em>(waystation keeper).</em> Kind, nervous, guilty about telling the patrol. Voice: a robin that has seen a cat.</p>') +
+castp('portrait-hettie', '<p><strong>Hettie Marsh</strong> <em>(guild clerk).</em> Brisk, inky, calls everyone “love”. Voice: a kettle just before it boils.</p>') +
+castp('portrait-kett', '<p><strong>Jory Kett, “the Quiet Man”</strong> <em>(assassin).</em> Calm, polite, professional. Never met his client. Smells of smoke and oranges.</p>') +
 '<p><strong>Magus Sabran Holt</strong> <em>(the Queen’s battle-mage).</em> Cold, loyal, believes in her cause.</p>'
 '<p><strong>Percival Lisle</strong> <em>(the Queen’s household steward).</em> Keeps her secret accounts. Thin, grey, careful. Never seen in play unless the party goes looking.</p>'
 '<p><strong>Ned Ploughwright</strong> <em>(anti-royalist printer).</em> Loud, inky, rude about the King, innocent of murder.</p>'

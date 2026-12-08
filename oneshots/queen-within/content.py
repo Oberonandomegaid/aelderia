@@ -5,8 +5,8 @@ EXTRA_CSS = styles[4] + '''<style>
 .page .qw-hand{background:#efe2c4;border:1px solid #b89f72;box-shadow:inset 0 0 50px rgba(120,85,30,.3),0 2px 6px rgba(0,0,0,.25);padding:26px 30px;margin:8px 0 6px;position:relative}
 .page .qw-hand p{font:italic 17px/1.7 Georgia,serif;color:#3a2a1a;margin:0 0 14px}
 .page .handout-page .qw-hand{min-height:600px;padding:34px 38px}
-.page .handout-page .qw-pamph{min-height:600px}
-.page .qw-pamph p{font-size:15px!important}
+.page .handout-page .qw-pamph{min-height:780px;padding:34px 38px}
+.page .qw-pamph p{font-size:17px!important;line-height:1.65!important;margin-bottom:16px!important}
 .page .qw-hand.ink p{font-style:normal}
 .page .qw-hand .scent{position:absolute;right:18px;top:12px;font:9px Arial,sans-serif;letter-spacing:2px;color:#9a6f8f}
 .page .qw-hand .seal{position:absolute;right:22px;bottom:16px;width:54px;height:54px;border-radius:50%;background:radial-gradient(circle at 38% 34%,#b08ad0 0,#6e3f8c 50%,#40214f 85%);box-shadow:0 2px 3px rgba(0,0,0,.35),inset 0 0 0 5px rgba(60,20,80,.5);color:#f1e3ff;font:20px/54px Georgia,serif;text-align:center}
@@ -40,7 +40,7 @@ n = len(pages)+1
 pages.append(f'''<div class="running" style="--accent:{ACC}"><span>{T}</span><span>GM ONLY</span></div><div class="pf-body gm-synopsis" style="--accent:{ACC}"><h1>GM synopsis</h1><p class="synopsis-deck">The Queen Within</p><div class="synopsis-columns"><div><h3>The adventure</h3><p>The Adventurers’ Guild in Valenne gives the party a dull job: take a crate of fever remedy to a woodcutters’ camp, by way of a lonely waystation on the old forest road. The courier turned back because royal search patrols have closed the road. Everyone is looking for the missing princess.</p><p>At the waystation the party finds a wild child stealing bread. She is Princess Elara, nine years old, and she talks to someone nobody else can see. That evening, an assassin comes for her.</p><h3>What is really happening</h3><p>Elara’s stepmother, {Q}, wants her own two-year-old son on the throne. She believes a strange, soft child would ruin the kingdom. She has replaced Elara’s guards with her own, dismissed the butler who objected, and hired a killer. The one thing she didn’t count on is Lirien: a little wind sprite trapped in the gem of Elara’s necklace for centuries, who saved the girl once and has almost nothing left.</p></div><div><h3>Where it leads</h3><ul><li><strong>Act 1:</strong> the guild job and the rumours.</li><li><strong>Act 2:</strong> Fallow’s Rest, and earning Elara’s trust.</li><li><strong>Act 3:</strong> the Quiet Man attacks. A contract that smells of Mother.</li><li><strong>Act 4:</strong> the dismissed butler and his records.</li><li><strong>Act 5:</strong> Elara’s real guards, and the letter that proves it.</li><li><strong>Act 6:</strong> the Dowager Queen opens a way in.</li><li><strong>Act 7:</strong> the Great Hall. Lirien breaks free.</li><li><strong>Ending:</strong> a tiny crown for a tiny queen.</li></ul><p>Built for six level-4 characters in one session of about 4½ hours. Set in Valenne and the old forest road, in Kaelum, 1455 THK.</p></div></div><section class="story-navigation"><h2>At the table</h2><div class="nav-grid"><div><h4>Story route</h4><p><a href="#p3">Running this adventure</a></p><p><a href="#p5">Act 1 · The Guild</a></p><p><a href="#p7">Act 2 · Fallow’s Rest</a></p><p><a href="#p9">Act 3 · The Quiet Man</a></p><p><a href="#p13">Act 4 · Barnaby Thrupp</a></p><p><a href="#p15">Act 5 · The River-Gate Barracks</a></p><p><a href="#p17">Act 6 · The Road to the King</a></p><p><a href="#p19">Act 7 · The Great Hall</a></p><p><a href="#p23">Ending · The Tiny Crown</a></p></div><div><h4>Reference</h4><p><a href="#p25">GM quick reference</a></p><p><a href="#p26">Theatre of the mind</a></p><p><a href="#p27">Characters</a></p><p><a href="#p16">Evidence tracker</a></p><p><a href="#p10">Stat blocks · the Quiet Man</a></p><p><a href="#p21">Stat blocks · the Great Hall</a></p><p><a href="#p29">Player handouts</a></p></div></div></section></div><div class="folio-footer"><span>{T}</span><span>{n}</span></div>''')
 
 # ================= 3 RUNNING =================
-page(cols(
+page(banner('banner-balcony',300,'The night Lirien caught her','50% 40%') + cols(
 '<h2>1 / Running this adventure</h2><h3>What’s really going on</h3>' + ul(
  f'<b>{Q}</b> wants her son, <b>Prince Benedict</b> (“Benny”, two years old), to inherit. Benny knows nothing and is safe in every ending.',
  'She truly believes she is protecting the realm. To her, Elara is a soft, strange child who “talks to air”, and a weak queen in dangerous times. That belief excuses nothing.',
@@ -82,8 +82,8 @@ page(banner('banner-guild',170,'The guild hall in the rain') + cols(
 '<h2>Act 1 — The Guild</h2><p><em>About 15 minutes.</em></p><h3>An ordinary job</h3>' + ra(
  'Rain drums on the guild-hall windows. The job board is half empty: the whole city seems to be out searching for a lost princess. Behind the counter, a brisk woman with ink on her fingers and a pencil behind each ear looks you up and down.',
  '“You’ll do,” she says. “Medicine. One crate of fever remedy for the woodcutters’ camp past Fallow’s Rest, on the old forest road. Our courier turned back at the royal checkpoints, and the camp has sick children. Standard guild pay. Don’t get clever.”') +
-note('Playing Hettie Marsh','Guild clerk, twenty years behind that counter. Talks in short bursts, writes while she talks, and calls everyone “love” whether she likes them or not. Voice: a kettle just before it boils.'),
-pic('portrait-hettie',190,'Hettie Marsh, who calls everyone “love”.','50% 20%') + '<h3>The job</h3>' + ul('<b>The cargo:</b> a padded crate of fever remedy (twelve stoppered bottles), sealed with the guild mark.',
+note('Playing Hettie Marsh','Guild clerk, twenty years behind that counter. Talks in short bursts, writes while she talks, and calls everyone “love” whether she likes them or not. Voice: a kettle just before it boils.') + pic('portrait-hettie',230,'Hettie Marsh, who calls everyone “love”.','50% 20%'),
+'<h3>The job</h3>' + ul('<b>The cargo:</b> a padded crate of fever remedy (twelve stoppered bottles), sealed with the guild mark.',
  '<b>The route:</b> two days’ ride south across the plain, then the old forest road to Fallow’s Rest, then half a day on to the woodcutters’ camp.',
  '<b>The pay:</b> 50 gp each on delivery, plus the guild lends them horses.',
  '<b>The snag:</b> royal search patrols are stopping everyone on the forest road. The guild seal gets them through.') +
@@ -124,12 +124,7 @@ note('Playing Gideon Fallow','The keeper. Kind, nervous, chatty when frightened.
 note('Don’t rush this','Let the party poke about and put it together. The girl is watching them from the bracken the whole time.')))
 
 # ================= 8 ACT 2 cont =================
-say_rows = [
- ['1','“Lirien says you’re not very good at this.”'],['2','“Lirien thinks your sword is terribly unimpressive.”'],['3','“Lirien says that’s not how you address royalty.”'],
- ['4','“Lirien says a proper queen never runs. She glides.”'],['5','“Lirien says you snore like a badger with a cold.”'],['6','“Lirien says the bread man is kind, but his bread is dreadful.”'],
- ['7','“Lirien says if you were really a knight, you’d have a better hat.”'],['8','“Lirien says that one is lying. His ears went pink.”'],
- ['9','“Lirien says Queen Hespera would have had you all knighted. Or boiled. She can’t remember which.”'],['10','“Lirien says she’s very tired, and you must all be very quiet.”'],
- ['11','“Lirien says you can stay. For now.”'],['12','“Lirien says thank you. She doesn’t say that very often.”']]
+say_rows = [['1','“Lirien says you’re not very good at this.”'],['2','“Lirien thinks your sword is terribly unimpressive.”'],['3','“Lirien says that’s not how you address royalty.”'],['4','“Lirien says a proper queen never runs. She glides.”'],['5','“Lirien says the bread man is kind, but his bread is dreadful.”'],['6','“Lirien says if you were really a knight, you’d have a better hat.”'],['7','“Lirien says that one is lying. His ears went pink.”'],['8','“Lirien says Queen Hespera would have had you all knighted. Or boiled. She can’t remember which.”'],['9','“Lirien says you can stay. For now.”'],['10','“Lirien says thank you. She doesn’t say that very often.”']]
 page(cols(
 '<h3>Finding Elara</h3>' + ra(
  'The bracken shivers. A small, mud-streaked face glares out at you: a girl of about nine, dark curls full of leaves, a man’s cloak wrapped round her twice. Something at her throat catches the light, a cut gem the size of a thumbnail, faintly blue.',
@@ -464,7 +459,7 @@ page(cols(
 '<tr><td><b>Right there</b></td><td>Within 5 ft</td></tr><tr><td><b>Close</b></td><td>A few strides, 10–25 ft</td></tr>'
 '<tr><td><b>Across the clearing / hall</b></td><td>30–60 ft</td></tr><tr><td><b>Up in the gallery</b></td><td>15 ft up, 60 ft away</td></tr>'
 '<tr><td><b>Far</b></td><td>Out of reach this round</td></tr></tbody></table>' +
-'<h3>Without the handouts</h3><p>If you have no printer and no phones, read each handout aloud. For the letter, let the players hold the two papers in their imagination: describe the scent, the cream paper with its swan watermark, the fold, the crossed “t”. Ask them what they notice. Don’t tell them.</p>'
+'<h3>Without the handouts</h3><p>If you have no printer and no phones, read each handout aloud. For the letter, let the players hold the two papers in their imagination: describe the scent, the cream paper with its swan watermark, the fold, the crossed “t”. Ask them what they notice. Don’t tell them.</p>' + pic('scene-thistlewood',300,'The Thistlewood, where Lirien was born.') +
 '<h3>Lirien without a voice</h3><p>Lirien speaks only through Elara until the Great Hall. Use Elara’s face: she listens to the air, nods, rolls her eyes, giggles. When Lirien finally speaks in the hall, change your voice completely. Make it big.</p>' +
 note('Keeping the party together','Acts 4 and 5 can split the party: some at the candle shop, some at the barracks. Let them, but cut between them often, and bring them together before Act 6.')))
 

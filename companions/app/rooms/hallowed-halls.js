@@ -294,7 +294,10 @@ export async function render(host, ctx = {}) {
       ['Place on the floor', w.place || kindLine(o)],
       ['Symbol', w.symbol],
       ['Nature', w.nature],
+      ['Belief', w.belief],
+      ['Ideals', w.ideals],
       ['Followers', w.followers],
+      ['Worship', w.worship],
     ].filter(([, v]) => v);
     return `
       <article class="hh-card" id="hhCard" tabindex="-1" aria-labelledby="hhCardH">
@@ -304,8 +307,8 @@ export async function render(host, ctx = {}) {
         <p class="hh-kind">${esc(kindLine(o))}</p>
         <h2 id="hhCardH">${esc(d.name)}</h2>
         ${d.title ? `<p class="hh-title">${esc(d.title)}</p>` : ''}
+        ${w.motto || w.teaching ? `<blockquote class="hh-teaching"><p>${esc(w.motto || w.teaching)}</p></blockquote>` : ''}
         <dl class="hh-fields">${fields.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
-        ${w.teaching ? `<blockquote class="hh-teaching"><p>${esc(w.teaching)}</p></blockquote>` : ''}
         ${rules.length ? `<h3>Followers’ rules</h3><ol class="hh-rules">${rules.map((r) => `<li>${esc(r)}</li>`).join('')}</ol>` : ''}
         ${prayer.length ? `<h3>${esc(w.prayerTitle || 'A prayer')}</h3><div class="hh-prayer">${prayer.map((l) => `<p>${esc(l)}</p>`).join('')}</div>` : ''}
         ${offerBox(o)}

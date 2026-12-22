@@ -41,7 +41,7 @@ test('linked people are picked by name: hand to the GM, GM list, trade list', { 
     await import('./js/cloud.js');
     const one = YSFake.addUser('Tester', 'player');
     const two = YSFake.addUser('Tester Two', 'player');
-    const gm = YSFake.addUser('Darren the GM', 'gm');
+    const gm = YSFake.addUser('Morgan the GM', 'gm');
     YSFake.seat(gm, one);
     YSFake.seat(gm, two);
     YSFake.here(two);
@@ -61,7 +61,7 @@ test('linked people are picked by name: hand to the GM, GM list, trade list', { 
   await as(ids.one);
   await go('#/account');
   await page.getByRole('heading', { name: 'Your GMs' }).waitFor();
-  await page.getByRole('button', { name: 'Hand everything to Darren the GM' }).waitFor();
+  await page.getByRole('button', { name: 'Hand everything to Morgan the GM' }).waitFor();
   if (SHOTS) await page.locator('section.acct-card', { hasText: 'Your GMs' }).screenshot({ path: `${SHOTS}/01-account-your-gms.png` });
 
   // Inside a creature: Link to my GM lists the GM by name. One tap, no code.
@@ -72,13 +72,13 @@ test('linked people are picked by name: hand to the GM, GM list, trade list', { 
   await page.getByRole('heading', { name: /^Hand .* to your GM$/ }).waitFor();
   await page.locator('.fm-panel').scrollIntoViewIfNeeded();
   await shot('02-hand-to-gm');
-  await page.getByRole('button', { name: 'Hand to Darren the GM' }).click();
-  await page.getByText(/Handed to Darren the GM/).waitFor();
+  await page.getByRole('button', { name: 'Hand to Morgan the GM' }).click();
+  await page.getByText(/Handed to Morgan the GM/).waitFor();
   assert.equal(await page.evaluate((id) => JSON.parse(localStorage.getItem('ys-fake-cloud')).creatures.find((c) => c.id === id).gm, ids.egg), ids.gm);
   // Then the rest in one go from Account (the apothecary).
   await go('#/account');
-  await page.getByRole('button', { name: 'Hand everything to Darren the GM' }).click();
-  await page.getByText('Handed 1 to Darren the GM.').waitFor();
+  await page.getByRole('button', { name: 'Hand everything to Morgan the GM' }).click();
+  await page.getByText('Handed 1 to Morgan the GM.').waitFor();
 
   // Tester: the Market lists Tester Two (here now) and the GM, ready to trade with a tap.
   await go('#/market');

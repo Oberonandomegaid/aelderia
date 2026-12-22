@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Make the cover, contents and Library pictures from Darren's original PNGs.
+"""Make the cover, contents and Library pictures from the original PNGs.
 
 The originals (made in ChatGPT) are kept in the project files, not in this repo.
 Run:  python3 companions/app/tools/build-journal-art.py <folder with the PNGs>

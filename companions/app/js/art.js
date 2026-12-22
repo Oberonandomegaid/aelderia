@@ -34,7 +34,7 @@ export const coverArt = (id) => (COVERS.has(id) ? `covers/${id}.webp` : '');
 
 export const MISHAP = 'samples/mishap.webp';
 
-// Backgrounds (4 Dec 2026), made by tools/build-backgrounds.py from Darren's ChatGPT pictures.
+// Backgrounds (4 Dec 2026), made by tools/build-backgrounds.py from the original ChatGPT pictures.
 // Names: <app>-<view>-<setting>. A new (paid) setting = new pictures + one line in SCENES.
 export const bgArt = (name) => artUrl(`backgrounds/${name}.webp`);
 

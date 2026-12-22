@@ -139,7 +139,7 @@ test('hours, binders, d6 survival and armoury layout', () => {
 test('dice audit: one d20 per stage with a blueprint, two (lower counts) without', () => {
   assert.equal(R.procedure({ rank: 'Initiate', rarity: 'Common', hasBlueprint: true }).disadvantage, false);
   assert.equal(R.procedure({ rank: 'Initiate', rarity: 'Common', hasBlueprint: false }).disadvantage, true);
-  // Darren's test rolls 12/15, 15/20, 18/15: without a blueprint the lower die is kept (book rule), and a 20 under disadvantage isn't kept.
+  // The author's test rolls 12/15, 15/20, 18/15: without a blueprint the lower die is kept (book rule), and a 20 under disadvantage isn't kept.
   const r = R.resolveFour({ stages: [[12, 15], [15, 20], [18, 15], [10, 11]].map((dice) => ({ dice, mod: 2 })), disadvantage: true, target: 48 });
   assert.deepEqual(r.rows.map((x) => x.kept), [12, 15, 15, 10]);
   assert.equal(r.unusedTwenty, false);

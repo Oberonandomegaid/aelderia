@@ -2,18 +2,18 @@
 // These entries show to everyone from the start. The one-shot pages of the History of Aelderia sit between them
 // by year, and stay blurred until their code is scanned (rooms/annals-history.js).
 //
-// RULES (Darren, 3 Dec 2026):
+// RULES (author's ruling, 3 Dec 2026):
 // - Approved canon only. Anything marked OPTION, PROPOSAL or OPEN in the handovers stays out.
 // - Nothing from the Secret History, ever. Lord Xanthos is only "Lord Xanthos" or "the House of Xanthos",
 //   in public-fame wording only (Continental handover A4). No hint of how successive lords are connected.
-// - Don't say how many gods there are. Undated one-shots stay undated until Darren gives a year.
+// - Don't say how many gods there are. Undated one-shots stay undated until the author gives a year.
 // - Years count from the High King uniting the regions (THK). The king is never named.
 //
 // sort: the year (THK) the entry sits at; before year 1 is below 1. Entries and pages with the same sort
 // show general history first. book: a publication id (js/publications.js); the entry stays blank until the
 // player has unlocked that book in Publications.
 // Entries after 789 marked by century come from the "established crises" in the Continental History handover
-// (section A3, confirmed) and its period anchors; their exact years wait for Darren's full continental file.
+// (section A3, confirmed) and its period anchors; their exact years wait for the author's full continental file.
 // When that file arrives, add its approved entries here.
 
 export const MONTHS = ['Aethelwain', 'Vaelor', 'Sylphren', 'Ignisaur', 'Meridius', 'Zunith', 'Verdantis', 'Borealis', 'Kaelum', 'Umbral', 'Obsidian', 'Zenithar'];

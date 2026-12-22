@@ -2,7 +2,7 @@
 """Make the app's small picture files from art that already exists.
 
 Sources: pictures in this repository (one-shots, god symbols) and the pictures already
-used in the three companion books (Darren's public image repositories, linked from
+used in the three companion books (the author's public image repositories, linked from
 companions/*/homebrewery-source.md). Output: companions/app/art/*.webp, sized for phones.
 
 Run from the repository root:  python3 companions/app/tools/build-art.py

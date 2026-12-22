@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Make the app's background pictures (art/backgrounds/*.webp) from Darren's original PNGs.
+"""Make the app's background pictures (art/backgrounds/*.webp) from the original PNGs.
 
 The originals (1024 x 1536, made in ChatGPT) are kept in the project files, not in this repo.
 Run:  python3 companions/app/tools/build-backgrounds.py <folder with the PNGs>

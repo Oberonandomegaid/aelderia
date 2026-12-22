@@ -42,7 +42,7 @@ export const STYLES = [
   ['tall', 'Tall shrine', 'A tall carved shrine'],
 ];
 export const SYMBOLS = ['☀', '☾', '★', '✦', '✧', '❖', '✿', '☘', '♆', '⚔', '⚖', '♛', '☉', '◎', '△', '✠'];
-// The carved symbol on each great ring stone (Darren, 5 Dec 2026). Shown to everyone, before the god is named.
+// The carved symbol on each great ring stone (author's ruling, 5 Dec 2026). Shown to everyone, before the god is named.
 // File names say only the force, never the god: the names are puzzle answers.
 export const FORCE_ART = {
   Order: 'halls-art/force-order.jpg',
@@ -134,7 +134,7 @@ export async function render(host, ctx = {}) {
       .filter((c) => !c.archived)
       .map((c) => ({ id: c.id, kind: 'custom', style: c.style, x: c.x, y: c.y, lit: true, mine: c.gm === user?.id, row: c }));
     // The centre, the void and the four ring stones always stand on the floor. Every other god's pedestal
-    // appears only once you've discovered that god (typed its name, or your GM revealed it). Darren, 4 Dec 2026.
+    // appears only once you've discovered that god (typed its name, or your GM revealed it). Author's ruling, 4 Dec 2026.
     return [...st.outline.filter((o) => o.kind !== 'god' || o.lit), ...custom];
   }
   const nameOf = (o) => (o.kind === 'custom' ? o.row.name : st.data[o.id]?.name);

@@ -19,7 +19,7 @@ export const PUBLICATIONS = [
   { id: 'drowned-bell', title: 'The Drowned Bell', kind: 'one-shot' },
   { id: 'hollow-chain', title: 'The Hollow Chain', kind: 'one-shot' },
   { id: 'brewmasters-debt', title: 'Brewmaster’s Debt', kind: 'one-shot' },
-  { id: 'sky-that-failed', title: 'The Sky That Failed', kind: 'one-shot' },
+  { id: 'sky-that-failed', title: 'The Height of Folly', kind: 'one-shot' },
   { id: 'monolith-beneath-ice', title: 'The Monolith Beneath the Ice', kind: 'one-shot' },
   { id: 'library-childhood-dreams', title: 'The Library of Childhood Dreams', kind: 'one-shot' },
   { id: 'thirteenth-tide', title: 'The Thirteenth Tide', kind: 'one-shot' },

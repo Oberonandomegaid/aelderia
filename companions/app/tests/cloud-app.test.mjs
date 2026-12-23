@@ -71,7 +71,9 @@ test('player, GM and friend with real accounts', { skip, timeout: 120000 }, asyn
   await p.getByRole('button', { name: 'Make infusion 3' }).click();
   await p.getByLabel('Name your creature').fill('Bramblekin');
   await p.getByRole('button', { name: 'Make infusion 4' }).click();
-  await p.getByRole('button', { name: 'Hatch the egg' }).click();
+  await p.getByRole('button', { name: 'GM', exact: true }).click();
+  await p.getByRole('button', { name: /Hatch the egg/ }).click();
+  await p.getByRole('button', { name: 'Player', exact: true }).click();
   await p.getByRole('heading', { level: 2, name: 'Bramblekin' }).waitFor();
 
   assert.ok(!asked.some((x) => x.endsWith('/vendor/supabase.js')), 'no account library until it is needed');

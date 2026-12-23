@@ -5,7 +5,7 @@
 // hidden notes and unrevealed secrets are kept apart by the database, never sent to players.
 
 import * as R from './genesis-egg.rules.js';
-import { pic, eggArt, bgArt, GE_SCENES } from '../js/art.js';
+import { pic, eggArt, PLAIN_EGG, bgArt, GE_SCENES } from '../js/art.js';
 import * as cloud from '../js/cloud.js';
 import * as device from '../js/device-saves.js';
 
@@ -96,10 +96,12 @@ const readout = (label, value) => `<div class="ge-read"><span>${label}</span><b>
 const gmTag = '<span class="ge-gm-tag">GM</span>';
 
 function eggSVG(egg) {
-  const aspect = egg?.answers.aspect === 'Other' ? '' : egg?.answers.aspect;
-  const glow = egg ? R.aspectColour(aspect) : '#e0782c';
   const n = egg?.infusions.length || 0;
-  const hatched = egg?.hatched;
+  // Every Genesis Egg starts as the same plain, off-white grey egg. Its Aspect only shows once it has been infused.
+  if (!n) return `<div class="ge-egg ge-egg-plain" role="img" aria-label="${egg ? 'Your egg, plain grey, 0 of 4 infusions' : 'A plain grey Genesis Egg'}">${pic(PLAIN_EGG, '')}</div>`;
+  const aspect = egg.answers.aspect === 'Other' ? '' : egg.answers.aspect;
+  const glow = R.aspectColour(aspect);
+  const hatched = egg.hatched;
   const cracks = [
     'M150 40 L140 85 L158 110 L146 150',
     'M255 230 L220 238 L205 270 L180 268',
@@ -109,9 +111,9 @@ function eggSVG(egg) {
     .slice(0, hatched ? 4 : n)
     .map((d) => `<path d="${d}"/>`)
     .join('');
-  const label = egg ? `Your egg${aspect ? `, glowing ${esc(aspect)}` : ''}, ${hatched ? 'hatched' : `${n} of 4 infusions`}` : 'A Genesis Egg, glowing softly';
+  const label = `Your egg${aspect ? `, glowing ${esc(aspect)}` : ''}, ${hatched ? 'hatched' : `${n} of 4 infusions`}`;
   // A painted egg for the Aspects that have one (from the Genesis Eggs book); the drawn egg for the rest.
-  const painted = egg ? eggArt(aspect) : '';
+  const painted = eggArt(aspect);
   if (painted) return `<div class="ge-egg ge-egg-pic${hatched ? ' hatched' : ''}" style="--glow:${glow};--n:${n}" role="img" aria-label="${label}">${pic(painted, '')}</div>`;
   return `
   <svg class="ge-egg${hatched ? ' hatched' : ''}" viewBox="0 0 300 400" role="img" aria-label="${label}">
@@ -196,11 +198,11 @@ function eggTab(s, ctx) {
   const hatchPanel =
     done === 4 && !egg.hatched
       ? `<section class="room-section ge-hatch">
-          <h2>Ready to hatch</h2>
+          <h2 id="geHatchH" tabindex="-1">Ready to hatch</h2>
           <p><b>${R.mixLabel(health)}</b> gives a <b>d${R.hitDieFor(health)}</b> Hit Die, fixed for life.</p>
           <p>Most it can ever know: ${R.magicText(R.magicAllowance(health, 'Adult'))}.</p>
           <p class="ge-soft">Your GM then finalises its Hatchling form, Care Score and abilities.</p>
-          <button class="btn" data-act="hatch" type="button">Hatch the egg</button>
+          ${s.role === 'gm' ? `<button class="btn" data-act="hatch" type="button">${gmTag} Hatch the egg</button>` : passToGm(s)}
         </section>`
       : '';
 
@@ -239,9 +241,22 @@ function eggTab(s, ctx) {
     </section>`}`;
 }
 
+// Only the GM hatches an egg. The player passes it over with a code the GM scans.
+function passToGm(s) {
+  if (s.lock === 'player') return `<p class="ge-banner">Your GM has this egg now. They’ll hatch it, and your creature will appear here.</p>`;
+  if (s.canCode) {
+    return `<p><b>Pass this to your GM to hatch it.</b> Show them the code and they scan it with their own device.</p>
+      <button class="btn" data-act="hatch-code" type="button">Show the code for my GM</button>
+      <div id="geHatchBox"></div>`;
+  }
+  return `<p><b>Pass this to your GM to hatch it.</b></p>${
+    s.canSignIn ? '<p>Sign in to get a code your GM can scan.</p><p><a class="btn" href="#/account">Sign in</a></p>' : ''
+  }`;
+}
+
 function answerSummary(egg, i) {
   const a = egg.answers;
-  if (i === 0) return `Aspect: <b>${esc(a.aspect === 'Other' ? a.aspectOther || 'Other' : a.aspect)}</b>`;
+  if (i === 0) return `Aspect: <b>${esc(a.aspect === 'Other' ? a.aspectOther || 'Other' : a.aspect)}</b>${a.aspectHow ? `<br>How: ${esc(a.aspectHow)}` : ''}`;
   if (i === 1) return `Care: ${esc([...a.care.methods, a.care.detail].filter(Boolean).join(', ') || '—')}${a.care.frequency ? ` (${esc(a.care.frequency)})` : ''}`;
   if (i === 2) return `Imagined: ${esc(a.vision.shape || '—')}${a.vision.role ? ` · hoped role: ${esc(a.vision.role)}` : ''}`;
   return `Named: <b>${esc(a.name || '—')}</b>`;
@@ -281,7 +296,8 @@ function currentStep(egg, st) {
         </select>
         <small>An Aspect sets the theme only. It gives no free spells, immunities or attacks.</small>
       </div>
-      ${a.aspect === 'Other' ? field('geAspectOther', 'Your Aspect idea (your GM agrees it)', a.aspectOther, { bind: 'egg.answers.aspectOther', ph: 'e.g. Music, Void, Emotion' }) : ''}`;
+      ${a.aspect === 'Other' ? field('geAspectOther', 'Your Aspect idea (your GM agrees it)', a.aspectOther, { bind: 'egg.answers.aspectOther', ph: 'e.g. Music, Void, Emotion' }) : ''}
+      ${area('geAspectHow', 'How did I do this?', a.aspectHow || '', { bind: 'egg.answers.aspectHow', ph: 'How your character gave the egg this Aspect. Your GM will read this.' })}`;
   } else if (st.n === 2) {
     prompt = `
       <fieldset class="ge-checks"><legend>Care method</legend>
@@ -323,6 +339,7 @@ function currentStep(egg, st) {
       ${prompt}
       <fieldset class="ge-checks"><legend>What pays for this infusion?</legend>
         ${Object.entries(R.INFUSION_SOURCES)
+          .filter(([, v]) => !v.retired)
           .map(([k, v], j) => `<label><input type="radio" name="geSrc" value="${k}" ${j === 0 ? 'checked' : ''}> ${v.label} <span class="ge-pill ${v.kind}">${v.kind === 'health' ? 'Health' : 'Magic'}</span></label>`)
           .join('')}
       </fieldset>
@@ -417,7 +434,7 @@ const selectField = (id, label, value, options, { bind, rr = true, blank = 'Choo
 function creatureTab(s, ctx) {
   const egg = s.egg;
   if (!egg?.hatched) {
-    return `<section class="room-section"><h2>No creature yet</h2><p>Hatch your egg first. Its creature page appears here.</p></section>${exampleSection(ctx)}`;
+    return `<section class="room-section"><h2>No creature yet</h2><p>${s.role === 'gm' ? 'Hatch the egg first.' : 'Your GM hatches your egg.'} Its creature page appears here.</p></section>${exampleSection(ctx)}`;
   }
   const gm = s.role === 'gm';
   const x = derive(egg);
@@ -473,7 +490,7 @@ function creatureTab(s, ctx) {
     }
     ${
       gm && todo.length
-        ? `<div class="ge-todo"><b>${gmTag} Still for you to choose</b><ul>${todo.map((t) => `<li>${esc(t)}</li>`).join('')}</ul><a class="linkish" href="#geSetup">Go to the choices</a></div>`
+        ? `<div class="ge-todo"><b>${gmTag} Still for you to choose</b><ul>${todo.map((t) => `<li>${esc(t)}</li>`).join('')}</ul><button class="linkish" type="button" data-act="go-setup">Go to the choices</button></div>`
         : ''
     }
     ${!c.finalised && gm ? `<button class="btn" type="button" data-act="finalise" ${c.scores ? '' : 'disabled'}>${gmTag} Finalise Hatchling</button>` : ''}
@@ -573,7 +590,8 @@ function creatureTab(s, ctx) {
   const atkMod = m(c.attackAbility);
   const setup = `
   <section class="room-section" id="geSetup">
-    <h2>${gmTag} Your choices</h2>
+    <h2 id="geSetupH" tabindex="-1">${gmTag} Your choices</h2>
+    ${egg.answers.aspectHow ? `<div class="ge-read ge-how"><span>How the player gave it its Aspect</span><b>${esc(egg.answers.aspectHow)}</b></div>` : ''}
     <p class="ge-soft">Worked out for you from the rules: HP, proficiency, initiative, saves, skill bonuses, Passive Perception, attack bonus, damage modifier, spell DC and magic limits. You choose the rest. You can still edit everything.</p>
 
     <h3>Ability scores</h3>
@@ -651,7 +669,7 @@ function creatureTab(s, ctx) {
 // ---------- Training tab ----------
 function trainingTab(s) {
   const egg = s.egg;
-  if (!egg?.hatched) return `<section class="room-section"><h2>Training</h2><p>Hatch your egg first. Then you can teach it commands here.</p></section>`;
+  if (!egg?.hatched) return `<section class="room-section"><h2>Training</h2><p>Once your egg has hatched you can teach it commands here.</p></section>`;
   const gm = s.role === 'gm';
   const pb = R.profBonus(egg.level);
   const { c, attack: atk } = derive(egg);
@@ -1095,6 +1113,8 @@ export async function render(host, { card, sample, param }) {
   if (online) {
     state.tab = readStore(`${KEY}-tab`, state.tab);
     applyOnline(state, online);
+    // A GM opening a player's unhatched egg starts on the Egg page, where the infusions and hatching are.
+    if (online.lock === 'gm' && state.egg && !state.egg.hatched) state.tab = 'egg';
   }
   let sync = online ? 'Saved to your account.' : '';
   let codePanel = null; // { stop } while a GM link code is showing
@@ -1186,7 +1206,7 @@ export async function render(host, { card, sample, param }) {
   }
 
   const save = () => {
-    const { role, confirmAside, lock, scene, ...rest } = state;
+    const { role, confirmAside, lock, scene, canCode, canSignIn, ...rest } = state;
     writeStore(ROLE_KEY, role);
     if (online) {
       writeStore(`${KEY}-tab`, state.tab);
@@ -1209,8 +1229,8 @@ export async function render(host, { card, sample, param }) {
       },
     });
   }
-  async function showCodeOnly() {
-    const box = host.querySelector('#geLinkBox');
+  async function showCodeOnly(where = '#geLinkBox', heading = '') {
+    const box = host.querySelector(where);
     try {
       const c = await cloud.makeCode('gm', online.row.id);
       const { showCode } = await import('../js/qr.js');
@@ -1226,7 +1246,7 @@ export async function render(host, { card, sample, param }) {
         code: c.code,
         url: cloud.linkUrl(c.code),
         expiresAt: c.expires_at,
-        heading: `Link ${device.eggName(state.egg) || 'your creature'} to your GM`,
+        heading: heading || `Link ${device.eggName(state.egg) || 'your creature'} to your GM`,
         help: 'Your GM scans this with their phone camera, or types the code on their Account page. They’ll then be able to edit anything on this creature.',
         onExpire: () => clearInterval(linkPoll),
       });
@@ -1251,14 +1271,14 @@ export async function render(host, { card, sample, param }) {
 
   function roleBar() {
     if (online?.lock === 'gm') {
-      return `<div class="ge-rolebar ge-linked"><span>${gmTag} You are the GM for ${esc(online.ownerName)}’s creature.</span> <a href="#/account" class="linkish">Your table</a></div>`;
+      return `<div class="ge-rolebar ge-linked" data-viewing="gm"><span>${gmTag} You are the GM for ${esc(online.ownerName)}’s creature.</span> <a href="#/account" class="linkish">Your table</a></div>`;
     }
     if (online?.lock === 'player') {
       return `<div class="ge-rolebar ge-linked"><span>Linked to your GM, <b>${esc(online.gmName)}</b>. Your GM makes the rules calls.</span></div>`;
     }
     if (online?.solo) return `<div class="ge-rolebar ge-linked"><span>Playing as a Player. Your GM fills in the GM details once you hand this to them.</span></div>
       ${online?.row ? `<div class="ge-linkbar"><button type="button" class="btn ghost small" data-act="link-gm">Link to my GM</button><div id="geLinkBox"></div></div>` : ''}`;
-    return `<div class="ge-rolebar">
+    return `<div class="ge-rolebar" data-viewing="${state.role}">
         <span id="geRoleLbl">Viewing as</span>
         <div class="ge-seg" role="group" aria-labelledby="geRoleLbl">
           <button type="button" data-act="role" data-role="player" aria-pressed="${state.role === 'player'}">Player</button>
@@ -1290,6 +1310,8 @@ export async function render(host, { card, sample, param }) {
     codePanel = null;
     clearInterval(linkPoll);
     const scrollY = window.scrollY;
+    state.canCode = Boolean(online?.row);
+    state.canSignIn = !online && cloud.configured();
     const tab = state.tab;
     const body = { egg: eggTab, creature: creatureTab, training: trainingTab, secrets: secretsTab }[tab](state, ctx);
     const staged = tab !== 'secrets';
@@ -1339,6 +1361,17 @@ export async function render(host, { card, sample, param }) {
     const c = egg?.creature;
     let focus = null;
     switch (act) {
+      case 'go-setup': {
+        // Scrolls down this page. Not a # link: the app reads those as page addresses.
+        const h = host.querySelector('#geSetupH');
+        h?.scrollIntoView({ block: 'start' });
+        h?.focus({ preventScroll: true });
+        return;
+      }
+      case 'hatch-code':
+        b.disabled = true;
+        showCodeOnly('#geHatchBox', 'Pass this egg to your GM').finally(() => (b.disabled = false));
+        return;
       case 'link-gm':
         b.disabled = true;
         showLinkCode().finally(() => (b.disabled = false));
@@ -1368,6 +1401,7 @@ export async function render(host, { card, sample, param }) {
         egg.exhaustion = Math.max(0, egg.exhaustion - 1);
         break;
       case 'hatch':
+        if (state.role !== 'gm') return;
         egg.hatched = true;
         egg.creature = newCreature(egg);
         state.tab = 'creature';
@@ -1585,7 +1619,7 @@ export async function render(host, { card, sample, param }) {
       });
       if (n === 4 && !egg.name) egg.name = a.name;
       egg.exhaustion = Math.min(R.EXHAUSTION_MAX, egg.exhaustion + 1);
-      focus = egg.infusions.length < 4 ? '#geInfForm h3' : '[data-act="hatch"]';
+      focus = egg.infusions.length < 4 ? '#geInfForm h3' : '#geHatchH';
     } else if (f.id === 'geAddCmd') {
       const name = f.querySelector('#geCmdName').value.trim();
       if (!name) return;

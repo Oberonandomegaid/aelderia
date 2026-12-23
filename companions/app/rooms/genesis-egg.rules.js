@@ -30,11 +30,12 @@ export const INFUSION_STEPS = [
   { n: 4, title: 'Naming & Birth', ask: 'What do you name it?' },
 ];
 
-// What can pay for an infusion. "No spell slots?" note: a charge or a used-up scroll counts as Magic.
+// What can pay for an infusion. "No spell slots?" note: a used-up scroll counts as Magic.
+// retired: no longer offered (owner's decision, 23 Dec 2026), kept so eggs already paid for that way still read properly.
 export const INFUSION_SOURCES = {
   hitdie: { kind: 'health', label: 'Hit Die' },
   slot: { kind: 'magic', label: 'Spell slot (any level)' },
-  charge: { kind: 'magic', label: 'Magic item charge' },
+  charge: { kind: 'magic', label: 'Magic item charge', retired: true },
   scroll: { kind: 'magic', label: 'Spell scroll (used up)' },
 };
 

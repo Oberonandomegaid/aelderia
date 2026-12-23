@@ -2,6 +2,8 @@
 """Make the app's background pictures (art/backgrounds/*.webp) from the original PNGs.
 
 The originals (1024 x 1536, made in ChatGPT) are kept in the project files, not in this repo.
+Careful: on 23 Dec 2026 the stray sun rays on the moon were painted out of the finished .webp files
+(ap-front/table/satchel, af-* and mk-market-square). The original PNGs still have them, so rebuilding brings them back.
 Run:  python3 companions/app/tools/build-backgrounds.py <folder with the PNGs>
 File names follow the art brief: <app>-<view>-<setting>.png, e.g. ge-egg-tavern.png.
 """

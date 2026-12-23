@@ -2,6 +2,8 @@
 """Make the cover, contents and Library pictures from the original PNGs.
 
 The originals (made in ChatGPT) are kept in the project files, not in this repo.
+Careful: on 23 Dec 2026 the stray sun rays on the moon were painted out of the finished .webp files
+(every picture here). The original PNGs still have them, so rebuilding brings them back.
 Run:  python3 companions/app/tools/build-journal-art.py <folder with the PNGs>
 Expected names: ys-desk-tall, ys-desk-wide, ys-journal-cover, ys-chapter-adventures, lib-hero (.png).
 """

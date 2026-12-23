@@ -461,7 +461,7 @@ A player may suggest another Aspect, such as Music, Void or Emotion. An Aspect e
 ##### GM Note — The price of haste
 Four infusions mean **four exhaustion levels** if made without recovery. This is a serious danger. Each infusion needs a resource the character actually has available. A spent Hit Die cannot be used for short-rest healing until recovered. Recover spell slots, Hit Dice and exhaustion under the normal 2014 rest rules; no exception restores all spent Hit Dice after one long rest. A long rest normally removes only one exhaustion level. A player can hatch an egg slowly or rush the ritual and accept the consequences. Four infusions are the normal total, so most eggs take at least four days to hatch safely. Any spell slot counts as one Magic infusion, whatever its level.
 
-**No spell slots?** One charge from a magic item, or one spell scroll used up, can count as a Magic infusion. Other characters may help by spending their own Hit Die, spell slot, charge or scroll for an infusion, but the bonded character still gains the level of exhaustion.
+**No spell slots?** One spell scroll used up can count as a Magic infusion. Other characters may help by spending their own Hit Die, spell slot or scroll for an infusion, but the bonded character still gains the level of exhaustion. The infusions don't have to happen every day. The egg waits while a character finds what they need.
 }}
 }}
 

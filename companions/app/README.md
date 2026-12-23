@@ -136,12 +136,14 @@ Player-to-player trading, inside the Arcane Forge (`rooms/arcane-forge.market.js
 ## Artwork
 
 Pictures that already existed are in `art/` (made by `tools/build-art.py`, listed in `js/art.js`):
-chapter pictures on the contents page, Forge and Apothecaria door pictures, painted eggs for six Aspects
-(Fire, Infernal, Celestial, Dream, Illusion, Chrono), 26 plant plates from the Apothecaria book, the mishap
+chapter pictures on the contents page, Forge and Apothecaria door pictures, 26 plant plates from the Apothecaria book, the mishap
 picture, the book samples (Bramblegut, the Giantbreaker’s Wrath) and 23 book covers in Publications.
 
-Still marked placeholders until art is made: Your Adventures chapter, the Market doors, eggs for the other
-Aspects (drawn egg), players' own creatures, Forge item shapes and rarity frames, Apothecaria bottles,
+The Genesis Eggs (`art/eggs/`) are made by `tools/build-eggs.py` from the big painted eggs: one plain egg and one
+for each of the 25 Aspects, all the same egg in the same place, so the app can bring the Aspect's shell through a
+little more with each infusion. A page only fetches the plain egg and its own Aspect's egg.
+
+Still marked placeholders until art is made: Your Adventures chapter, the Market doors, players' own creatures, Forge item shapes and rarity frames, Apothecaria bottles,
 other plants, the four cosmic god symbols, the Shadow over Silverwood cover. No Lord Xanthos art is used.
 
 ## Obi, the how-to guide (4 Dec 2026)

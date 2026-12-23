@@ -19,12 +19,11 @@ export function pic(path, alt, cls = '') {
 const CHAPTERS = new Set(['genesis-egg', 'arcane-forge', 'apothecaria', 'annals', 'hallowed-halls', 'adventures']);
 export const chapterArt = (id) => (CHAPTERS.has(id) ? `chapters/${id}.webp` : '');
 
-// The egg before any infusion: off-white grey, goose-egg shape. Drawn by tools/build-base-egg.py.
+// The egg before any infusion: off-white grey, goose-egg shape. All the eggs are made by tools/build-eggs.py.
 export const PLAIN_EGG = 'eggs/plain.webp';
 
-// Genesis Egg: eggs from the book (and the Great Archives egg) for the Aspects they show.
-// Other Aspects keep the glowing egg drawn in code until their eggs are painted.
-const EGGS = new Set(['Fire', 'Infernal', 'Celestial', 'Dream', 'Illusion', 'Chrono']);
+// Genesis Egg: one painted egg per Aspect, the same egg in the same place as the plain one.
+const EGGS = new Set(['Fire', 'Water', 'Earth', 'Air', 'Ice', 'Lightning', 'Storm', 'Celestial', 'Infernal', 'Fey', 'Shadow', 'Undead', 'Eldritch', 'Arcane', 'Dream', 'Chrono', 'Illusion', 'Psionic', 'Divination', 'Poison', 'Acid', 'Plant', 'Beast', 'Metal', 'Draconic']);
 export const eggArt = (aspect) => (EGGS.has(aspect) ? `eggs/${slug(aspect)}.webp` : '');
 
 // Apothecaria: the book's botanical plates (two per affinity). Other plants have none yet.

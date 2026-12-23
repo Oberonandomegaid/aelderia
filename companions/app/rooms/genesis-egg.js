@@ -95,38 +95,17 @@ const area = (id, label, value, { bind, ph = '', disabled = false } = {}) => `
 const readout = (label, value) => `<div class="ge-read"><span>${label}</span><b>${value ? esc(value) : '<i>Not set yet</i>'}</b></div>`;
 const gmTag = '<span class="ge-gm-tag">GM</span>';
 
-function eggSVG(egg) {
+// Every Genesis Egg starts as the same plain, off-white grey egg. Each infusion brings its Aspect's shell further
+// through, until the fourth shows it in full. An Aspect with no picture ("Other") keeps the plain shell and glows.
+function eggPic(egg) {
   const n = egg?.infusions.length || 0;
-  // Every Genesis Egg starts as the same plain, off-white grey egg. Its Aspect only shows once it has been infused.
   if (!n) return `<div class="ge-egg ge-egg-plain" role="img" aria-label="${egg ? 'Your egg, plain grey, 0 of 4 infusions' : 'A plain grey Genesis Egg'}">${pic(PLAIN_EGG, '')}</div>`;
   const aspect = egg.answers.aspect === 'Other' ? '' : egg.answers.aspect;
-  const glow = R.aspectColour(aspect);
-  const hatched = egg.hatched;
-  const cracks = [
-    'M150 40 L140 85 L158 110 L146 150',
-    'M255 230 L220 238 L205 270 L180 268',
-    'M45 250 L82 246 L96 280 L124 284',
-    'M150 365 L158 330 L142 305 L156 270',
-  ]
-    .slice(0, hatched ? 4 : n)
-    .map((d) => `<path d="${d}"/>`)
-    .join('');
-  const label = `Your egg${aspect ? `, glowing ${esc(aspect)}` : ''}, ${hatched ? 'hatched' : `${n} of 4 infusions`}`;
-  // A painted egg for the Aspects that have one (from the Genesis Eggs book); the drawn egg for the rest.
-  const painted = eggArt(aspect);
-  if (painted) return `<div class="ge-egg ge-egg-pic${hatched ? ' hatched' : ''}" style="--glow:${glow};--n:${n}" role="img" aria-label="${label}">${pic(painted, '')}</div>`;
-  return `
-  <svg class="ge-egg${hatched ? ' hatched' : ''}" viewBox="0 0 300 400" role="img" aria-label="${label}">
-    <defs>
-      <radialGradient id="geShell" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#fff8e6"/><stop offset=".55" stop-color="${glow}"/><stop offset="1" stop-color="#14283f"/></radialGradient>
-      <radialGradient id="geAura" cx="50%" cy="55%" r="55%"><stop offset="0" stop-color="${glow}" stop-opacity="${0.35 + n * 0.12}"/><stop offset="1" stop-color="${glow}" stop-opacity="0"/></radialGradient>
-    </defs>
-    <ellipse class="ge-glow" cx="150" cy="220" rx="150" ry="180" fill="url(#geAura)"/>
-    <ellipse cx="150" cy="372" rx="92" ry="14" fill="#000" opacity=".3"/>
-    <path d="M150 40C215 40 255 150 255 245C255 320 210 365 150 365S45 320 45 245C45 150 85 40 150 40Z" fill="url(#geShell)" stroke="#0a1422" stroke-width="2"/>
-    <path d="M110 80C95 110 85 140 82 170" stroke="#fff" stroke-opacity=".55" stroke-width="7" fill="none" stroke-linecap="round"/>
-    <g class="ge-cracks" stroke="#0a1422" stroke-width="3.5" fill="none" stroke-linejoin="round" stroke-linecap="round">${cracks}</g>
-  </svg>`;
+  const shell = eggArt(aspect);
+  const show = Math.min(n, 4);
+  const label = `Your egg${aspect ? `, glowing ${esc(aspect)}` : ''}, ${egg.hatched ? 'hatched' : `${n} of 4 infusions`}`;
+  return `<div class="ge-egg ge-egg-infused${egg.hatched ? ' hatched' : ''}" style="--glow:${R.aspectColour(aspect)};--n:${show}" role="img" aria-label="${label}">
+    ${shell && show === 4 ? '' : pic(PLAIN_EGG, '')}${shell ? pic(shell, '', 'ge-shell') : ''}</div>`;
 }
 
 // The painted stage at the top of the Egg, Creature and Training tabs: the chosen setting's
@@ -137,7 +116,7 @@ function stageHTML(s, tab, ctx) {
   const view = tab === 'egg' && !egg?.hatched ? 'egg' : tab === 'training' ? 'training' : 'creature';
   const y = sc[view];
   let who = '';
-  if (view === 'egg') who = `<div class="ge-spot" style="--y:${y - 200}"></div><div class="ge-on-stand" style="--y:${y}">${eggSVG(egg)}</div>`;
+  if (view === 'egg') who = `<div class="ge-spot" style="--y:${y - 200}"></div><div class="ge-on-stand" style="--y:${y}">${eggPic(egg)}</div>`;
   else if (egg?.hatched) {
     const c = egg.creature;
     const size = view === 'training' ? 300 : 380;
@@ -1317,7 +1296,7 @@ export async function render(host, { card, sample, param }) {
     const staged = tab !== 'secrets';
     host.innerHTML = `
       <header class="room-hero${staged ? ' ge-hero-staged' : ''}">
-        ${staged ? stageHTML(state, tab, ctx) : eggSVG(state.egg)}
+        ${staged ? stageHTML(state, tab, ctx) : eggPic(state.egg)}
         <h1>Genesis Egg</h1>
         <p>${state.egg?.hatched ? `${esc(state.egg.creature.name)}, your ${esc(state.egg.creature.stage.toLowerCase())}.` : state.egg ? `Infusion ${Math.min(state.egg.infusions.length + 1, 4)} of 4.` : 'Raise an egg, hatch it, and watch it grow.'}</p>
       </header>

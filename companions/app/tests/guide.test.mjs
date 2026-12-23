@@ -103,7 +103,7 @@ test('first visit: Obi waits in the corner; tapping him walks round the page; th
   await page.goto(`${base}#/room/genesis-egg`);
   await page.getByText('First time with an egg?').waitFor();
   await badge.click();
-  await card.getByRole('heading', { name: 'Who you are' }).waitFor();
+  await card.getByRole('heading', { name: 'The scene' }).waitFor();
   await page.keyboard.press('Escape');
   await card.waitFor({ state: 'detached' });
   assert.equal((await seen(page)).genesis, 1);

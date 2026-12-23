@@ -35,7 +35,12 @@ test('raise, hatch, finalise, train and reveal', { skip }, async () => {
   await page.getByRole('button', { name: 'Make infusion 1' }).click();
   await page.getByText('Choose an Aspect first.').waitFor();
   await page.getByLabel('Aspect', { exact: true }).selectOption('Acid');
+  assert.equal(await page.locator('.ge-egg-plain').count(), 1, 'plain grey until it is infused');
+  assert.equal(await page.getByLabel(/Magic item charge/).count(), 0, 'charges no longer pay');
+  await page.getByLabel('How did I do this?').fill('Bathed it in swamp acid');
   await page.getByRole('button', { name: 'Make infusion 1' }).click();
+  await page.getByText('How: Bathed it in swamp acid').waitFor();
+  assert.equal(await page.locator('.ge-egg-plain').count(), 0, 'no longer plain after the first infusion');
   await page.getByRole('button', { name: 'Make infusion 2' }).click();
   await page.getByLabel('What it looks like').fill('Mossy insectoid');
   await page.getByRole('button', { name: 'Make infusion 3' }).click();
@@ -47,7 +52,12 @@ test('raise, hatch, finalise, train and reveal', { skip }, async () => {
   assert.ok(await noSideScroll(), 'egg page fits');
 
   await page.getByText('3 Health / 1 Magic').first().waitFor();
-  await page.getByRole('button', { name: 'Hatch the egg' }).click();
+  // A player passes the egg on; only the GM hatches it.
+  assert.equal(await page.getByRole('button', { name: /Hatch the egg/ }).count(), 0, 'no hatch button for a player');
+  await page.getByText('Pass this to your GM to hatch it.').waitFor();
+  await page.getByRole('button', { name: 'GM', exact: true }).click();
+  await page.getByRole('button', { name: /Hatch the egg/ }).click();
+  await page.getByRole('button', { name: 'Player', exact: true }).click();
   await page.getByRole('heading', { level: 2, name: 'Bramblekin' }).waitFor();
   await page.getByText(/Waiting for your GM/).waitFor();
   assert.equal(await page.locator('.ge-gm-only').count(), 0, 'player sees no GM box');

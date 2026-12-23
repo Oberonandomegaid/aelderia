@@ -159,7 +159,25 @@ async function renderAccountPage(r) {
   }
 }
 
-function route() {
+// A plain # link to a spot on the same page (such as "Skip to content") isn't a page address. Go to the
+// spot and keep the real address, so reloading doesn't land on "Page not found".
+function samePageLink(e) {
+  if (!location.hash || location.hash.startsWith('#/')) return false;
+  const old = e?.oldURL ? new URL(e.oldURL).hash : '';
+  const spot = document.getElementById(location.hash.slice(1));
+  if (!e || !spot) {
+    location.replace('#/journal');
+    return true;
+  }
+  history.replaceState(null, '', old || '#/');
+  if (!spot.matches('a, button, input, select, textarea, [tabindex]')) spot.setAttribute('tabindex', '-1');
+  spot.scrollIntoView({ block: 'start' });
+  spot.focus({ preventScroll: true });
+  return true;
+}
+
+function route(e) {
+  if (samePageLink(e)) return;
   const r = parseRoute(location.hash);
   if (r.view === 'cover') renderCover();
   else if (r.view === 'journal') renderJournal();

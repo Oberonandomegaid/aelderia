@@ -370,10 +370,10 @@ export async function render(host, { card, sample, param }) {
 
   // ----- Bars and banners -----
   function roleBar() {
-    if (online?.lock === 'gm') return `<div class="ap-rolebar ap-linked"><span>${gmTag} You are the GM for ${esc(online.ownerName)}’s apothecary.</span> <a href="#/account" class="linkish">Your table</a></div>`;
+    if (online?.lock === 'gm') return `<div class="ap-rolebar ap-linked" data-viewing="gm"><span>${gmTag} You are the GM for ${esc(online.ownerName)}’s apothecary.</span> <a href="#/account" class="linkish">Your table</a></div>`;
     if (online?.lock === 'player') return `<div class="ap-rolebar ap-linked"><span>Linked to your GM, <b>${esc(online.gmName)}</b>. Your GM makes the rules calls.</span></div>`;
     if (online?.solo) return `<div class="ap-rolebar ap-linked"><span>Playing as a Player. Your GM fills in the GM details once you hand this to them.</span></div>`;
-    return `<div class="ap-rolebar">
+    return `<div class="ap-rolebar" data-viewing="${state.role}">
       <span id="apRoleLbl">Viewing as</span>
       <div class="ap-seg" role="group" aria-labelledby="apRoleLbl">
         <button type="button" data-act="role" data-role="player" aria-pressed="${!isGM()}">Player</button>

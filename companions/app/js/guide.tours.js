@@ -143,9 +143,9 @@ export const TOURS = [
     pose: 'plant',
     hello: 'First time with an egg? Tap me and I’ll show you how it works.',
     steps: [
-      { el: '.ge-rolebar', pose: 'question', title: 'Who you are', text: 'Shows whether you’re seeing this as the player or the GM. Once your creature is with your GM, they make the rules calls.' },
+      { el: '.ge-rolebar[data-viewing=gm]', pose: 'question', title: 'Who you are', text: 'You’re seeing this as the GM. You make the rules calls, and you hatch the egg.' },
       { el: '[data-act=scene]', pose: 'umbrella', title: 'The scene', text: 'Choose where your egg rests. This only changes the picture.' },
-      { el: '#geTab-egg', pose: 'plant', title: 'Egg', text: 'Start your egg here and record each of its four infusions.' },
+      { el: '#geTab-egg', pose: 'plant', title: 'Egg', text: 'Start your egg here and record each of its four infusions. Then your GM hatches it.' },
       { el: '#geTab-creature', pose: 'dog', title: 'Creature', text: 'Once it hatches, its creature card and stat block live here.' },
       { el: '#geTab-training', pose: 'idea', title: 'Training', text: 'Teach your creature commands once it has hatched.' },
       { el: '#geTab-secrets', pose: 'book', title: 'Secrets', text: 'Things your GM reveals about your creature. Tap a sealed card to turn it over.' },
@@ -169,7 +169,7 @@ export const TOURS = [
     hello: 'Welcome to the Arcane Forge! Tap me for a quick look round.',
     steps: [
       { el: '#afNewName', pose: 'tinker', title: 'Start your forge', text: 'You get one forger per character. Type your character’s name, then open the forge.' },
-      { el: '.af-rolebar', pose: 'question', title: 'Who you are', text: 'Shows whether you’re seeing this as the player or the GM.' },
+      { el: '.af-rolebar[data-viewing=gm]', pose: 'question', title: 'Who you are', text: 'You’re seeing this as the GM.' },
     ],
   },
   {
@@ -254,7 +254,7 @@ export const TOURS = [
     hello: 'Welcome to the Apothecaria! Tap me for a quick look round.',
     steps: [
       { el: '.room-apothecaria .room-section', pose: 'cook', title: 'Open your apothecary', text: 'You get one per character. Type your character’s name, then open it.' },
-      { el: '.ap-rolebar', pose: 'question', title: 'Who you are', text: 'Shows whether you’re seeing this as the player or the GM.' },
+      { el: '.ap-rolebar[data-viewing=gm]', pose: 'question', title: 'Who you are', text: 'You’re seeing this as the GM.' },
     ],
   },
   {

@@ -19,6 +19,9 @@ export function pic(path, alt, cls = '') {
 const CHAPTERS = new Set(['genesis-egg', 'arcane-forge', 'apothecaria', 'annals', 'hallowed-halls', 'adventures']);
 export const chapterArt = (id) => (CHAPTERS.has(id) ? `chapters/${id}.webp` : '');
 
+// The egg before any infusion: off-white grey, goose-egg shape. Drawn by tools/build-base-egg.py.
+export const PLAIN_EGG = 'eggs/plain.webp';
+
 // Genesis Egg: eggs from the book (and the Great Archives egg) for the Aspects they show.
 // Other Aspects keep the glowing egg drawn in code until their eggs are painted.
 const EGGS = new Set(['Fire', 'Infernal', 'Celestial', 'Dream', 'Illusion', 'Chrono']);

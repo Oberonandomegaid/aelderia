@@ -85,18 +85,6 @@ save(fit(src('oneshots/this-and-that/img/amp-workbench.jpg'), 1000, 400), 'doors
 save(fit(src(find_url('apothecaria', 'apo-harvest.jpg')), *WIDE), 'doors/satchel.webp')
 save(fit(src(find_url('apothecaria', 'apo-herbarium.jpg')), *WIDE), 'doors/diary.webp')
 
-# ---------- Genesis eggs that match an Aspect (3:4) ----------
-EGG = (450, 600)
-save(fit(src('oneshots/great-archives/egg/img/egg.webp'), *EGG), 'eggs/fire.webp')
-for aspect, name, focus in [
-    ('infernal', 'vexigar-egg.jpg', (0.5, 0.5)),
-    ('celestial', 'seraphiel-crystal.jpg', (0.5, 0.5)),
-    ('dream', 'somnius-egg.jpg', (0.5, 0.5)),
-    ('illusion', 'mirrith-egg.jpg', (0.5, 0.5)),
-    ('chrono', 'chronis-egg.jpg', (0.5, 0.5)),
-]:
-    save(fit(src(find_url('genesis-eggs', name)), *EGG, focus), f'eggs/{aspect}.webp')
-
 # ---------- Book samples ----------
 save(fit(src(find_url('genesis-eggs', 'bramblegut-adult.png')), 600, 450, (0.5, 0.3)), 'samples/bramblegut.webp')
 save(fit(src(find_url('arcane-forge', 'af-18.jpg')), 600, 450), 'samples/giantbreakers-wrath.webp')

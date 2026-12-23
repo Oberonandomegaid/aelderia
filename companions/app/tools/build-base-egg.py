@@ -2,8 +2,8 @@
 
     python3 tools/build-base-egg.py <folder for the big pictures>
 
-Writes base-egg.png (see-through background) and base-egg-on-grey.png at 1536 x 2048 to that folder,
-and the app's own copy to art/eggs/plain.webp.
+Writes base-egg.png (see-through background) and base-egg-on-grey.png at 1536 x 2048 to that folder.
+This was the model for the painted eggs; the app's own pictures come from tools/build-eggs.py.
 """
 import sys
 from pathlib import Path
@@ -91,14 +91,6 @@ def main(out):
     back.paste((45, 47, 52), (0, 0), shadow)
     back.paste(egg, (0, 0), egg)
     back.save(out / "base-egg-on-grey.png")
-
-    # Cropped close, so it stands on the app's plinth at the same height as the painted eggs.
-    box = egg.getbbox()
-    crop = egg.crop(box)
-    app = Image.new("RGBA", (450, 600))
-    crop = crop.resize((round(crop.width * 596 / crop.height), 596), Image.LANCZOS)
-    app.paste(crop, ((450 - crop.width) // 2, 2))
-    app.save(Path(__file__).resolve().parent.parent / "art/eggs/plain.webp", quality=86, method=6)
 
 
 if __name__ == "__main__":

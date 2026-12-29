@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zoltan's Flask: Experiment 47</title>
+<style>
+:root{--ink:#2b2116;--paper:#f3e6c8;--paper2:#e7d4aa;--wood:#2a1d14;--accent:#7a3b1d;--ok:#3f6b35;--bad:#8a2f2f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--wood);color:var(--ink);font-family:Georgia,"Times New Roman",serif;min-height:100vh}
+.wrap{max-width:560px;margin:0 auto;padding:14px}
+.card{background:var(--paper);border-radius:14px;padding:16px;box-shadow:0 4px 18px rgba(0,0,0,.4)}
+h1{margin:0;font-size:26px;letter-spacing:.5px}
+.sub{margin:2px 0 10px;font-style:italic;color:#5b4630}
+.stage{position:relative;width:100%;aspect-ratio:1/1;margin:6px auto 10px;max-width:420px}
+.stage>*{position:absolute;inset:0;width:100%;height:100%}
+.stage img{color:transparent}
+.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}
+.chip{border:1.5px dashed #9c8461;border-radius:10px;padding:6px 4px;text-align:center;font-size:13px;min-height:52px;background:var(--paper2)}
+.chip b{display:block;font-size:12px;letter-spacing:1px;color:#6b5236;text-transform:uppercase}
+.chip.done{border-style:solid;border-color:var(--ok);background:#e3ecd0}
+form{display:flex;gap:6px}
+input{flex:1;font:inherit;font-size:17px;padding:10px;border-radius:10px;border:1.5px solid #9c8461;background:#fffaf0}
+button{font:inherit;font-size:16px;padding:10px 14px;border-radius:10px;border:0;background:var(--accent);color:#fff8ec;cursor:pointer}
+button.big{width:100%;margin-top:10px;font-size:19px;padding:14px}
+.note{min-height:48px;margin-top:10px;padding:10px 12px;border-left:4px solid var(--accent);background:#fbf3df;font-style:italic;border-radius:0}
+.note.bad{border-left-color:var(--bad)}
+.desc{margin:8px 0 0;padding-left:18px;line-height:1.5}
+.reset{display:block;margin:14px auto 0;background:none;color:#6b5236;font-size:13px;text-decoration:underline;padding:4px}
+.foot{text-align:center;color:#c9b48e;font-size:12px;margin:12px 0 4px}
+.foot img{height:34px;display:block;margin:0 auto 4px;opacity:.85}
+.shake{animation:shake .6s 3}
+@keyframes shake{0%,100%{transform:rotate(0)}25%{transform:rotate(-6deg)}75%{transform:rotate(6deg)}}
+.pop{animation:pop .7s ease-out}
+@keyframes pop{0%{transform:scale(.6) translateY(30%);opacity:0}70%{transform:scale(1.06)}100%{transform:scale(1);opacity:1}}
+.pet{animation:petb 1s ease-in-out infinite}
+@keyframes petb{0%,100%{transform:translateY(0) scale(.6)}50%{transform:translateY(-10%) scale(.62,.58)}}
+.hidden{display:none}
+.hz{animation:hz 2.4s ease-in-out infinite}@keyframes hz{0%,100%{opacity:.8}50%{opacity:1}}
+.pl{animation:pl 1.4s ease-in-out infinite}@keyframes pl{0%,100%{transform:scale(1)}50%{transform:scale(1.025)}}
+.tw{animation:tw 1.8s ease-in-out infinite}@keyframes tw{0%,100%{opacity:1}50%{opacity:.45}}
+
+.stage{border-radius:12px;overflow:hidden;background:#1a120b url(img/bench-bg.webp) center/cover no-repeat;box-shadow:inset 0 0 40px rgba(0,0,0,.7)}
+.stage .shadow{position:absolute;left:22%;right:22%;top:auto;bottom:13%;height:7%;width:auto;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.6),rgba(0,0,0,0));inset:auto 22% 13% 22%}
+.stage canvas{pointer-events:none}.stage canvas.fxb{filter:blur(1.5px)}
+.stage .body{transform-origin:50% 80%;will-change:transform}
+.stage .body>img{position:absolute;inset:0;width:100%;height:100%}
+.stage.flaskmode .body{transform-origin:50% 84%}
+.stage .rainhue{animation:rainhue 6s linear infinite}@keyframes rainhue{to{filter:hue-rotate(360deg)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <div class="card">
+  <h1>Zoltan's Flask</h1>
+  <p class="sub">Experiment 47: Elastic Compound</p>
+  <div id="flaskStage" class="stage" aria-label="Your flask"></div>
+  <div id="oozeStage" class="stage hidden" aria-label="Your Flubb"></div>
+  <div id="play">
+   <div class="chips" id="chips"></div>
+   <form id="f" autocomplete="off">
+    <input id="pw" placeholder="Type the ingredient your GM names" aria-label="Ingredient name">
+    <button type="submit">Add</button>
+   </form>
+   <div class="note" id="note">Search Zoltan's stores. When you find an ingredient, your GM will tell you its name. Type it here to add it to the flask.</div>
+   <button class="big hidden" id="pour">Pour it into the cauldron!</button>
+  </div>
+  <div id="result" class="hidden">
+   <div class="note" id="rtitle"></div>
+   <ul class="desc" id="rdesc"></ul>
+  </div>
+  <button class="reset" id="reset">Empty the flask and start again</button>
+ </div>
+ <div class="foot"><img src="../../shared/oberon-omega-logo.png" alt="Oberon &amp; Omega">Oberon &amp; Omega · Aelderia · This and That, That and This!</div>
+</div>
+<script>
+const CATS=['aura','heart','skin','ichor','dust','essence'];
+const LABEL={aura:'Aura',heart:'Heart',skin:'Skin',ichor:'Ichor',dust:'Dust',essence:'Essence'};
+const V={
+ichor:{rainbow:['Rainbow Ichor',['rainbowichor']],hard:['Hard Ichor',['hardichor']],spikey:['Spikey Ichor',['spikeyichor','spikyichor']],sharp:['Sharp Ichor',['sharpichor']]},
+dust:{rainbow:['Rainbow Dust',['rainbowdust']],ember:['Ember Dust',['emberdust']],frost:['Frost Dust',['frostdust']],storm:['Storm Dust',['stormdust','staticdust']]},
+heart:{rainbow:['Rainbow Heart',['rainbowheart','rainbowoozeheart']],squishy:['Squishy Heart',['squishyoozeheart','squishyheart']],puffy:['Puffy Heart',['puffyoozeheart','puffyheart']],dense:['Dense Heart',['denseoozeheart','denseheart']]},
+skin:{rainbow:['Rainbow Skin',['rainbowskin']],flexible:['Flexible Skin',['flexibleskin']],plated:['Plated Skin',['platedskin']],crystal:['Crystal Skin',['crystalskin']]},
+aura:{rainbow:['Rainbow Aura',['rainbowaura','rainbowsolvent']],ember:['Ember Aura',['emberaura','embersolvent']],frost:['Frost Aura',['frostaura','frostsolvent']],storm:['Storm Aura',['stormaura','stormsolvent']]},
+essence:{rainbow:['Rainbow Essence',['rainbowessence']],bouncing:['Bouncing Essence',['bouncingessence','bounceessence','purplebounceessence']],sticky:['Sticky Essence',['stickyessence','greengooessence','gooessence']],dividing:['Dividing Essence',['dividingessence','splitteressence','yellowsplitteressence']]}};
+const NOTE={
+ichor:{rainbow:"\"Rainbow ichor! Utterly useless. Gorgeous, though.\"",hard:"\"Hard ichor. It clunks. Ichor shouldn't clunk.\"",spikey:"\"Spikey ichor! Mind your fingers. I didn't.\"",sharp:"\"Sharp ichor. Do NOT lick the spoon.\""},
+dust:{rainbow:"\"Rainbow dust! Pretty. Pointless. Pretty pointless.\"",ember:"\"Ember dust! Warm. Very warm. Ow.\"",frost:"\"Frost dust! Achoo! My eyebrows have frozen.\"",storm:"\"Storm dust! Achoo! Why is my hair standing up?\""},
+heart:{rainbow:"\"A rainbow heart. Adorable. Does absolutely nothing.\"",squishy:"\"A squishy little heart. Bless it.\"",puffy:"\"A puffy heart! Listen to it go.\"",dense:"\"A dense heart. Heavy. Ominous. Marvellous.\""},
+skin:{rainbow:"\"Rainbow skin. Shimmery! Not remotely protective.\"",flexible:"\"Flexible skin. Bends, wobbles, never breaks.\"",plated:"\"Plated skin! Like a tiny jelly knight.\"",crystal:"\"Crystal skin! Not too shiny. Oh, it is too shiny.\""},
+aura:{rainbow:"\"Rainbow aura. Protects against nothing at all, beautifully.\"",ember:"\"Ember aura! Fireproof. Probably.\"",frost:"\"Frost aura! Brr. Excellent for summer.\"",storm:"\"Storm aura! That crackle is perfectly normal.\""},
+essence:{rainbow:"\"Rainbow essence! Oh my. Oh MY.\"",bouncing:"\"Bouncing essence! Not too much life. Too late.\"",sticky:"\"Sticky essence! It's holding my hand. Let go.\"",dividing:"\"Dividing essence! Now there are two of it. Now one.\""}};
+const DESC={
+ichor:{rainbow:"Its base puddles into harmless rainbow goo.",hard:"Its base has set like grey stone.",spikey:"Its base bristles with green spikes.",sharp:"Its base is a pool of red, razor-edged shards."},
+dust:{rainbow:"Rainbow glitter twinkles around it. Pretty, and useless.",ember:"Orange sparks fizz in the air around it.",frost:"Tiny snowflakes swirl around it.",storm:"Purple static crackles around it. Your hair stands on end."},
+heart:{rainbow:"A tiny rainbow heart flutters in its middle.",squishy:"A small pink heart pulses in its middle.",puffy:"A plump red heart thumps away in its middle.",dense:"A huge dark heart pounds in its core. It looks very hard to kill."},
+skin:{rainbow:"Its skin shimmers with a rainbow sheen, and nothing more.",flexible:"A glossy green rim of skin bends with every wobble.",plated:"A hard golden rim of plating edges its skin.",crystal:"A rim of blue crystal glints along its skin."},
+aura:{rainbow:"A faint rainbow halo hangs round it.",ember:"A heat haze ripples around it.",frost:"Icy mist curls off it.",storm:"Little lightning arcs dance around it."},
+essence:{rainbow:"Its whole body swirls with rainbow colours.",bouncing:"It's purple, and it bounces off everything.",sticky:"It's green and gooey, and it sticks to everything.",dividing:"It's yellow, and it keeps splitting in two and joining back up."}};
+const norm=s=>s.toLowerCase().replace(/[^a-z]/g,'');
+const LOOK={};for(const c of CATS)for(const v in V[c])for(const a of V[c][v][1])LOOK[a]=[c,v];
+let S={};try{S=JSON.parse(localStorage.getItem('zoltan-flask-v1')||'{}')||{}}catch(e){S={}}
+const save=()=>{try{localStorage.setItem('zoltan-flask-v1',JSON.stringify(S))}catch(e){}};
+
+const ORDER=['aura','essence','ichor','heart','BASE','FACE','skin','dust'];
+const ANIM={heart:'hrt'};
+const SILE={"bouncing":{"pts":[[0.4828,0.1391],[0.4688,0.1406],[0.4547,0.1422],[0.4406,0.1438],[0.4266,0.1469],[0.4125,0.15],[0.3984,0.1547],[0.3844,0.1594],[0.3703,0.1656],[0.3562,0.1719],[0.3422,0.1797],[0.3281,0.1875],[0.3141,0.1953],[0.3,0.2062],[0.2859,0.2172],[0.2719,0.2297],[0.2578,0.2438],[0.2453,0.2578],[0.2328,0.2719],[0.2234,0.2859],[0.2141,0.3],[0.2047,0.3141],[0.1984,0.3281],[0.1906,0.3422],[0.1844,0.3562],[0.1797,0.3703],[0.1734,0.3844],[0.1672,0.3984],[0.1609,0.4125],[0.1547,0.4266],[0.1469,0.4406],[0.1391,0.4547],[0.1312,0.4688],[0.1234,0.4828],[0.1172,0.4969],[0.1094,0.5109],[0.1047,0.525],[0.1016,0.5391],[0.0984,0.5531],[0.0969,0.5672],[0.0969,0.5812],[0.0984,0.5953],[0.1,0.6094],[0.1031,0.6234],[0.1078,0.6375],[0.1141,0.6516],[0.1219,0.6656],[0.1312,0.6797],[0.1344,0.6938],[0.1203,0.6984],[0.1062,0.7031],[0.0922,0.7109],[0.0781,0.7219],[0.0688,0.7359],[0.0703,0.75],[0.0812,0.7625],[0.0953,0.7703],[0.1094,0.7734],[0.1234,0.7766],[0.1375,0.7781],[0.1516,0.7797],[0.1656,0.7844],[0.1766,0.7953],[0.1781,0.8094],[0.1891,0.8219],[0.2031,0.8297],[0.2172,0.8344],[0.2312,0.8375],[0.2453,0.8391],[0.2594,0.8406],[0.2734,0.8422],[0.2875,0.8422],[0.3016,0.8422],[0.3156,0.8422],[0.3297,0.8422],[0.3438,0.8406],[0.3578,0.8391],[0.3719,0.8375],[0.3859,0.8344],[0.4,0.8312],[0.4141,0.8281],[0.4281,0.825],[0.4422,0.8219],[0.4562,0.8203],[0.4703,0.8188],[0.4844,0.8172],[0.4984,0.8172],[0.5125,0.8188],[0.5266,0.8188],[0.5406,0.8203],[0.5547,0.8234],[0.5688,0.8266],[0.5828,0.8312],[0.5969,0.8344],[0.6109,0.8359],[0.625,0.8391],[0.6391,0.8406],[0.6531,0.8422],[0.6672,0.8422],[0.6812,0.8438],[0.6953,0.8438],[0.7094,0.8422],[0.7234,0.8422],[0.7375,0.8391],[0.7516,0.8375],[0.7656,0.8328],[0.7797,0.8266],[0.7938,0.8172],[0.8,0.8031],[0.8031,0.7891],[0.8172,0.7828],[0.8312,0.7797],[0.8453,0.7781],[0.8594,0.7766],[0.8734,0.7734],[0.8875,0.7719],[0.9016,0.7672],[0.9156,0.7594],[0.925,0.7453],[0.9234,0.7312],[0.9125,0.7172],[0.8984,0.7062],[0.8844,0.7],[0.8703,0.6953],[0.8594,0.6875],[0.8703,0.6734],[0.8781,0.6594],[0.8844,0.6453],[0.8906,0.6312],[0.8938,0.6172],[0.8969,0.6031],[0.8969,0.5891],[0.8984,0.575],[0.8969,0.5609],[0.8953,0.5469],[0.8922,0.5328],[0.8875,0.5188],[0.8812,0.5047],[0.875,0.4906],[0.8672,0.4766],[0.8594,0.4625],[0.85,0.4484],[0.8422,0.4344],[0.8344,0.4203],[0.8281,0.4062],[0.8219,0.3922],[0.8156,0.3781],[0.8109,0.3641],[0.8047,0.35],[0.7984,0.3359],[0.7906,0.3219],[0.7844,0.3078],[0.775,0.2938],[0.7656,0.2797],[0.7547,0.2656],[0.7438,0.2516],[0.7297,0.2375],[0.7156,0.2234],[0.7016,0.2109],[0.6875,0.2],[0.6734,0.1906],[0.6594,0.1828],[0.6453,0.175],[0.6312,0.1672],[0.6172,0.1609],[0.6031,0.1562],[0.5891,0.1516],[0.575,0.1484],[0.5609,0.1453],[0.5469,0.1422],[0.5328,0.1406],[0.5188,0.1406],[0.5047,0.1391],[0.4906,0.1391]],"cx":0.4963,"cy":0.526},"sticky":{"pts":[[0.4828,0.1391],[0.4656,0.1406],[0.4484,0.1438],[0.4312,0.1469],[0.4141,0.15],[0.3969,0.1547],[0.3797,0.1609],[0.3625,0.1688],[0.3453,0.1781],[0.3281,0.1875],[0.3109,0.1984],[0.2938,0.2109],[0.2766,0.225],[0.2594,0.2406],[0.2438,0.2578],[0.2297,0.275],[0.2156,0.2922],[0.2031,0.3094],[0.1922,0.3266],[0.1828,0.3438],[0.175,0.3609],[0.1688,0.3781],[0.1594,0.3953],[0.1469,0.4125],[0.1344,0.4297],[0.125,0.4469],[0.1219,0.4641],[0.1234,0.4812],[0.1281,0.4984],[0.1312,0.5156],[0.1312,0.5328],[0.1312,0.55],[0.1281,0.5672],[0.1234,0.5844],[0.1266,0.6016],[0.1422,0.6],[0.1438,0.5828],[0.1406,0.5656],[0.1391,0.5484],[0.1391,0.5312],[0.1422,0.5141],[0.15,0.5203],[0.1531,0.5375],[0.1547,0.5547],[0.1531,0.5719],[0.1531,0.5891],[0.1516,0.6062],[0.15,0.6234],[0.1469,0.6406],[0.1422,0.6578],[0.1359,0.675],[0.1266,0.6922],[0.1109,0.7016],[0.0938,0.7094],[0.0766,0.7219],[0.0641,0.7391],[0.0672,0.7562],[0.0844,0.7672],[0.1016,0.7719],[0.1188,0.775],[0.1359,0.7766],[0.1531,0.7781],[0.1703,0.7859],[0.1656,0.8031],[0.175,0.8203],[0.1922,0.8297],[0.2094,0.8344],[0.2266,0.8375],[0.2438,0.8391],[0.2609,0.8406],[0.2781,0.8406],[0.2953,0.8406],[0.3125,0.8406],[0.3297,0.8391],[0.3469,0.8359],[0.3641,0.8328],[0.3812,0.8281],[0.3984,0.8188],[0.4156,0.8109],[0.4328,0.8078],[0.45,0.8062],[0.4672,0.8062],[0.4844,0.8078],[0.5,0.8156],[0.5078,0.8312],[0.525,0.8375],[0.5422,0.8406],[0.5594,0.8422],[0.5766,0.8422],[0.5938,0.8422],[0.6109,0.8406],[0.6281,0.8375],[0.6453,0.8281],[0.6625,0.8234],[0.6797,0.8234],[0.6969,0.8266],[0.7141,0.8312],[0.7312,0.8328],[0.7484,0.8328],[0.7656,0.8328],[0.7828,0.8312],[0.8,0.8281],[0.8172,0.8219],[0.8344,0.8125],[0.8406,0.7953],[0.8375,0.7781],[0.8547,0.7734],[0.8719,0.7734],[0.8891,0.7703],[0.9062,0.7672],[0.9234,0.7609],[0.9328,0.7438],[0.925,0.7266],[0.9078,0.7125],[0.8906,0.7047],[0.8734,0.7],[0.8562,0.6953],[0.8391,0.6922],[0.8281,0.6781],[0.8234,0.6609],[0.8219,0.6438],[0.8219,0.6266],[0.825,0.6094],[0.8281,0.5922],[0.8328,0.575],[0.8469,0.5703],[0.8531,0.5875],[0.8562,0.6047],[0.8562,0.6219],[0.8531,0.6391],[0.8484,0.6562],[0.8469,0.6734],[0.8609,0.6859],[0.8766,0.675],[0.875,0.6578],[0.8703,0.6406],[0.8688,0.6234],[0.8688,0.6062],[0.8703,0.5891],[0.8734,0.5719],[0.8797,0.5547],[0.8859,0.5375],[0.8859,0.5203],[0.8844,0.5031],[0.8781,0.4859],[0.8703,0.4688],[0.8609,0.4516],[0.8484,0.4344],[0.8375,0.4172],[0.8281,0.4],[0.8188,0.3828],[0.8109,0.3656],[0.8031,0.3484],[0.7953,0.3312],[0.7859,0.3141],[0.775,0.2969],[0.7641,0.2797],[0.75,0.2625],[0.7344,0.2453],[0.7172,0.2281],[0.7,0.2125],[0.6828,0.1984],[0.6656,0.1875],[0.6484,0.1766],[0.6312,0.1688],[0.6141,0.1609],[0.5969,0.1547],[0.5797,0.15],[0.5625,0.1453],[0.5453,0.1422],[0.5281,0.1406],[0.5109,0.1391],[0.4938,0.1391]],"cx":0.4967,"cy":0.5239},"dividing":{"pts":[[0.4375,0.1422],[0.4219,0.1453],[0.4062,0.15],[0.3906,0.1547],[0.375,0.1594],[0.3594,0.1672],[0.3438,0.175],[0.3281,0.1828],[0.3125,0.1938],[0.2969,0.2047],[0.2812,0.2188],[0.2656,0.2328],[0.2516,0.2484],[0.2391,0.2641],[0.2266,0.2797],[0.2156,0.2953],[0.2062,0.3109],[0.1969,0.3266],[0.1891,0.3422],[0.1812,0.3578],[0.1734,0.3734],[0.1672,0.3891],[0.1594,0.4047],[0.1516,0.4203],[0.1438,0.4359],[0.1359,0.4516],[0.1281,0.4672],[0.1203,0.4828],[0.1125,0.4984],[0.1062,0.5141],[0.1016,0.5297],[0.0984,0.5453],[0.0969,0.5609],[0.0953,0.5766],[0.0969,0.5922],[0.0984,0.6078],[0.1016,0.6234],[0.1078,0.6391],[0.1141,0.6547],[0.1234,0.6703],[0.1344,0.6859],[0.1297,0.6984],[0.1141,0.7031],[0.0984,0.7094],[0.0828,0.7188],[0.0703,0.7328],[0.0688,0.7484],[0.0812,0.7641],[0.0969,0.7703],[0.1125,0.775],[0.1281,0.7766],[0.1438,0.7797],[0.1594,0.7828],[0.175,0.7906],[0.175,0.8062],[0.1844,0.8219],[0.2,0.8312],[0.2156,0.8359],[0.2312,0.8391],[0.2469,0.8406],[0.2625,0.8422],[0.2781,0.8438],[0.2938,0.8438],[0.3094,0.8438],[0.325,0.8422],[0.3406,0.8406],[0.3562,0.8391],[0.3719,0.8359],[0.3875,0.8344],[0.4031,0.8297],[0.4188,0.8266],[0.4344,0.8234],[0.45,0.8203],[0.4656,0.8188],[0.4812,0.8172],[0.4969,0.8172],[0.5125,0.8188],[0.5281,0.8188],[0.5438,0.8219],[0.5594,0.825],[0.575,0.8281],[0.5906,0.8312],[0.6062,0.8344],[0.6219,0.8375],[0.6375,0.8391],[0.6531,0.8422],[0.6688,0.8422],[0.6844,0.8438],[0.7,0.8422],[0.7156,0.8422],[0.7312,0.8406],[0.7469,0.8375],[0.7625,0.8344],[0.7781,0.8266],[0.7938,0.8172],[0.8016,0.8016],[0.8078,0.7875],[0.8234,0.7828],[0.8391,0.7797],[0.8547,0.7781],[0.8703,0.7766],[0.8859,0.7734],[0.9016,0.7688],[0.9172,0.7594],[0.9281,0.7453],[0.925,0.7297],[0.9125,0.7156],[0.8969,0.7062],[0.8812,0.7],[0.8656,0.6953],[0.8656,0.6812],[0.8719,0.6656],[0.8766,0.65],[0.8781,0.6344],[0.8781,0.6188],[0.8766,0.6031],[0.8734,0.5875],[0.8672,0.5719],[0.8609,0.5562],[0.8516,0.5406],[0.8422,0.525],[0.8328,0.5094],[0.8281,0.4938],[0.8266,0.4781],[0.8344,0.4625],[0.85,0.4625],[0.8656,0.4719],[0.8812,0.4734],[0.8969,0.4703],[0.9125,0.4609],[0.9234,0.4453],[0.9266,0.4297],[0.925,0.4141],[0.9188,0.3984],[0.9031,0.3844],[0.8875,0.3797],[0.8719,0.3797],[0.8562,0.3844],[0.8406,0.3969],[0.8297,0.4125],[0.8156,0.4219],[0.8,0.4109],[0.7938,0.3953],[0.7891,0.3797],[0.7844,0.3641],[0.7812,0.3484],[0.7766,0.3328],[0.7703,0.3172],[0.7625,0.3016],[0.7547,0.2859],[0.7453,0.2703],[0.7344,0.2547],[0.7219,0.2391],[0.7078,0.2234],[0.6922,0.2078],[0.6766,0.1953],[0.6609,0.1844],[0.6453,0.175],[0.6297,0.1656],[0.6141,0.1578],[0.5984,0.1531],[0.5828,0.1484],[0.5672,0.1469],[0.5516,0.1469],[0.5359,0.1516],[0.5203,0.1547],[0.5047,0.1516],[0.4891,0.1453],[0.4734,0.1422],[0.4578,0.1422],[0.4422,0.1422]],"cx":0.4937,"cy":0.5262}};
+const SIL={"ooze":{"pts":[[0.4844,0.1391],[0.4672,0.1406],[0.45,0.1438],[0.4328,0.1469],[0.4156,0.15],[0.3984,0.1547],[0.3812,0.1609],[0.3641,0.1688],[0.3469,0.1766],[0.3297,0.1859],[0.3125,0.1969],[0.2953,0.2094],[0.2781,0.2234],[0.2609,0.2406],[0.2453,0.2578],[0.2312,0.275],[0.2188,0.2922],[0.2078,0.3094],[0.1984,0.3266],[0.1906,0.3438],[0.1828,0.3609],[0.1766,0.3781],[0.1688,0.3953],[0.1609,0.4125],[0.1531,0.4297],[0.1438,0.4469],[0.1344,0.4641],[0.125,0.4812],[0.1156,0.4984],[0.1094,0.5156],[0.1031,0.5328],[0.1,0.55],[0.0969,0.5672],[0.0969,0.5844],[0.0984,0.6016],[0.1031,0.6188],[0.1078,0.6359],[0.1156,0.6531],[0.125,0.6703],[0.1375,0.6875],[0.125,0.6969],[0.1078,0.7031],[0.0906,0.7109],[0.0734,0.7266],[0.0688,0.7438],[0.0781,0.7609],[0.0953,0.7703],[0.1125,0.7734],[0.1297,0.7766],[0.1469,0.7797],[0.1641,0.7828],[0.1766,0.7969],[0.1797,0.8141],[0.1969,0.8266],[0.2141,0.8344],[0.2312,0.8375],[0.2484,0.8406],[0.2656,0.8422],[0.2828,0.8422],[0.3,0.8422],[0.3172,0.8422],[0.3344,0.8406],[0.3516,0.8391],[0.3688,0.8375],[0.3859,0.8344],[0.4031,0.8297],[0.4203,0.8266],[0.4375,0.8219],[0.4547,0.8203],[0.4719,0.8188],[0.4891,0.8172],[0.5062,0.8172],[0.5234,0.8188],[0.5406,0.8203],[0.5578,0.8234],[0.575,0.8281],[0.5922,0.8328],[0.6094,0.8359],[0.6266,0.8391],[0.6438,0.8406],[0.6609,0.8422],[0.6781,0.8438],[0.6953,0.8438],[0.7125,0.8422],[0.7297,0.8406],[0.7469,0.8375],[0.7641,0.8328],[0.7812,0.825],[0.7969,0.8125],[0.8,0.7953],[0.8141,0.7828],[0.8312,0.7797],[0.8484,0.7766],[0.8656,0.775],[0.8828,0.7719],[0.9,0.7672],[0.9172,0.7578],[0.925,0.7406],[0.9188,0.7234],[0.9016,0.7094],[0.8844,0.7],[0.8672,0.6938],[0.8625,0.6828],[0.875,0.6656],[0.8828,0.6484],[0.8891,0.6312],[0.8938,0.6141],[0.8969,0.5969],[0.8984,0.5797],[0.8969,0.5625],[0.8938,0.5453],[0.8906,0.5281],[0.8844,0.5109],[0.8766,0.4938],[0.8672,0.4766],[0.8562,0.4594],[0.8453,0.4422],[0.8359,0.425],[0.8281,0.4078],[0.8203,0.3906],[0.8141,0.3734],[0.8062,0.3562],[0.8,0.3391],[0.7906,0.3219],[0.7812,0.3047],[0.7703,0.2875],[0.7594,0.2703],[0.7453,0.2531],[0.7281,0.2359],[0.7109,0.2188],[0.6938,0.2047],[0.6766,0.1938],[0.6594,0.1828],[0.6422,0.1734],[0.625,0.1656],[0.6078,0.1578],[0.5906,0.1531],[0.5734,0.1484],[0.5562,0.1438],[0.5391,0.1422],[0.5219,0.1406],[0.5047,0.1391],[0.4875,0.1391]],"cx":0.4963,"cy":0.526,"top":0.1391,"bot":0.8438,"l":0.0688,"r":0.925},"flask":{"pts":[[0.475,0.1279],[0.46,0.1286],[0.445,0.1293],[0.43,0.1307],[0.415,0.1321],[0.4,0.1343],[0.385,0.1386],[0.37,0.1479],[0.365,0.1629],[0.3643,0.1779],[0.3686,0.1929],[0.3821,0.2043],[0.3964,0.2143],[0.4,0.2293],[0.4007,0.2443],[0.4007,0.2593],[0.4007,0.2743],[0.4007,0.2893],[0.4007,0.3043],[0.4007,0.3193],[0.4,0.3343],[0.3964,0.3493],[0.3886,0.3643],[0.38,0.3793],[0.3721,0.3943],[0.3636,0.4093],[0.355,0.4243],[0.3464,0.4393],[0.3379,0.4543],[0.3293,0.4693],[0.3214,0.4843],[0.3129,0.4993],[0.3043,0.5143],[0.2957,0.5293],[0.2879,0.5443],[0.2793,0.5593],[0.2707,0.5743],[0.2629,0.5893],[0.255,0.6043],[0.2464,0.6193],[0.2379,0.6343],[0.2293,0.6493],[0.2214,0.6643],[0.2136,0.6793],[0.2071,0.6943],[0.2029,0.7093],[0.2014,0.7243],[0.2014,0.7393],[0.205,0.7543],[0.2114,0.7693],[0.2214,0.7843],[0.2357,0.7986],[0.2507,0.8086],[0.2657,0.8157],[0.2807,0.8214],[0.2957,0.8257],[0.3107,0.8286],[0.3257,0.8307],[0.3407,0.8329],[0.3557,0.835],[0.3707,0.8364],[0.3857,0.8379],[0.4007,0.8386],[0.4157,0.8393],[0.4307,0.84],[0.4457,0.8407],[0.4607,0.8414],[0.4757,0.8414],[0.4907,0.8421],[0.5057,0.8421],[0.5207,0.8414],[0.5357,0.8414],[0.5507,0.8407],[0.5657,0.84],[0.5807,0.84],[0.5957,0.8386],[0.6107,0.8379],[0.6257,0.8364],[0.6407,0.835],[0.6557,0.8336],[0.6707,0.8314],[0.6857,0.8293],[0.7007,0.8257],[0.7157,0.8221],[0.7307,0.8171],[0.7457,0.81],[0.7607,0.8007],[0.775,0.7871],[0.7857,0.7721],[0.7929,0.7571],[0.7964,0.7421],[0.7979,0.7271],[0.7964,0.7121],[0.7921,0.6971],[0.7871,0.6821],[0.78,0.6671],[0.7714,0.6521],[0.7636,0.6371],[0.755,0.6221],[0.7464,0.6071],[0.7379,0.5921],[0.7293,0.5771],[0.7207,0.5621],[0.7121,0.5471],[0.7036,0.5321],[0.695,0.5171],[0.6864,0.5021],[0.6779,0.4871],[0.6693,0.4721],[0.6614,0.4571],[0.6536,0.4421],[0.645,0.4271],[0.6371,0.4121],[0.6293,0.3971],[0.6207,0.3821],[0.6129,0.3671],[0.6043,0.3521],[0.5993,0.3371],[0.5986,0.3221],[0.5986,0.3071],[0.5986,0.2921],[0.5986,0.2771],[0.5986,0.2621],[0.5986,0.2471],[0.5993,0.2321],[0.6021,0.2171],[0.6143,0.2057],[0.6293,0.1957],[0.6343,0.1807],[0.635,0.1657],[0.6307,0.1507],[0.6171,0.1393],[0.6021,0.135],[0.5871,0.1329],[0.5721,0.1314],[0.5571,0.13],[0.5421,0.1293],[0.5271,0.1286],[0.5121,0.1279],[0.4971,0.1279],[0.4821,0.1279]],"cx":0.4994,"cy":0.5548,"top":0.1279,"bot":0.8421}};
+function retry(im){const n=+(im.dataset.n||0)+1;im.dataset.n=n;if(n>5){im.style.visibility='hidden';return}
+ const base=im.getAttribute('src').split('?')[0];setTimeout(()=>{im.src=base+'?r='+n+'-'+Date.now()},400*n)}
+const IMG=(src,cls='')=>`<img class="${cls}" src="img/${src}.webp" alt="" onerror="retry(this)">`;
+
+/* ---------- living effects: one clock drives everything ---------- */
+const FX=(()=>{const P=2.6;let S=null,raf=0;
+ const COL={ember:[[255,120,30],[255,200,60],[255,70,20]],frost:[[120,200,255],[220,245,255],[80,150,255]],storm:[[170,90,255],[230,200,255],[120,60,255]],rainbow:null};
+ const hue=(t,o)=>{const h=((t*60+o)%360);return `hsl(${h},95%,62%)`};
+ const rgba=(c,a)=>`rgba(${c[0]},${c[1]},${c[2]},${a})`;
+ function pick(v,i,t){if(v==='rainbow')return null;const p=COL[v];return p[i%p.length]}
+ function path(ctx,pts,W){ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p[0]*W,p[1]*W):ctx.moveTo(p[0]*W,p[1]*W));ctx.closePath()}
+ function attach(el,m,st){const b=el.querySelector('.fxb'),f=el.querySelector('.fxf'),l=el.querySelector('.fxl'),body=el.querySelector('.body');
+  S={el,m,st,b,f,l,body,heart:body.querySelector('img.hrt'),sil:m==='ooze'?(SILE[(st.essence&&st.essence!=='rainbow')?st.essence:'bouncing']):SIL[m],parts:[],spark:[],bolts:[],lastBolt:0,t0:performance.now()};
+  size();seed();if(!raf)raf=requestAnimationFrame(loop)}
+ function size(){if(!S)return;const r=S.el.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);S.W=r.width;[S.b,S.f,S.l].forEach(c=>{c.width=r.width*d;c.height=r.height*d;c.getContext('2d').setTransform(d,0,0,d,0,0)})}
+ addEventListener('resize',size);
+ function rpt(){const p=S.sil.pts;return p[Math.floor(Math.random()*p.length)]}
+ function seed(){const {st}=S;S.parts=[];S.spark=[];
+  if(st.aura){for(let i=0;i<(st.aura==='frost'?46:st.aura==='ember'?110:60);i++)S.parts.push(newPart(true))}
+  if(st.dust){for(let i=0;i<70;i++)S.spark.push(newSpark(true))}}
+ function newPart(init){const p=rpt(),a=st().aura,cx=S.sil.cx,cy=S.sil.cy,dx=p[0]-cx,dy=p[1]-cy,L=Math.hypot(dx,dy)||1;
+  return {x:p[0]+dx/L*0.02,y:p[1]+dy/L*0.02,nx:dx/L,ny:dy/L,ang:Math.atan2(dy,dx),rad:L+0.03+Math.random()*0.08,life:init?Math.random():0,sp:0.4+Math.random()*0.8,sz:0.5+Math.random(),i:Math.floor(Math.random()*3),o:Math.random()*360}}
+ function newSpark(init){const a=Math.random()*Math.PI*2,r=0.12+Math.random()*0.36;return {x:0.5+Math.cos(a)*r,y:S.sil.cy-0.02+Math.sin(a)*r*0.95,vx:(Math.random()-.5)*0.01,vy:-0.006-Math.random()*0.012,ph:Math.random()*6.28,tw:2+Math.random()*4,sz:0.6+Math.random()*1.2,life:init?Math.random():0,i:Math.floor(Math.random()*3),o:Math.random()*360}}
+ const st=()=>S.st;
+ function loop(now){raf=requestAnimationFrame(loop);if(!S||!S.el.isConnected||S.el.classList.contains('hidden')||!S.W)return;
+  const t=(now-S.t0)/1000,ph=(t%P)/P*Math.PI*2,s=Math.sin(ph),W=S.W,ooze=S.m==='ooze';
+  /* body: the whole creature squashes, stretches and sways as one; the flask bobs and tilts */
+  const sx=ooze?1+0.045*s:1+0.006*s,sy=ooze?1-0.05*s:1-0.006*s,rot=ooze?Math.sin(ph*0.5)*2.2:Math.sin(ph*0.5)*1.4,ty=ooze?0:-1.2*Math.max(0,s)*W/300;
+  const tf=`translateY(${ty}px) rotate(${rot}deg) scale(${sx},${sy})`;S.body.style.transform=tf;
+  if(S.heart){const hb=1+0.07*Math.max(0,Math.sin(ph*2))**3;S.heart.style.transformOrigin=`50% ${ooze?58:55}%`;S.heart.style.transform=`scale(${hb})`}
+  const ox=W*0.5,oy=W*(ooze?0.8:0.84);
+  const xf=c=>{c.save();c.translate(ox,oy+ty);c.rotate(rot*Math.PI/180);c.scale(sx,sy);c.translate(-ox,-oy)};
+  drawBack(t,s,W,xf);drawLiquid(t,s,W,xf);drawFront(t,s,W,xf);if(ooze)drawFlubb(t,s,W,xf,ph)}
+ function drawBack(t,s,W,xf){const c=S.b.getContext('2d');c.clearRect(0,0,W,W);const a=S.st.aura;if(!a)return;
+  xf(c);c.globalCompositeOperation='lighter';const pulse=0.75+0.25*s;
+  /* glow hugging the real silhouette */
+  for(let k=0;k<3;k++){path(c,S.sil.pts,W);c.lineJoin='round';c.lineWidth=W*(0.05+k*0.04)*(0.9+0.15*s);
+   c.strokeStyle=a==='rainbow'?hue(t*1.5,k*40).replace('62%)',`62%,${0.22*pulse})`).replace('hsl','hsla'):rgba(COL[a][k===2?0:k],0.22*pulse);c.shadowColor=a==='rainbow'?hue(t,0):rgba(COL[a][0],1);c.shadowBlur=W*0.06;c.stroke()}
+  c.shadowBlur=0;
+  for(const p of S.parts){p.life+=0.006*p.sp;if(p.life>1)Object.assign(p,newPart(false));
+   const L=p.life,fade=Math.sin(L*Math.PI),col=a==='rainbow'?null:COL[a][p.i];let x,y,r;
+   if(a==='ember'){x=p.x+Math.sin(t*6+p.o)*0.008+p.nx*L*0.03;y=p.y-L*0.22;r=W*0.03*p.sz*(1-L*0.5);
+     const g=c.createRadialGradient(x*W,y*W,0,x*W,y*W,r*2.2);g.addColorStop(0,rgba(COL.ember[1],0.9*fade));g.addColorStop(0.4,rgba(col,0.55*fade));g.addColorStop(1,rgba(col,0));c.fillStyle=g;c.beginPath();c.ellipse(x*W,y*W,r*1.2,r*2.2,0,0,7);c.fill()}
+   else if(a==='frost'){const an=p.ang+t*0.35*p.sp+L*0.8,rr=p.rad+Math.sin(t+p.o)*0.01;x=S.sil.cx+Math.cos(an)*rr*1.02;y=S.sil.cy+Math.sin(an)*rr*1.05;r=W*0.008*p.sz;
+     c.fillStyle=rgba(col,0.85*fade);c.beginPath();c.arc(x*W,y*W,r,0,7);c.fill();
+     if(p.i===1){c.strokeStyle=rgba(COL.frost[1],0.8*fade);c.lineWidth=1;c.save();c.translate(x*W,y*W);c.rotate(t*0.6+p.o);for(let j=0;j<3;j++){c.rotate(Math.PI/3);c.beginPath();c.moveTo(-r*2.6,0);c.lineTo(r*2.6,0);c.stroke()}c.restore()}}
+   else if(a==='storm'){const an=p.ang+t*0.6*p.sp;x=S.sil.cx+Math.cos(an)*p.rad;y=S.sil.cy+Math.sin(an)*p.rad;r=W*0.006*p.sz;c.fillStyle=rgba(col,0.9*fade);c.beginPath();c.arc(x*W,y*W,r,0,7);c.fill()}
+   else {const an=p.ang+t*0.5*p.sp;x=S.sil.cx+Math.cos(an)*p.rad;y=S.sil.cy+Math.sin(an)*p.rad*1.05;r=W*0.012*p.sz;c.fillStyle=hue(t*2,p.o).replace('hsl','hsla').replace('62%)',`62%,${0.8*fade})`);c.beginPath();c.arc(x*W,y*W,r,0,7);c.fill()}}
+  if(a==='storm'){if(t-S.lastBolt>0.09+Math.random()*0.25){S.lastBolt=t;S.bolts.push({a:rpt(),life:1,seg:mkBolt()})}
+   for(const bo of S.bolts){bo.life-=0.08;c.strokeStyle=a==='rainbow'?hue(t*3,0):rgba(COL.storm[1],bo.life);c.lineWidth=W*0.009*bo.life+1;c.shadowColor=rgba(COL.storm[0],1);c.shadowBlur=W*0.03;c.beginPath();bo.seg.forEach((q,i)=>i?c.lineTo(q[0]*W,q[1]*W):c.moveTo(q[0]*W,q[1]*W));c.stroke()}
+   S.bolts=S.bolts.filter(b=>b.life>0);c.shadowBlur=0}
+  /* keep the aura OUTSIDE the body so it never smears over it */
+  c.globalCompositeOperation='destination-out';path(c,S.sil.pts,W);c.fillStyle='rgba(0,0,0,.85)';c.fill();
+  c.restore();c.globalCompositeOperation='source-over'}
+ function mkBolt(){const p=rpt(),cx=S.sil.cx,cy=S.sil.cy,dx=p[0]-cx,dy=p[1]-cy,L=Math.hypot(dx,dy),nx=dx/L,ny=dy/L;const seg=[[p[0]+nx*0.01,p[1]+ny*0.01]];let x=seg[0][0],y=seg[0][1];
+  const tx=-ny,ty=nx,dir=Math.random()<.5?1:-1;for(let i=0;i<8;i++){x+=tx*dir*0.04+nx*(Math.random()-.3)*0.04;y+=ty*dir*0.035+ny*(Math.random()-.3)*0.04;seg.push([x,y])}return seg}
+ function drawFront(t,s,W,xf){const c=S.f.getContext('2d');c.clearRect(0,0,W,W);const d=S.st.dust;
+  /* flask: bubbles rise through the liquid */
+  if(S.m==='flask'&&S.st.essence){xf(c);S.bub=S.bub||Array.from({length:14},()=>({x:0.38+Math.random()*0.24,y:0.82-Math.random()*0.3,v:0.0015+Math.random()*0.002,r:0.004+Math.random()*0.008}));
+   for(const b of S.bub){b.y-=b.v;b.x+=Math.sin(t*3+b.r*900)*0.0006;if(b.y<0.56){b.y=0.82;b.x=0.36+Math.random()*0.28}
+    c.strokeStyle='rgba(255,255,255,.55)';c.lineWidth=1;c.beginPath();c.arc(b.x*W,b.y*W,b.r*W,0,7);c.stroke()}c.restore()}
+  if(!d)return;c.globalCompositeOperation='lighter';
+  for(const p of S.spark){p.life+=0.004;p.x+=p.vx*0.1+Math.sin(t+p.ph)*0.0004;p.y+=p.vy*0.1;if(p.life>1||p.y<0.05)Object.assign(p,newSpark(false));
+   const tw=Math.max(0,Math.sin(t*p.tw+p.ph))**4*Math.sin(p.life*Math.PI),r=W*0.02*p.sz*(0.4+tw);
+   const col=d==='rainbow'?null:COL[d][p.i];const fs=d==='rainbow'?hue(t*2,p.o).replace('hsl','hsla').replace('62%)',`62%,${tw})`):rgba(col,tw);
+   c.fillStyle=fs;c.beginPath();c.arc(p.x*W,p.y*W,r*0.35,0,7);c.fill();
+   c.strokeStyle=fs;c.lineWidth=Math.max(1,r*0.12);c.beginPath();c.moveTo(p.x*W-r,p.y*W);c.lineTo(p.x*W+r,p.y*W);c.moveTo(p.x*W,p.y*W-r);c.lineTo(p.x*W,p.y*W+r);c.stroke()}
+  c.globalCompositeOperation='source-over'}
+
+ /* ---------- colours of every ingredient, for the flask liquid ---------- */
+ const IC={aura:{ember:[255,122,40],frost:[143,208,255],storm:[160,112,255]},heart:{squishy:[255,143,184],puffy:[255,90,122],dense:[196,16,46]},
+  skin:{flexible:[111,220,111],plated:[224,176,64],crystal:[159,220,255]},ichor:{hard:[160,160,160],spikey:[96,192,64],sharp:[224,64,64]},
+  dust:{ember:[255,176,80],frost:[224,244,255],storm:[192,160,255]},essence:{bouncing:[176,64,255],sticky:[126,224,58],dividing:[255,208,32]}};
+ const MASK=new Image();MASK.src='img/flask-liquid-mask.png';
+ function liqColour(t){let r=0,g=0,b=0,n=0,rain=0;for(const c in IC){const v=S.st[c];if(!v)continue;if(v==='rainbow'){rain++;continue}const k=IC[c][v];r+=k[0];g+=k[1];b+=k[2];n++}
+  if(!n&&!rain)return null;if(!n)return `hsl(${(t*60)%360},90%,60%)`;if(rain){const h=(t*60)%360;return `color-mix(in srgb, rgb(${r/n|0},${g/n|0},${b/n|0}) 70%, hsl(${h},90%,60%))`}return `rgb(${r/n|0},${g/n|0},${b/n|0})`}
+ function drawLiquid(t,s,W,xf){const c=S.l.getContext('2d');c.clearRect(0,0,W,W);if(S.m!=='flask'||!MASK.complete)return;
+  const ord=S.st.order||CATS.filter(k=>S.st[k]);const L=ord.filter(k=>S.st[k]);const n=L.length;if(!n)return;
+  const top=0.84-(0.84-0.30)*n/6;S.lvl=S.lvl==null?top:S.lvl+(top-S.lvl)*0.04;const band=(0.84-S.lvl)/n;
+  const o=S.off||(S.off=document.createElement('canvas'));o.width=W;o.height=W;const x=o.getContext('2d');
+  L.map((k,j)=>[k,j]).reverse().forEach(([k,j])=>{const v=S.st[k],col=v==='rainbow'?`hsl(${(t*60+j*50)%360},90%,60%)`:`rgb(${IC[k][v].join(',')})`;const y0=S.lvl+band*(n-1-j);
+   x.fillStyle=col;x.beginPath();x.moveTo(0,W);for(let i=0;i<=40;i++){const px=i/40;x.lineTo(px*W,(y0+Math.sin(t*2.4+px*7+j)*0.007+Math.sin(t*1.3+px*3+j*2)*0.005)*W)}x.lineTo(W,W);x.closePath();x.fill()});
+  const g=x.createLinearGradient(0,S.lvl*W,0,0.86*W);g.addColorStop(0,'rgba(255,255,255,.35)');g.addColorStop(.12,'rgba(255,255,255,0)');g.addColorStop(1,'rgba(0,0,0,.3)');x.fillStyle=g;x.fillRect(0,0,W,W);
+  x.globalCompositeOperation='destination-in';x.drawImage(MASK,0,0,W,W);
+  xf(c);c.globalAlpha=.82;c.drawImage(o,0,0);c.globalAlpha=1;
+  if(S.st.heart){const hc=S.st.heart==='rainbow'?`hsl(${(t*80)%360},95%,65%)`:{squishy:'#ff9cc0',puffy:'#ff5a7a',dense:'#e01840'}[S.st.heart],hb=1+0.12*Math.max(0,Math.sin(t*5))**3,hy=Math.max(S.lvl+0.06,0.62);
+   c.globalCompositeOperation='lighter';c.shadowColor=hc;c.shadowBlur=W*.05;c.fillStyle=hc;heartP(c,W*.5,W*hy,W*.05*hb);c.fill();c.shadowBlur=0;c.globalCompositeOperation='source-over'}
+  c.restore()}
+ function heartP(c,x,y,r){c.beginPath();c.moveTo(x,y+r*.9);c.bezierCurveTo(x-r*1.6,y-r*.2,x-r*.7,y-r*1.4,x,y-r*.45);c.bezierCurveTo(x+r*.7,y-r*1.4,x+r*1.6,y-r*.2,x,y+r*.9);c.closePath()}
+ /* ---------- painted Flubb: heart glowing inside, skin, ichor, jelly shine ---------- */
+ function bodyClip(c,W){const p=S.sil.pts;c.beginPath();p.forEach((q,i)=>i?c.lineTo(q[0]*W,q[1]*W):c.moveTo(q[0]*W,q[1]*W));c.closePath();c.clip()}
+ function drawFlubb(t,s,W,xf,ph){const c=S.l.getContext('2d'),st=S.st,rh=h=>`hsl(${(t*70+h)%360},95%,62%)`;
+  const im=S.body.querySelector('img');if(!im||!im.complete)return;im.style.opacity=0;
+  const allR=CATS.every(k=>st[k]==='rainbow');
+  xf(c);if(st.essence==='rainbow'&&!allR)c.filter=`hue-rotate(${(t*60)%360}deg)`;c.drawImage(im,0,0,W,W);c.filter='none';                       // the painting itself, so every effect is locked to it
+  // everything below is painted INSIDE the Flubb's own shape: nothing floats off the edge
+  const inside=()=>{c.save();c.globalCompositeOperation='source-atop'};
+  // jelly shine sweeping across
+  inside();const sx=((t*0.25)%1.6-0.3)*W,g=c.createLinearGradient(sx-W*.15,0,sx+W*.15,W*.3);g.addColorStop(0,'rgba(255,255,255,0)');g.addColorStop(.5,'rgba(255,255,255,.18)');g.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=g;c.fillRect(0,0,W,W);c.restore();
+  // skin
+  if(st.skin==='plated'){inside();const pg=c.createLinearGradient(0,W*.12,0,W*.62);pg.addColorStop(0,'rgba(255,215,110,.55)');pg.addColorStop(.35,'rgba(255,200,90,.18)');pg.addColorStop(1,'rgba(255,200,90,0)');c.fillStyle=pg;c.fillRect(0,0,W,W);
+    c.globalCompositeOperation='source-atop';c.strokeStyle='rgba(255,230,150,.28)';c.lineWidth=1.2;const r=W*.045;
+    for(let y=W*.14;y<W*.6;y+=r*1.5)for(let x=W*.08+((y/(r*1.5))%2)*r*.87;x<W*.94;x+=r*1.73){c.beginPath();for(let k=0;k<6;k++){const an=k*Math.PI/3+Math.PI/6;c[k?'lineTo':'moveTo'](x+Math.cos(an)*r,y+Math.sin(an)*r)}c.closePath();c.stroke()}
+    const gl=(t*0.4)%1.4-0.2;c.fillStyle='rgba(255,240,180,.35)';c.fillRect(0,W*(.12+gl*.5),W,W*.02);c.restore()}
+  if(st.skin==='crystal'){inside();S.cry=S.cry||Array.from({length:16},()=>{const q=S.sil.pts[Math.floor(Math.random()*S.sil.pts.length)];return [q[0]+(S.sil.cx-q[0])*(.06+Math.random()*.12),q[1]+(S.sil.cy-q[1])*(.06+Math.random()*.12),Math.random()*6]}).filter(q=>q[1]<.72);
+    for(const [x,y,o] of S.cry){const tw=Math.max(0,Math.sin(t*2.2+o)),r=W*.04*(.6+tw*.6);c.fillStyle=`rgba(210,245,255,${.4+.55*tw})`;c.beginPath();c.moveTo(x*W,y*W-r);c.lineTo(x*W+r*.45,y*W);c.lineTo(x*W,y*W+r*.55);c.lineTo(x*W-r*.45,y*W);c.closePath();c.fill();
+     c.strokeStyle=`rgba(255,255,255,${.6*tw})`;c.lineWidth=1.5;c.beginPath();c.moveTo(x*W-r*.9,y*W);c.lineTo(x*W+r*.9,y*W);c.moveTo(x*W,y*W-r*.9);c.lineTo(x*W,y*W+r*.9);c.stroke()}c.restore()}
+  if(st.skin==='flexible'){inside();for(let k=0;k<3;k++){const yy=(.2+k*.17+Math.sin(t*1.8+k)*.03)*W;const fg=c.createLinearGradient(0,yy-W*.03,0,yy+W*.03);fg.addColorStop(0,'rgba(170,255,170,0)');fg.addColorStop(.5,'rgba(200,255,200,.32)');fg.addColorStop(1,'rgba(170,255,170,0)');c.fillStyle=fg;c.beginPath();c.moveTo(0,yy);for(let i=0;i<=30;i++){const x=i/30;c.lineTo(x*W,yy+Math.sin(t*3+x*9+k)*W*.012)}c.lineTo(W,yy+W*.04);c.lineTo(0,yy+W*.04);c.fill()}c.restore()}
+  if(st.skin==='rainbow'&&!allR){inside();c.globalAlpha=.22;const rg=c.createLinearGradient(0,0,W,W);for(let i=0;i<=6;i++)rg.addColorStop(i/6,rh(i*60));c.fillStyle=rg;c.fillRect(0,0,W,W);c.restore()}
+  // ichor: soaks into the puddle at its base
+  if(st.ichor&&st.ichor!=='rainbow'){inside();c.beginPath();c.rect(0,W*.73,W,W*.2);c.clip();
+    const cc={hard:'125,125,130',spikey:'60,200,60',sharp:'235,30,45'}[st.ichor];const ig=c.createLinearGradient(0,W*.72,0,W*.79);ig.addColorStop(0,`rgba(${cc},0)`);ig.addColorStop(1,`rgba(${cc},1)`);const o=S.ichC||(S.ichC=document.createElement('canvas'));o.width=o.height=Math.round(W);const ox=o.getContext('2d');ox.drawImage(im,0,0,W,W);ox.globalCompositeOperation=st.ichor==='hard'?'saturation':'color';ox.fillStyle=ig;ox.fillRect(0,W*.72,W,W*.2);ox.globalCompositeOperation='destination-in';ox.drawImage(im,0,0,W,W);ox.globalCompositeOperation='destination-in';const mg=ox.createLinearGradient(0,W*.72,0,W*.79);mg.addColorStop(0,'rgba(0,0,0,0)');mg.addColorStop(1,'rgba(0,0,0,.85)');ox.fillStyle=mg;ox.fillRect(0,0,W,W);c.drawImage(o,0,0,W,W);
+    S.gl=S.gl||Array.from({length:30},()=>[.1+Math.random()*.8,.76+Math.random()*.08,Math.random()*6]);
+    for(const [x,y,o] of S.gl){const tw=Math.max(0,Math.sin(t*2.5+o));
+      if(st.ichor==='hard'){c.fillStyle=`rgba(${90+tw*60},${90+tw*60},${95+tw*60},.9)`;c.beginPath();c.ellipse(x*W,y*W,W*.016,W*.009,o,0,7);c.fill();c.fillStyle=`rgba(255,255,255,${.25+.4*tw})`;c.beginPath();c.ellipse(x*W-W*.004,y*W-W*.003,W*.005,W*.0025,o,0,7);c.fill()}
+      else{const r=W*.02*(.5+tw);c.fillStyle=st.ichor==='sharp'?`rgba(255,${120+tw*100},${120+tw*100},${.4+.5*tw})`:`rgba(${150+tw*80},255,${120+tw*60},${.4+.5*tw})`;c.beginPath();c.moveTo(x*W,y*W-r*1.4);c.lineTo(x*W+r*.4,y*W);c.lineTo(x*W,y*W+r*.3);c.lineTo(x*W-r*.4,y*W);c.closePath();c.fill()}}
+    c.restore()}
+  // heart, glowing through the jelly
+  if(st.heart&&!allR){const hc=st.heart==='rainbow'?rh(0):{squishy:'#ff9cc0',puffy:'#ff5a7a',dense:'#d0103a'}[st.heart],sz={squishy:.045,puffy:.055,dense:.065,rainbow:.055}[st.heart],hb=1+0.14*Math.max(0,Math.sin(ph*2))**3;
+   inside();c.globalAlpha=.85;c.shadowColor=hc;c.shadowBlur=W*.06;c.fillStyle=hc;heartP(c,W*.5,W*.665,W*sz*hb);c.fill();c.globalCompositeOperation='lighter';c.globalAlpha=.3;c.fill();c.shadowBlur=0;c.globalAlpha=.5;c.fillStyle='rgba(255,255,255,.7)';c.beginPath();c.ellipse(W*.5-W*sz*hb*.45,W*.665-W*sz*hb*.35,W*sz*.18,W*sz*.1,-.6,0,7);c.fill();c.restore()}
+  c.restore()}
+ return {attach}})();
+
+function render(el,m,st){const anyR=CATS.some(c=>st[c]==='rainbow');
+ const ess=(st.essence&&st.essence!=='rainbow')?st.essence:'bouncing';
+ const allR=CATS.every(c=>st[c]==='rainbow');
+ const body=m==='flask'?IMG('flask-blank'):allR?IMG('rainbow-pet'):IMG(`flubb-${ess}-${anyR?'happy':'angry'}`,st.essence==='rainbow'?'rainhue':'');
+ el.classList.toggle('flaskmode',m==='flask');
+ el.innerHTML=`<div class="shadow"></div><canvas class="fxb"></canvas><canvas class="fxl"></canvas><div class="body">${body}</div><canvas class="fxf"></canvas>`;
+ FX.attach(el,m,st)}
+(function preload(){const L=['flask-blank','rainbow-pet','flask-liquid-mask'];
+ for(const e of ['bouncing','sticky','dividing'])for(const f of ['angry','happy'])L.push('flubb-'+e+'-'+f);
+ let i=0;const next=()=>{if(i>=L.length)return;const im=new Image(),src=L[i++];let t=0;
+  im.onload=next;im.onerror=()=>{if(++t<4)setTimeout(()=>{im.src=`img/${src}.webp?p=${t}`},500*t);else next()};im.src=`img/${src}.${src==='flask-liquid-mask'?'png':'webp'}`};
+ for(let k=0;k<4;k++)next()})();
+const $=id=>document.getElementById(id);
+function chips(){$('chips').innerHTML=CATS.map(c=>S[c]?`<div class="chip done"><b>${LABEL[c]}</b>${V[c][S[c]][0]}</div>`:`<div class="chip"><b>${LABEL[c]}</b>?</div>`).join('')}
+function note(t,bad){const n=$('note');n.textContent=t;n.className='note'+(bad?' bad':'')}
+function refresh(){chips();render($('flaskStage'),'flask',S);const all=CATS.every(c=>S[c]);$('pour').classList.toggle('hidden',!all||S.poured);$('f').classList.toggle('hidden',all);if(S.poured)showResult(false)}
+$('f').addEventListener('submit',e=>{e.preventDefault();const raw=$('pw').value,k=norm(raw);
+ if(!k){note('Type the name your GM gave you first.',true);return}
+ const hit=LOOK[k];if(!hit){note('Zoltan squints at the label. "That\'s not one of mine. Check the name with your GM."',true);return}
+ const [c,v]=hit;if(S[c]){note(`You've already added the ${LABEL[c]}. Zoltan only keeps one jar of each.`,true);return}
+ S[c]=v;S.order=(S.order||[]).filter(k=>k!==c).concat(c);save();$('pw').value='';note(NOTE[c][v]);refresh();
+ if(CATS.every(x=>S[x]))note('All six are in. Something in the flask just blinked. Pour it into the cauldron!')});
+$('pw').addEventListener('input',()=>{if($('note').classList.contains('bad'))note('Type the ingredient your GM names.')});
+$('pour').addEventListener('click',()=>{const fs=$('flaskStage');fs.classList.add('shake');$('pour').classList.add('hidden');note('The bubbles stop. Everything goes very quiet...');
+ setTimeout(()=>{fs.classList.remove('shake');S.poured=true;save();showResult(true)},1900)});
+function showResult(anim){const rain=CATS.every(c=>S[c]==='rainbow');$('flaskStage').classList.add('hidden');const os=$('oozeStage');os.classList.remove('hidden');
+ if(rain){render(os,'ooze',S);os.classList.add('pop')}
+ else{render(os,'ooze',S);if(anim)os.classList.add('pop')}
+ 
+ $('play').classList.add('hidden');$('result').classList.remove('hidden');
+ $('rtitle').textContent=rain?'A tiny rainbow blob climbs over the rim, blinks, squeaks... and bounces straight into your arms. It has chosen you.':'Something translucent and thoroughly gelatinous climbs over the rim. Your Flubb is loose! Your GM has its stats. Good luck.';
+ $('rdesc').innerHTML=rain?'<li>It is harmless and very affectionate.</li><li>It talks in squeaks, colour changes and bounces.</li><li>It wants to come home with you.</li>':['essence','heart','skin','ichor','dust','aura'].map(c=>`<li>${DESC[c][S[c]]}</li>`).join('')}
+let armed=false;$('reset').addEventListener('click',()=>{if(!armed){armed=true;$('reset').textContent='Tap again to empty the flask';setTimeout(()=>{armed=false;$('reset').textContent='Empty the flask and start again'},4000);return}
+ S={};save();armed=false;$('reset').textContent='Empty the flask and start again';$('result').classList.add('hidden');$('play').classList.remove('hidden');$('oozeStage').className='stage hidden';$('flaskStage').classList.remove('hidden');note('Fresh flask. Search Zoltan\'s stores and type each ingredient your GM names.');refresh()});
+refresh();
+</script>
+</body>
+</html>

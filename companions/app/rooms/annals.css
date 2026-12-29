@@ -1,0 +1,163 @@
+/* Annals of History: aged parchment, ink and candlelight. */
+body[data-scene~="annals"]{background:#2a2116}
+.room-annals{color:#2a2116;background:radial-gradient(ellipse at 50% 0%,#fbf1d8 0%,#e8d6ad 60%,#d4bd8c 100%)}
+.an-scroll{width:150px;height:60px;margin:0 auto 10px;border-radius:8px;background:linear-gradient(90deg,#b8945a,#f3e4bf 15%,#f3e4bf 85%,#b8945a);box-shadow:0 4px 10px #5a372055;position:relative}
+.an-scroll::before,.an-scroll::after{content:"";position:absolute;top:-6px;bottom:-6px;width:14px;border-radius:7px;background:#6b4429}
+.an-scroll::before{left:-6px}.an-scroll::after{right:-6px}
+.room-annals > .room-hero{padding-top:0}
+.an-hero-pic{display:block;width:calc(100% + 32px);margin:0 -16px -18px;max-height:min(46vh,420px);aspect-ratio:3/2;object-fit:cover;object-position:50% 40%;-webkit-mask-image:linear-gradient(#000 70%,#0000);mask-image:linear-gradient(#000 70%,#0000)}
+.room-annals .room-section{background:#f6ead0cc;border:1px solid #c9b183}
+.room-annals .card{--panel:#fbf4e3;--ink:#2a2116;--soft:#6b5a43;--bg:#f1e6cc;--line:#d9c79f}
+.room-annals .room-body{padding-bottom:40px}
+.room-annals .room-section h2{color:#4a2c18}
+.room-annals a{color:#8a3d12}
+.an-soft{color:#6b5a43;font-size:15px}
+.an-msg{padding:8px 12px;border-radius:8px;background:#2f6b4f1f;border:1px solid #2f6b4f66;color:#1f4a36;font-weight:700;margin:0}
+.an-msg.error{background:#a33a2a1a;border-color:#a33a2a88;color:#8a2a1c}
+.room-annals .btn{background:#4a2c18;border-color:#4a2c18}
+.room-annals .btn.ghost{background:transparent;color:#4a2c18;border-color:#4a2c18}
+.room-annals .btn.small{min-height:40px;padding:4px 12px;font-size:15px}
+
+/* Sealed cards: a wax-sealed letter look */
+.an-new{border-color:#8a3d12!important;box-shadow:0 0 0 3px #c9a14a55,0 6px 18px #5a372033}
+.an-sealed{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr))}
+.room-annals .reveal-back{background:
+  repeating-linear-gradient(0deg,#0000 0 22px,#5a37200d 22px 23px),
+  radial-gradient(ellipse at 50% 40%,#f6e8c4,#d9c08a 75%,#b8945a);color:#6b4429;border-color:#8a6a3a}
+.room-annals .reveal-back:hover,.room-annals .reveal-back:focus-visible{filter:brightness(1.05)}
+@media (prefers-reduced-motion:no-preference){
+  .an-new .reveal-back .seal{animation:anPulse 2.4s ease-in-out infinite}
+  @keyframes anPulse{50%{transform:scale(1.06);box-shadow:0 0 0 8px #c0392b22,0 3px 8px #0008}}
+}
+
+/* Timeline of read entries */
+.an-filter{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.an-filter button{min-height:44px;padding:4px 14px;border-radius:999px;border:1px solid #8a6a3a;background:#fbf4e3;color:#4a2c18;font:700 15px var(--sans);cursor:pointer}
+.an-filter button span{opacity:.7;font-weight:600}
+.an-filter button[aria-pressed="true"]{background:#4a2c18;color:#f3ead6;border-color:#4a2c18}
+.an-timeline{list-style:none;margin:0;padding:0 0 0 22px;border-left:3px solid #c9a14a;display:grid;gap:18px}
+.an-timeline li{position:relative}
+.an-timeline li::before{content:"";position:absolute;left:-32px;top:22px;width:14px;height:14px;border-radius:50%;background:#8a3d12;border:3px solid #f6ead0}
+.an-timeline .card{max-width:520px}
+
+/* People lists, forms */
+.an-people{list-style:none;margin:6px 0 12px;padding:0;display:grid;gap:8px}
+.an-people li{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 10px;border-radius:8px;background:#fffdf7;border:1px solid #d9c79f}
+.an-people li span{display:flex;flex-direction:column}
+.an-people small{color:#6b5a43;font-size:14px}
+.an-inline{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
+.an-inline input{flex:1 1 160px;text-transform:uppercase;letter-spacing:.12em;font-weight:700}
+.room-annals input,.room-annals textarea{width:100%;min-height:46px;padding:8px 12px;border-radius:8px;border:1px solid #c7b48a;background:#fffdf7;color:#2a2116;font:17px var(--sans)}
+.room-annals textarea{min-height:140px;resize:vertical;line-height:1.5}
+.an-form label,.an-label{display:block;font-weight:700;font-size:14px;color:#6b5a43;margin:12px 0 4px}
+.an-form label small{font-weight:400}
+.an-seg{display:inline-flex;flex-wrap:wrap;border:1px solid #4a2c18;border-radius:999px;overflow:hidden}
+.an-seg button{min-height:44px;padding:0 14px;border:0;background:transparent;color:#4a2c18;font:700 15px var(--sans);cursor:pointer}
+.an-seg button[aria-pressed="true"]{background:#4a2c18;color:#f3ead6}
+.an-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+
+/* GM entry list */
+.an-entries{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.an-entry{padding:12px;border-radius:10px;background:#fffdf7;border:1px solid #d9c79f;border-left:5px solid #8a6a3a}
+.an-entry h3{font-size:24px;margin:4px 0 0}
+.an-era{margin:2px 0 0;font-style:italic;color:#6b5a43}
+.an-entry-head .an-soft{margin:4px 0 0}
+.an-tag{display:inline-block;font:700 11px var(--sans);letter-spacing:.12em;text-transform:uppercase;padding:2px 8px;border-radius:999px;background:#c9a14a33;color:#6b4429}
+.an-tag.an-history{background:#4a2c1822}
+.an-reveal-panel,.an-preview{margin-top:12px;padding-top:12px;border-top:1px dashed #c9b183}
+.an-reveal-panel .an-people li{background:#f6ead0}
+.room-annals .code-panel{max-width:360px}
+
+/* Tabs: History of Aelderia / From your GM */
+.an-tabs{display:flex;gap:6px;border-bottom:2px solid #c9a14a88;overflow-x:auto}
+.an-tabs button{flex:1 1 0;min-height:48px;padding:6px 10px;border:0;border-radius:10px 10px 0 0;background:transparent;color:#6b5a43;font:700 16px var(--sans);cursor:pointer}
+.an-tabs button[aria-selected="true"]{background:#f6ead0;color:#4a2c18;box-shadow:inset 0 -3px 0 #8a3d12}
+.an-panel,.an-sub{display:grid;gap:18px}
+
+/* The history book */
+.hp-book{background:#f6ead0!important}
+.hp-contents{display:flex;gap:6px;overflow-x:auto;padding:4px 2px 10px;margin:4px 0 6px;scrollbar-width:thin}
+.hp-contents button{flex:0 0 auto;min-height:40px;padding:2px 12px;border-radius:999px;border:1px dashed #a8916a;background:transparent;color:#8a7a5f;font:700 13px var(--sans);cursor:pointer}
+.hp-contents button.on{border-style:solid;border-color:#8a6a3a;background:#fbf4e3;color:#4a2c18}
+.hp-contents button[aria-current="page"]{background:#4a2c18;color:#f3ead6;border-color:#4a2c18}
+.hp-page{margin:6px 0 0}
+.hp-sheet{position:relative;padding:18px 16px 8px;border-radius:6px;background:linear-gradient(90deg,#00000010,transparent 6%,transparent 94%,#00000010),#fbf3dd;box-shadow:0 3px 12px #5a372044;overflow:hidden}
+.hp-year{margin:0;text-align:center;font:700 13px var(--sans);letter-spacing:.16em;text-transform:uppercase;color:#8a6a3a}
+.hp-title{text-align:center;font-size:32px;margin:4px 0 2px}
+.hp-place{text-align:center;font-style:italic;color:#6b5a43;margin:0 0 12px}
+.hp-art{aspect-ratio:2/3;max-height:70vh;margin:0 auto;border:6px solid #f6ead0;border-radius:4px;overflow:hidden;background:#c9b183;box-shadow:0 3px 10px #5a372040}
+.hp-art img{width:100%;height:100%;object-fit:cover;display:block}
+.hp-smudge{filter:blur(16px) saturate(.85);transform:scale(1.2)}
+.hp-text p{font:18px/1.6 Georgia,serif;margin:12px 0}
+.hp-gib{filter:blur(1.8px);opacity:.7;user-select:none;font-style:italic}
+.hp-title.hp-gib,.hp-place.hp-gib{filter:blur(3px)}
+.hp-scratch{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;transition:opacity .5s}
+.hp-scratch.gone{opacity:0;pointer-events:none}
+.hp-row{margin:10px 0 0}
+.hp-scan{margin-top:14px;padding:12px;border-radius:10px;border:2px dashed #8a6a3a;background:#fbf4e3}
+.hp-scan p{margin:4px 0 8px}
+.hp-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px}
+
+/* Library (3 Dec 2026): three sections, same parchment look */
+.lib-sections{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.lib-sections button{flex:1 1 auto;min-height:48px;padding:6px 14px;border-radius:10px;border:1px solid #8a6a3a;background:#fbf4e3;color:#4a2c18;font:700 16px var(--sans);cursor:pointer}
+.lib-sections button[aria-current="true"]{background:#4a2c18;color:#f3ead6;border-color:#4a2c18}
+.lib-part-title{font-size:28px;color:#4a2c18;margin:4px 0 12px}
+.lib-form{display:grid;gap:6px}
+.lib-form label{font-weight:700;color:#4a2c18}
+.lib-form input,.lib-form textarea{font:inherit;padding:10px;border-radius:8px;border:1px solid #b8945a;background:#fffaf0;color:#2a2116;width:100%;box-sizing:border-box}
+.lib-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px}
+.lib-pages{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.lib-page{background:#fffaf0;border:1px solid #d9c79f;border-radius:10px;padding:10px 12px}
+.lib-page h4{margin:0 0 4px;font:700 20px var(--serif);color:#4a2c18}
+.lib-page p{margin:0 0 6px}
+.lib-text{white-space:pre-wrap}
+.lib-pubs{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.lib-pub{background:#fffaf0;border:1px solid #d9c79f;border-left:5px solid #c9b183;border-radius:10px;padding:10px 12px}
+.lib-pub.mine{border-left-color:#8a3d12}
+.lib-pub{display:grid;grid-template-columns:64px minmax(0,1fr);column-gap:12px;align-items:start}
+.lib-pub>:not(.lib-cover){grid-column:2}
+.lib-cover{grid-row:1/span 3;width:64px;aspect-ratio:2/3;border-radius:4px;overflow:hidden;background:#c9b183;box-shadow:0 2px 5px #5a372040}
+.lib-pub:not(.mine) .lib-cover img{filter:grayscale(.7) brightness(.85)}
+.lib-cover-ph{display:grid;place-items:center;border:2px dashed #8a7a5f;background:#e9dcbc;font:700 9px var(--sans);text-align:center;color:#5f5140;padding:4px}
+.lib-pub h4{margin:2px 0 4px;font:700 20px/1.15 var(--serif);color:#2a2116}
+.lib-pub-kind{font:700 11px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:#8a6a3a}
+.lib-badge{display:inline-block;margin:2px 6px 0 0;padding:2px 9px;border-radius:999px;background:#2f6b4f;color:#fff;font:700 12px var(--sans)}
+.lib-badge.soft{background:#e8d6ad;color:#4a2c18}
+.lib-mine{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-weight:700;color:#4a2c18}
+.lib-mine input{width:22px;height:22px}
+.lib-badge.locked{background:#d9c79f;color:#5f5140}
+.lib-code input{font:700 18px var(--sans);letter-spacing:.12em;text-transform:uppercase;min-height:44px;padding:8px 10px;border-radius:8px;border:1px solid #b8945a;background:#fffaf0;color:#2a2116;flex:1 1 10rem;min-width:0}
+.lib-code label{font-weight:700;color:#4a2c18}
+
+/* The timeline in the History of Aelderia (rooms/annals-timeline.data.js) */
+.tl{list-style:none;margin:0;padding:0 0 0 26px;border-left:3px solid #c9a14a;display:grid;gap:14px}
+.tl-item{position:relative}
+.tl-item::before{content:"";position:absolute;left:-35px;top:6px;width:14px;height:14px;border-radius:50%;background:#8a3d12;border:3px solid #f6ead0}
+.tl-page::before{background:#c9a14a}
+.tl-book::before{background:#2f6b4f}
+.tl-when{margin:0 0 4px;font:700 13px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:#8a3d12}
+.tl-card{display:block;width:100%;text-align:left;background:#fffaf0;border:1px solid #d9c79f;border-radius:10px;padding:10px 12px;color:#2a2116;font:inherit}
+.tl-card h4{margin:2px 0 4px;font:700 21px/1.15 var(--serif);color:#2a2116}
+.tl-card p{margin:0}
+.tl-card p+p{margin-top:6px}
+button.tl-card{cursor:pointer;min-height:44px}
+.tl-open{border-left:5px solid #c9a14a}
+.tl-place{font-style:italic;color:#6b5a43}
+.tl-go{font-weight:700;color:#8a3d12}
+.tl-smudge,.tl-blank{background:repeating-linear-gradient(100deg,#e3cf9f 0 9px,#efe0bd 9px 18px);border-style:dashed;color:#6b5a43}
+.tl-smudge h4,.tl-blank h4{color:#6b4429}
+.tl-era{font:italic 700 24px var(--serif);color:#4a2c18;margin:22px 0 10px}
+.tl-months-box{margin:10px 0 4px;background:#fffaf0;border:1px solid #d9c79f;border-radius:10px;padding:8px 12px}
+.tl-months-box summary{font-weight:700;cursor:pointer;min-height:32px}
+/* The month wheel (rooms/annals-wheel.js) */
+.wheel{margin:10px auto 4px;max-width:340px}
+.wheel svg{display:block;width:100%;height:auto}
+.wh-rim{fill:#4a2c18}
+.wh-a{fill:#fbf1d8;stroke:#8a6a3a;stroke-width:1}
+.wh-b{fill:#ecd9ad;stroke:#8a6a3a;stroke-width:1}
+.wh-name{font:700 12.5px var(--sans,system-ui);fill:#4a2c18;text-anchor:middle;dominant-baseline:central}
+.wh-num{font:700 10px var(--sans,system-ui);fill:#f3e4bf;text-anchor:middle;dominant-baseline:central}
+.wh-hub{fill:#4a2c18}
+.wh-hub-t{font:italic 700 17px var(--serif,Georgia);fill:#f3e4bf;text-anchor:middle}
+.wh-hub-s{font:600 10px var(--sans,system-ui);fill:#e8d6ad;text-anchor:middle}

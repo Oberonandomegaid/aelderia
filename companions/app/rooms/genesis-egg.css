@@ -1,0 +1,209 @@
+/* Genesis Egg: the book's deep night blue and ivory, ember glow. */
+body[data-scene~="genesis-egg"]{background:#0d1724}
+.room-genesis-egg{--ge-ink:#ece3cf;--ge-soft:#aab6c7;--ge-panel:#15233a;--ge-line:#2b3d58;--ge-field:#0f1b2d;--ge-ember:#e0782c;
+  color:var(--ge-ink);background:radial-gradient(ellipse at 50% 0%,#24406a 0%,#14283f 45%,#0d1724 100%)}
+.room-genesis-egg .room-hero{padding-bottom:12px}
+.room-genesis-egg .room-hero h1{color:#f3ead6}
+.ge-egg{width:min(42vw,170px);aspect-ratio:3/4;display:block;margin:0 auto 6px}
+.ge-egg.hatched{filter:saturate(.8)}
+
+/* Player / GM switch and tabs */
+.ge-rolebar{display:flex;align-items:center;justify-content:center;gap:10px;padding:0 16px 10px;font-size:15px;color:var(--ge-soft)}
+.ge-seg{display:inline-flex;border:1px solid #6d84a6;border-radius:999px;overflow:hidden}
+.ge-seg button{min-height:40px;min-width:76px;padding:4px 14px;border:0;background:transparent;color:var(--ge-ink);font:700 15px var(--sans);cursor:pointer}
+.ge-seg button[aria-pressed="true"]{background:var(--ge-ember);color:#14283f}
+.ge-tabs{position:sticky;top:60px;z-index:10;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));max-width:900px;margin:0 auto 14px;padding:0 8px;background:#14283fee;backdrop-filter:blur(6px);border-bottom:1px solid var(--ge-line)}
+.ge-tabs button{min-height:48px;border:0;border-bottom:3px solid transparent;background:transparent;color:var(--ge-soft);font:700 16px var(--sans);cursor:pointer;padding:0 4px}
+.ge-tabs button[aria-selected="true"]{color:#fff;border-bottom-color:var(--ge-ember)}
+
+/* Sections and fields */
+.room-genesis-egg .room-section{background:var(--ge-panel);border:1px solid var(--ge-line)}
+.room-genesis-egg .room-section h3{font-size:22px;margin:12px 0 6px}
+.room-genesis-egg .art-ph{background:repeating-linear-gradient(45deg,#ffffff08 0 10px,#0000 10px 20px),#1d3150;border-color:#6d84a6;color:#c9d2df}
+.room-genesis-egg .btn{background:var(--ge-ember);border-color:var(--ge-ember);color:#14283f}
+.room-genesis-egg .btn.ghost{background:transparent;color:var(--ge-ink);border-color:#6d84a6}
+.room-genesis-egg .btn.small{min-height:40px;padding:4px 12px;font-size:15px}
+.room-genesis-egg .card{color:var(--ink)}
+.ge-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:4px 14px}
+@media (min-width:600px){.ge-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ge-span{grid-column:1/-1}}
+.ge-field{display:flex;flex-direction:column;gap:4px;margin:6px 0}
+.ge-field label,.ge-checks legend{font-size:14px;font-weight:700;color:var(--ge-soft)}
+.ge-field small,.ge-soft{color:var(--ge-soft);font-size:14px}
+.room-genesis-egg input:not([type=checkbox]):not([type=radio]),.room-genesis-egg select,.room-genesis-egg textarea{width:100%;min-height:44px;padding:8px 10px;border-radius:8px;border:1px solid var(--ge-line);background:var(--ge-field);color:var(--ge-ink);font:16px var(--sans)}
+.room-genesis-egg textarea{min-height:84px;resize:vertical}
+.room-genesis-egg input:disabled{opacity:.6}
+.ge-checks{border:0;padding:0;margin:8px 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:2px 10px}
+.ge-checks legend{margin-bottom:4px;padding:0}
+.ge-checks label{display:flex;align-items:center;gap:8px;min-height:40px;cursor:pointer}
+.ge-checks input{width:22px;height:22px;accent-color:var(--ge-ember);flex:none}
+.ge-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0}
+.ge-row .ge-field{flex:1 1 140px}
+.ge-warn{color:#ffb39e;font-weight:700}
+.ge-banner{background:#e0782c22;border:1px solid #e0782c88;border-radius:8px;padding:10px 12px;margin:10px 0}
+.ge-local{text-align:center;color:var(--ge-soft);font-size:13px;margin:4px 0 0}
+.linkish{background:none;border:0;padding:0;color:#f3c48f;text-decoration:underline;font:inherit;cursor:pointer}
+.ge-gm-tag{display:inline-block;padding:0 7px;border-radius:999px;background:#a33a2a;color:#fff;font:700 11px/1.6 var(--sans);letter-spacing:.08em;vertical-align:middle;margin-right:4px}
+.ge-gm-only{border:2px solid #a33a2a!important;background:#2a1a24!important}
+.ge-pill{display:inline-block;padding:0 8px;border-radius:999px;font:700 12px/1.7 var(--sans);background:#ffffff1a}
+.ge-pill.health{background:#2f6b4f;color:#e6fff2}
+.ge-pill.magic{background:#5e3d8a;color:#f3e8ff}
+
+/* Exhaustion */
+.ge-exh{margin-top:12px;padding-top:4px;border-top:1px solid var(--ge-line)}
+.ge-meter{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:6px 0}
+.ge-meter span{height:14px;border-radius:4px;background:var(--ge-line)}
+.ge-meter span.on{background:var(--ge-ember)}.ge-meter span.dead{background:#d24a36}
+
+/* Infusion steps */
+.ge-steps{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.ge-step{display:grid;grid-template-columns:36px minmax(0,1fr);gap:10px;padding:10px;border-radius:10px;border:1px solid var(--ge-line);background:#0f1b2d}
+.ge-step h3{margin:2px 0 4px!important;font-size:22px}
+.ge-step p{margin:3px 0}
+.ge-step.locked{opacity:.55}
+.ge-step.current{border-color:var(--ge-ember);box-shadow:0 0 0 1px var(--ge-ember) inset}
+.ge-num{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#24406a;font:700 18px var(--serif)}
+.ge-step.done .ge-num{background:#2f6b4f}
+.ge-step.current .ge-num{background:var(--ge-ember);color:#14283f}
+.ge-ask{font-style:italic;color:#f3d9b8}
+.ge-hatch{border-color:var(--ge-ember)!important;text-align:center}
+
+/* Creature sheet */
+.ge-sheet-head{display:grid;grid-template-columns:110px minmax(0,1fr);gap:14px;align-items:center}
+.ge-sheet-head h2{font-size:36px;margin:0}
+.ge-art .art-ph{aspect-ratio:1}
+/* The creature's picture: tap to add or change it. The whole picture always shows, whatever its shape. */
+.ge-pick{position:relative;display:block;cursor:pointer}
+.ge-pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
+.ge-pick:has(input:focus-visible){outline:3px solid var(--ge-ember);outline-offset:3px;border-radius:10px}
+.ge-pick img{display:block;max-width:100%;max-height:100%;border-radius:10px;box-shadow:0 0 0 2px #6d84a6,0 6px 18px #0009}
+.ge-pick-links{display:flex;flex-wrap:wrap;gap:0 18px;margin:0;font-size:15px}
+.ge-pick-links .linkish{min-height:40px;display:inline-flex;align-items:center}
+.ge-pick.busy{opacity:.5}
+.ge-big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.ge-big div{background:#0f1b2d;border:1px solid var(--ge-line);border-radius:8px;padding:8px 4px;text-align:center}
+.ge-big small{display:block;color:var(--ge-soft);font-size:12px}
+.ge-big strong{font:700 28px/1.1 var(--serif)}
+.ge-abs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media (min-width:600px){.ge-abs{grid-template-columns:repeat(6,minmax(0,1fr))}.ge-big{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.ge-ab{display:flex;flex-direction:column;align-items:center;gap:2px;background:#0f1b2d;border:1px solid var(--ge-line);border-radius:8px;padding:8px 4px}
+.ge-ab b{font-size:13px;color:var(--ge-soft)}
+.ge-ab strong{font:700 26px/1 var(--serif)}
+.ge-ab input{text-align:center;padding:6px 2px!important}
+.ge-ab small{font-size:13px}
+.ge-save{color:var(--ge-soft)}
+.ge-reads{display:grid;grid-template-columns:minmax(0,1fr);gap:6px 14px;margin:8px 0}
+@media (min-width:600px){.ge-reads{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ge-read{display:flex;flex-direction:column;padding:6px 0;border-bottom:1px solid var(--ge-line)}
+.ge-read span{font-size:13px;color:var(--ge-soft)}
+.ge-read b{font-weight:500;white-space:pre-wrap}
+.ge-read i{color:var(--ge-soft)}
+.ge-care{display:flex;gap:14px;align-items:center}
+.ge-care strong{display:grid;place-items:center;flex:none;width:58px;height:58px;border-radius:50%;background:var(--ge-ember);color:#14283f;font:700 30px var(--serif)}
+.ge-care p{margin:2px 0 0}
+.ge-ticks{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:6px 0}
+.ge-ticks span{min-width:84px;font-weight:700}
+.ge-tick{width:34px;height:34px;border-radius:50%;border:2px solid #6d84a6;background:transparent;cursor:pointer}
+.ge-tick.used{background:var(--ge-ember);border-color:var(--ge-ember)}
+.ge-tick:disabled{cursor:default}
+
+/* Training and secrets */
+.ge-cmds,.ge-secrets{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.ge-cmd,.ge-secret{padding:10px;border:1px solid var(--ge-line);border-radius:10px;background:#0f1b2d}
+.ge-cmd p{margin:4px 0}
+.ge-cmd-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.ge-cmd-head h3{margin:0!important}
+.ge-cmd-head select{width:auto!important}
+.ge-bar{height:12px;border-radius:6px;background:var(--ge-line);overflow:hidden;margin:6px 0}
+.ge-bar i{display:block;height:100%;background:var(--ge-ember)}
+.ge-rules{margin:0;padding-left:20px}.ge-rules li{margin:4px 0}
+.ge-secret{display:flex;flex-direction:column;gap:6px}
+.ge-secret h3{margin:0!important}.ge-secret p{margin:2px 0;white-space:pre-wrap}
+.ge-reveals{display:grid;gap:14px;justify-items:center}
+.ge-example{display:flex;justify-content:center}
+.ge-reveals > div{width:100%;max-width:320px}
+
+/* Commands it knows */
+.ge-known{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:8px}
+.ge-known li{padding:8px 10px;border:1px solid var(--ge-line);border-radius:8px;background:#0f1b2d}
+
+/* Stat block: 2024 layout in the Genesis Eggs book colours (parchment, indigo, copper). Always light, so it prints well. */
+.ge-sb-wrap{overflow:hidden;border-radius:6px}
+.ge-sb{--sb-ink:#1f1a2e;--sb-head:#2f2552;--sb-copper:#b8874f;
+  background:linear-gradient(180deg,#f8f1e0,#f1e6cc);color:var(--sb-ink);border-top:5px solid var(--sb-copper);border-bottom:5px solid var(--sb-copper);
+  padding:14px 16px 12px;font:15px/1.4 var(--sans);box-shadow:0 2px 10px #0006}
+.ge-sb h3{font:700 30px/1.05 var(--serif);color:var(--sb-head);margin:0}
+.ge-sb-type{margin:2px 0 0;font-style:italic}
+.ge-sb p{margin:3px 0}
+.ge-sb b{color:var(--sb-head)}
+.ge-sb h4{font:700 20px/1.2 var(--serif);color:var(--sb-head);border-bottom:1.5px solid var(--sb-copper);margin:12px 0 5px;padding-bottom:1px}
+.ge-sb-rule{height:2px;margin:8px 0;background:linear-gradient(90deg,var(--sb-copper),#b8874f22)}
+.ge-sb-gap{display:inline-block;width:18px}
+.ge-sb-abs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
+.ge-sb-ab{width:100%;border-collapse:collapse;font-size:14px;text-align:center}
+.ge-sb-ab thead th{font-size:11px;color:#6b5a43;font-weight:700;text-transform:uppercase;padding:0 2px}
+.ge-sb-ab tbody th{text-align:left;color:var(--sb-head);padding:2px 4px}
+.ge-sb-ab tbody td{padding:2px}
+.ge-sb-ab tbody tr:nth-child(odd){background:#2f255214}
+.ge-sb-flavour{font-style:italic;margin-top:10px!important;padding-top:6px;border-top:1px solid #b8874f66}
+.ge-sb-gm{margin-top:12px;padding:8px 10px;border:2px solid #a33a2a;border-radius:6px;background:#a33a2a12}
+.ge-sb-gm h4{color:#a33a2a;border-color:#a33a2a;margin-top:0}
+.ge-sb footer{margin-top:12px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#6b5a43;text-align:center}
+/* Copy used to make the PDF at a fixed, roomy width. */
+.ge-sb.ge-sb-print{width:800px;box-shadow:none;font-size:16px}
+.ge-sb.ge-sb-print h3{font-size:36px}
+
+/* Accounts: GM link bar and sync status */
+.ge-linkbar{max-width:520px;margin:0 auto 12px;padding:0 16px;text-align:center}
+.ge-linked{flex-wrap:wrap;text-align:center;color:var(--ge-ink)}
+.ge-linked b{color:#f3c48f}
+#geSync.bad{color:#ffb39e;font-weight:700}
+.ge-banner .btn{margin-top:6px}
+
+/* 3 Dec 2026: GM choices list, skills picker */
+.ge-todo { border: 1px dashed var(--gold, #c9a14a); border-radius: 10px; padding: 0.6rem 0.8rem; margin: 0.6rem 0; }
+.ge-todo ul { margin: 0.3rem 0 0.4rem 1.1rem; padding: 0; }
+.ge-skills { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.3rem 0.8rem; }
+.ge-skill { display: flex; align-items: center; gap: 0.35rem; min-height: 2.2rem; }
+.ge-skill small { opacity: 0.75; }
+.ge-ok { color: #8fd19e; }
+.ge-warn { color: #f0b26a; }
+.ge-big strong.ge-long{font-size:18px;line-height:1.2}
+
+/* Painted eggs. The Aspect's shell lies over the plain one, and it and the glow grow with each infusion. */
+.ge-egg-infused{position:relative;filter:drop-shadow(0 0 calc(4px + var(--n,0) * 3px) var(--glow,#c9a14a)) drop-shadow(0 8px 9px #0007)}
+.ge-egg-infused .ge-shell{position:absolute;inset:0;opacity:calc(.25 + var(--n,0) * .1875)}
+.ge-egg-plain{filter:drop-shadow(0 8px 9px #0007)}
+.ge-egg .art-pic{width:100%;height:100%;object-fit:contain;display:block}
+.ge-how{margin:0 0 12px}.ge-how b{white-space:pre-line}
+
+/* 4 Dec 2026: painted stage (Egg, Creature, Training tabs). Positions are in the picture's own
+   1024 x 1536 pixels; 1 picture pixel = 100cqw / 1024. The stage shows rows 250 to 1400. */
+.ge-hero-staged{padding-top:0}
+.ge-stage{--u:calc(100cqw / 1024);--crop:250;position:relative;container-type:inline-size;width:min(100%,480px);aspect-ratio:1024/1150;margin:0 auto;overflow:hidden;border-radius:0 0 18px 18px;background:#0d1724;box-shadow:0 10px 30px #0008}
+.ge-stage .ge-bg{position:absolute;left:0;top:calc(var(--crop) * -1 * var(--u));width:100%;height:auto;display:block}
+.ge-stage.dusk .ge-bg{filter:brightness(.72) saturate(.85) contrast(1.05)}
+.ge-stage.dusk::before{content:"";position:absolute;inset:0;background:linear-gradient(#1a2a66aa,#24306066 55%,#0d172488);mix-blend-mode:multiply;pointer-events:none;z-index:1}
+.ge-stage::after{content:"";position:absolute;inset:0;background:linear-gradient(#0d1724aa,#0d172400 18%,#0d172400 80%,#0d1724e6);pointer-events:none;z-index:1}
+.ge-stage[data-view="training"]::after{background:linear-gradient(#0d1724aa,#0d172400 18%,#0d172400 62%,#0d1724f2)}
+/* soft dark patch so the egg's own glow reads on a busy picture */
+.ge-spot{position:absolute;z-index:2;left:50%;width:calc(520 * var(--u));height:calc(520 * var(--u));top:calc((var(--y) - var(--crop) - 260) * var(--u));transform:translateX(-50%);background:radial-gradient(closest-side,#0a1020a6,#0a102055 55%,#0a102000);pointer-events:none}
+.ge-on-stand{position:absolute;z-index:3;left:50%;width:calc(290 * var(--u));top:calc((var(--y) - var(--crop) - 372) * var(--u));transform:translateX(-50%)}
+.ge-on-stand .ge-egg{width:100%;margin:0}
+.ge-on-ground{position:absolute;z-index:3;left:50%;width:calc(var(--s) * var(--u));top:calc((var(--y) - var(--crop) - var(--s)) * var(--u));transform:translateX(-50%)}
+.room-genesis-egg .ge-on-ground .art-ph{aspect-ratio:1;font-size:12px;background:repeating-linear-gradient(45deg,#ffffff10 0 10px,#0000 10px 20px),#1d315099}
+.ge-on-ground:has(.has-art){height:calc(var(--s) * var(--u));display:flex;align-items:flex-end;justify-content:center}
+.ge-on-ground .has-art img{max-height:calc(var(--s) * var(--u))}
+.ge-hero-staged h1{margin-top:10px}
+.ge-scenes{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:10px auto 2px;max-width:480px}
+.ge-scenes button{min-height:36px;padding:2px 12px;border-radius:999px;border:1px solid #6d84a6;background:#0f1b2dcc;color:var(--ge-soft);font:700 13px var(--sans);cursor:pointer}
+.ge-scenes button[aria-pressed="true"]{background:var(--ge-ember);border-color:var(--ge-ember);color:#14283f}
+
+/* Secrets: the diary page behind the secrets list. */
+.room-genesis-egg .room-section.ge-diary{background:url(../art/backgrounds/ge-secrets-diary.webp) center / 100% 100% no-repeat,#e9dcbc;color:#2b2218;border:0!important;padding:24% 17% 22% 19%!important;min-height:min(140vw,680px)}
+.room-genesis-egg .ge-diary h2,.room-genesis-egg .ge-diary h3{color:#3a2a14}
+.room-genesis-egg .ge-diary .ge-soft,.room-genesis-egg .ge-diary > p{color:#4a3a28}
+.ge-diary .ge-secret{background:#fffaf0cc;border-color:#b8874f88}
+
+/* 23 Dec 2026: headings the app jumps to stop below the sticky tabs; payment labels keep room for their pill. */
+#geSetupH,#geHatchH{scroll-margin-top:130px}
+.ge-checks .ge-pill{flex:none}

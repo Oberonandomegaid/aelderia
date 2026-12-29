@@ -1,0 +1,40 @@
+/* Account, friends, your table, and QR codes. Loaded only when these pages open. */
+.acct .page-head h1{font-size:40px}
+.acct-card{background:#fbf4e3;border:1px solid #d9c79f;border-radius:var(--radius);padding:16px;margin:0 0 14px;box-shadow:0 2px 6px #5a372018}
+.acct-card h2{font-size:28px;margin-bottom:6px}
+.acct-card h3{font-size:22px}
+.acct-card p{margin:6px 0}
+.acct-card label,.acct-label{display:block;font-weight:700;font-size:14px;color:#6b5a43;margin:10px 0 4px}
+.acct-card input{width:100%;min-height:46px;padding:8px 12px;border-radius:8px;border:1px solid #c7b48a;background:#fffdf7;color:#2a2116;font:17px var(--sans)}
+.acct-card small,.acct-small{display:block;color:#6b5a43;font-size:14px;margin:6px 0}
+.acct-form .btn{margin-top:14px;width:100%}
+.acct-switch{text-align:center;margin-top:12px!important}
+.acct .linkish{background:none;border:0;padding:0;color:#8a3d12;text-decoration:underline;font:inherit;cursor:pointer;min-height:44px}
+.acct-msg{padding:8px 12px;border-radius:8px;background:#2f6b4f1f;border:1px solid #2f6b4f66;color:#1f4a36;font-weight:700}
+.acct-msg.error{background:#a33a2a1a;border-color:#a33a2a88;color:#8a2a1c}
+.acct-seg{display:inline-flex;border:1px solid var(--navy);border-radius:999px;overflow:hidden;margin:2px 0 4px}
+.acct-seg button{min-height:44px;min-width:96px;border:0;background:transparent;color:var(--navy);font:700 16px var(--sans);cursor:pointer}
+.acct-seg button[aria-pressed="true"]{background:var(--navy);color:#fff}
+.acct-inline{display:flex;gap:8px;flex-wrap:wrap}
+.acct-inline input{flex:1 1 160px;text-transform:uppercase;letter-spacing:.12em;font-weight:700}
+.acct-list,.acct-list ul,.acct-friend-creatures ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+.acct-item{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.acct-link{flex:1 1 200px;display:flex;flex-direction:column;padding:10px 12px;min-height:48px;border-radius:8px;background:#fffdf7;border:1px solid #d9c79f;text-decoration:none;color:#2a2116}
+.acct-link span{font-size:14px;color:#6b5a43}
+.acct-group{border-top:1px solid #d9c79f;padding-top:8px}
+.acct-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.acct-remove{font-size:14px!important}
+.acct .btn.small{min-height:40px;padding:4px 12px;font-size:15px}
+.acct-move{border-color:#e0782c;background:#fff4e8}
+.acct-sb{background:none!important;padding:0;color:var(--ink)}
+.sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* QR code panel (also used inside rooms) */
+.code-panel{margin:12px 0 0;padding:16px;border-radius:var(--radius);background:#fff;color:#14283f;text-align:center;border:2px solid var(--gold)}
+.code-panel h3{font-size:24px;margin-bottom:8px}
+.code-qr{width:min(64vw,240px);margin:0 auto}
+.code-qr svg{width:100%;height:auto;display:block}
+.code-big{font:700 34px/1.2 ui-monospace,Menlo,monospace;letter-spacing:.18em;margin:8px 0!important;text-align:center;color:#14283f}
+.code-help{font-size:15px;color:#3a4656}
+.code-time{font-weight:700;font-size:15px}
+.code-panel.expired .code-qr,.code-panel.expired .code-big{opacity:.25}

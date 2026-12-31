@@ -2,7 +2,7 @@
 // account is actually used, so the journal still opens fast for everyone.
 // Who can see what is enforced by the database (supabase/schema.sql), not by this file.
 
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+import { SUPABASE_URL, SUPABASE_KEY, PASSWORD_RESET } from './config.js';
 
 const AUTH_KEY = 'ys-auth';
 const cfg = () => {
@@ -10,6 +10,7 @@ const cfg = () => {
   return { url: o.url ?? SUPABASE_URL, key: o.key ?? SUPABASE_KEY };
 };
 
+export const canResetPassword = () => Boolean(globalThis.YS_CLOUD_CONFIG?.passwordReset ?? PASSWORD_RESET);
 export const configured = () => Boolean(cfg().url && cfg().key);
 
 // True if this device has a saved sign-in. Cheap: doesn't load the library.
@@ -52,6 +53,9 @@ function plain(err) {
   const m = String(err?.message || err || '');
   if (/Invalid login credentials/i.test(m)) return 'That email and password don’t match an account.';
   if (/already registered|already been registered/i.test(m)) return 'There is already an account with that email. Try signing in.';
+  if (/Token has expired or is invalid|otp_expired/i.test(m)) return 'That code is wrong or too old. Check it, or ask for a new one.';
+  if (/should be different from the old password/i.test(m)) return 'That is your old password. Choose a new one.';
+  if (/rate limit|only request this after/i.test(m)) return 'Too many tries just now. Wait a few minutes, then try again.';
   if (/Password should be at least/i.test(m)) return 'Use a password of at least 8 characters.';
   if (/Email not confirmed/i.test(m)) return 'This account still needs its email confirmed.';
   if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'No connection to the account service. Try again in a moment.';
@@ -78,7 +82,7 @@ export async function currentUser() {
 export async function signUp(email, password, displayName) {
   const sb = await client();
   const data = await run(sb.auth.signUp({ email, password, options: { data: { display_name: displayName } } }));
-  if (!data.session) throw new Error('Account made, but it needs its email confirmed before you can sign in. Ask the app owner to switch off "Confirm email" in Supabase.');
+  if (!data.session) throw new Error('Account made. Open the email we sent you to confirm your address, then sign in.');
   userCache = data.user;
   return data.user;
 }
@@ -93,6 +97,39 @@ export async function signIn(email, password) {
 export async function signOut() {
   const sb = await client();
   await sb.auth.signOut();
+  userCache = null;
+}
+
+// Forgotten password, step 1: email a code. Says nothing about whether that address has an account.
+// A code rather than a link, because a link opens in the browser and not in the home-screen app.
+export async function sendResetCode(email) {
+  const sb = await client();
+  await run(sb.auth.resetPasswordForEmail(email));
+}
+// Step 2: the code signs them in. Step 3 sets the new password, and signs out every other device.
+export async function useResetCode(email, code) {
+  const sb = await client();
+  const data = await run(sb.auth.verifyOtp({ email, token: code, type: 'recovery' }));
+  userCache = data.user;
+}
+export async function setNewPassword(password) {
+  const sb = await client();
+  await run(sb.auth.updateUser({ password }));
+  await sb.auth.signOut({ scope: 'others' }).catch(() => {});
+}
+
+// Deletes the signed-in person's account and everything in it, for good. The password is checked first,
+// and the database also refuses unless it was typed in the last few minutes.
+export async function deleteAccount(password) {
+  const sb = await client();
+  const u = await currentUser();
+  const { error } = await sb.auth.signInWithPassword({ email: u.email, password });
+  if (error) throw new Error(/Invalid login credentials/i.test(error.message) ? 'That isn’t your password. Nothing has been deleted.' : plain(error));
+  await run(sb.rpc('delete_my_account'));
+  await sb.auth.signOut({ scope: 'local' }).catch(() => {});
+  try {
+    localStorage.removeItem(AUTH_KEY);
+  } catch {}
   userCache = null;
 }
 

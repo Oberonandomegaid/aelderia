@@ -89,7 +89,7 @@ function renderJournal() {
         ).join('')}
       </ol>
       <div id="installSlot"></div>
-      <p class="books-first">Optional companion. Every book works without it.</p>
+      <p class="books-first">Optional companion. Every book works without it.<br><a href="privacy.html">Privacy notice</a></p>
     </section>`;
   mountInstall(document.getElementById('installSlot'));
   focusHeading();

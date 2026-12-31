@@ -102,6 +102,7 @@ body[data-scene="journal"]{background:linear-gradient(#0003,#0003),url(../art/ba
 .entry-annals{border-left:6px solid #8a6a3a}
 .entry-adventures{border-left:6px solid #3c4a2a}
 .books-first{text-align:center;color:#6b5a43;font-size:14px;margin:22px 0 0}
+.books-first a{display:inline-block;padding:12px;color:#8a3d12}
 @media (min-width:640px){.contents{grid-template-columns:1fr 1fr}.entry{grid-template-columns:1fr}.entry .art-ph,.entry-art{aspect-ratio:16/10}}
 
 /* ---------- Art placeholders (clearly marked: no artwork yet) ---------- */

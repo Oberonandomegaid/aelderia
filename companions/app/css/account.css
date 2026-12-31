@@ -38,3 +38,11 @@
 .code-help{font-size:15px;color:#3a4656}
 .code-time{font-weight:700;font-size:15px}
 .code-panel.expired .code-qr,.code-panel.expired .code-big{opacity:.25}
+
+/* Your data: privacy notice and deleting an account */
+.acct-card p a{color:#8a3d12}
+.acct-del{margin-top:12px;padding-top:4px;border-top:1px solid #d9c79f}
+.acct-del h3{color:#8a2a1c}
+.acct-card .acct-tick{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:500;font-size:16px;color:#2a2116}
+.acct-card .acct-tick input{flex:none;width:22px;min-height:22px;height:22px;margin:0}
+.acct .btn.danger{background:#8a2a1c;border-color:#8a2a1c;color:#fff}

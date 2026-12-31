@@ -38,6 +38,15 @@ export function withoutHidden(egg) {
   return copy;
 }
 
+// Forgets everything Your Story has saved in this browser (used after deleting an account, if they ask).
+export function clearDevice() {
+  for (const store of [localStorage, sessionStorage]) {
+    try {
+      Object.keys(store).filter((k) => k.startsWith('ys-')).forEach((k) => store.removeItem(k));
+    } catch {}
+  }
+}
+
 export const eggName = (egg) => egg?.creature?.name || egg?.answers?.name || egg?.name || '';
 
 export async function moveToAccount() {

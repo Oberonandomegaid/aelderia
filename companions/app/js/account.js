@@ -3,6 +3,7 @@
 import * as cloud from './cloud.js';
 import { showCode } from './qr.js';
 import * as device from './device-saves.js';
+import { CONTACT_EMAIL } from './config.js';
 
 export const styles = new URL('../css/account.css', import.meta.url).href;
 
@@ -91,18 +92,21 @@ function renderSignIn(view, mode = 'in') {
           <input id="acctEmail" type="email" autocomplete="email" required>
           <label for="acctPass">Password</label>
           <input id="acctPass" type="password" autocomplete="${mode === 'in' ? 'current-password' : 'new-password'}" minlength="8" required>
-          ${mode === 'up' ? '<small>At least 8 characters. Keep it safe: password reset by email isn’t set up yet.</small>' : ''}
+          ${mode === 'up' ? `<small>At least 8 characters. Keep it safe: ${cloud.canResetPassword() ? 'you’ll need it to sign in on other devices' : 'password reset by email isn’t set up yet'}.</small>` : ''}
           <p class="acct-msg" id="acctMsg" hidden></p>
+          ${mode === 'up' ? '<p class="acct-small">Accounts are for people aged 13 or over. By making one you confirm that’s you. Our <a href="privacy.html">privacy notice</a> says what we keep and how to delete it.</p>' : ''}
           <button class="btn" type="submit">${mode === 'in' ? 'Sign in' : 'Make my account'}</button>
         </form>
+        ${mode === 'in' ? '<p class="acct-switch"><button type="button" class="linkish" id="acctForgot">Forgot your password?</button></p>' : ''}
         <p class="acct-switch">${
           mode === 'in'
             ? 'New here? <button type="button" class="linkish" id="acctMode">Make an account</button>'
             : 'Already have one? <button type="button" class="linkish" id="acctMode">Sign in</button>'
         }</p>
-        <p class="acct-small">Friends and your GM see your display name, never your email.</p>
+        <p class="acct-small">Friends and your GM see your display name, never your email. <a href="privacy.html">Privacy notice</a></p>
       </section>`,
   });
+  view.querySelector('#acctForgot')?.addEventListener('click', () => renderForgot(view, view.querySelector('#acctEmail').value.trim()));
   view.querySelector('#acctMode').onclick = () => renderSignIn(view, mode === 'in' ? 'up' : 'in');
   const form = view.querySelector('#acctForm');
   form.addEventListener('submit', async (e) => {
@@ -129,6 +133,99 @@ function renderSignIn(view, mode = 'in') {
     else renderAccount(view);
   });
   view.querySelector('h1')?.focus?.({ preventScroll: true });
+}
+
+// ---------- Forgotten password: email, then code and new password ----------
+function renderForgot(view, email = '') {
+  const back = () => {
+    renderSignIn(view);
+    focusTop(view);
+  };
+  if (!cloud.canResetPassword()) {
+    frame(view, {
+      head: '<h1>Forgot your password?</h1>',
+      body: `<section class="acct-card">
+        <p>Password reset by email isn’t switched on yet. Write to <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a> from the email address on your account and we’ll help.</p>
+        <p>Never send us your password.</p>
+        <button type="button" class="btn ghost" id="acctBack">Back to sign in</button></section>`,
+    });
+    view.querySelector('#acctBack').onclick = back;
+    return focusTop(view);
+  }
+  frame(view, {
+    head: '<h1>Forgot your password?</h1><p>We’ll email you a code, then you choose a new one.</p>',
+    body: `<section class="acct-card">
+      <form id="acctReset" class="acct-form" novalidate>
+        <label for="acctResetEmail">Email</label>
+        <input id="acctResetEmail" type="email" autocomplete="email" value="${esc(email)}" required>
+        <p class="acct-msg" id="acctResetMsg" hidden></p>
+        <button class="btn" type="submit">Email me a code</button>
+      </form>
+      <p class="acct-switch"><button type="button" class="linkish" id="acctBack">Back to sign in</button></p></section>`,
+  });
+  view.querySelector('#acctBack').onclick = back;
+  view.querySelector('#acctReset').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = view.querySelector('#acctResetMsg');
+    const to = view.querySelector('#acctResetEmail').value.trim();
+    if (!/^\S+@\S+\.\S+$/.test(to)) return say(msg, 'Enter your email address.', 'error');
+    try {
+      await busy(e.target.querySelector('button'), () => cloud.sendResetCode(to));
+    } catch (err) {
+      return say(msg, err.message, 'error');
+    }
+    renderNewPassword(view, to);
+  });
+  focusTop(view);
+}
+
+function renderNewPassword(view, email) {
+  let codeUsed = false; // a code works once, so a second try at the password doesn't send it again
+  frame(view, {
+    head: '<h1>Choose a new password</h1>',
+    body: `<section class="acct-card">
+      <p>If ${esc(email)} has an account, a code is on its way. Look in your junk folder too.</p>
+      <form id="acctNew" class="acct-form" novalidate>
+        <label for="acctNewCode">Code from the email</label>
+        <input id="acctNewCode" inputmode="numeric" autocomplete="one-time-code" maxlength="12" required>
+        <label for="acctNewPass">New password</label>
+        <input id="acctNewPass" type="password" autocomplete="new-password" minlength="8" required>
+        <small>At least 8 characters. Your other devices will be signed out.</small>
+        <p class="acct-msg" id="acctNewMsg" hidden></p>
+        <button class="btn" type="submit">Save my new password</button>
+      </form>
+      <p class="acct-switch"><button type="button" class="linkish" id="acctAgain">Send another code</button></p></section>`,
+  });
+  view.querySelector('#acctAgain').onclick = () => renderForgot(view, email);
+  view.querySelector('#acctNew').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = view.querySelector('#acctNewMsg');
+    const code = view.querySelector('#acctNewCode').value.replace(/\D/g, '');
+    const pass = view.querySelector('#acctNewPass').value;
+    if (!codeUsed && code.length < 6) return say(msg, 'Type the code from the email.', 'error');
+    if (pass.length < 8) return say(msg, 'Use a password of at least 8 characters.', 'error');
+    try {
+      await busy(e.target.querySelector('button'), async () => {
+        if (!codeUsed) await cloud.useResetCode(email, code);
+        codeUsed = true;
+        await cloud.setNewPassword(pass);
+      });
+    } catch (err) {
+      return say(msg, err.message, 'error');
+    }
+    import('./find-me.js').then((fm) => fm.startHeartbeat()).catch(() => {});
+    await renderAccount(view);
+    say(view.querySelector('#acctYouMsg'), 'Your new password is saved.');
+    focusTop(view);
+  });
+  focusTop(view);
+}
+
+function focusTop(view) {
+  const h = view.querySelector('h1');
+  h?.setAttribute('tabindex', '-1');
+  h?.focus({ preventScroll: true });
+  window.scrollTo(0, 0);
 }
 
 async function renderSignedIn(view, user) {
@@ -267,7 +364,61 @@ async function renderSignedIn(view, user) {
                 .join('')}</ul>`
             : '<p class="acct-small">No friends added yet.</p>'
         }
+      </section>
+
+      <section class="acct-card">
+        <h2>Your data</h2>
+        <p>Our <a href="privacy.html">privacy notice</a> says what we keep, who can see it and how to ask for a copy.</p>
+        <button type="button" class="btn ghost" id="acctDelOpen" aria-expanded="false" aria-controls="acctDel">Delete my account</button>
+        <form id="acctDel" class="acct-form acct-del" novalidate hidden>
+          <h3>This can’t be undone</h3>
+          <p>Deleting your account removes your sign-in and everything saved to it: creatures, forgers, apothecaries, pictures, notes, diary, unlocked pages, friends and trades.</p>
+          ${gm ? '<p><b>You’re a GM.</b> Lore, secrets and gods you wrote disappear for your players too. Their own creatures stay with them, with no GM.</p>' : ''}
+          <p>Things you’ve already traded stay with the other player, with your name taken off.</p>
+          <label for="acctDelPass">Your password</label>
+          <input id="acctDelPass" type="password" autocomplete="current-password" required>
+          <label class="acct-tick" for="acctDelDevice"><input id="acctDelDevice" type="checkbox" checked> <span>Also clear everything Your Story has saved in this browser</span></label>
+          <p class="acct-msg" id="acctDelMsg" hidden></p>
+          <button class="btn danger" type="submit">Delete my account for good</button>
+          <button class="btn ghost" type="button" id="acctDelKeep">Keep my account</button>
+        </form>
       </section>`,
+  });
+
+  // Delete my account
+  const delOpen = view.querySelector('#acctDelOpen');
+  const del = view.querySelector('#acctDel');
+  const showDel = (on) => {
+    del.hidden = !on;
+    delOpen.hidden = on;
+    delOpen.setAttribute('aria-expanded', String(on));
+    if (!on) del.reset();
+    say(view.querySelector('#acctDelMsg'), '');
+    (on ? view.querySelector('#acctDelPass') : delOpen).focus();
+  };
+  delOpen.onclick = () => showDel(true);
+  view.querySelector('#acctDelKeep').onclick = () => showDel(false);
+  del.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = view.querySelector('#acctDelMsg');
+    const pass = view.querySelector('#acctDelPass').value;
+    const clear = view.querySelector('#acctDelDevice').checked;
+    const keep = view.querySelector('#acctDelKeep');
+    if (!pass) return say(msg, 'Type your password first.', 'error');
+    keep.disabled = true;
+    try {
+      await busy(del.querySelector('button[type=submit]'), () => cloud.deleteAccount(pass));
+    } catch (err) {
+      keep.disabled = false;
+      return say(msg, err.message, 'error');
+    }
+    if (clear) device.clearDevice();
+    frame(view, {
+      head: '<h1>Your account is deleted</h1>',
+      body: `<section class="acct-card"><p>Your sign-in and everything saved to it are gone.${clear ? ' This browser has been cleared too.' : ' Anything saved only in this browser is still here.'}</p>
+        <p>Thank you for playing.</p><a class="btn" href="#/journal">Back to Your Story</a></section>`,
+    });
+    focusTop(view);
   });
 
   // Your GMs: hand everything with no GM yet to that GM.
